@@ -47,10 +47,42 @@
   var SPEICHER = "meross", KURZBEFEHL = "Steckdose Schlafzimmer";
   function laden() { try { return JSON.parse(localStorage.getItem(SPEICHER)) || {}; } catch (e) { return {}; } }
   function speichern(d) { try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch (e) {} }
-  // Kurzbefehl starten: POST body an url, danach zurueck + URL-kodierte Antwort öffnen
-  function kurzbefehl(url, body, zurueck) {
-    var eingabe = JSON.stringify({ url: url, body: body, zurueck: zurueck });
+  // Kurzbefehl starten: POST body an url (Header Authorization = auth), danach zurueck + Antwort (Base64) öffnen
+  function kurzbefehl(url, body, zurueck, auth) {
+    var eingabe = JSON.stringify({ url: url, body: body, zurueck: zurueck, auth: auth || "Basic" });
     location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(KURZBEFEHL) + "&input=text&text=" + encodeURIComponent(eingabe);
+  }
+  // AES-256-CBC wie meross_lan (neuere Steckdosen nehmen im WLAN nur verschlüsselte Befehle an):
+  // Schlüssel = MD5-Hex von uuid[3:22] + key[1:9] + mac + key[10:28], IV "0000000000000000", mit Nullen aufgefüllt, Base64.
+  function bytes(t) { var b = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; }
+  function utf8(t) { return bytes(unescape(encodeURIComponent(t))); }
+  function b64(b) { b = new Uint8Array(b); var s = ""; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+  function unb64(t) { var s = atob(t.replace(/\s/g, "")), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+  var IV = bytes("0000000000000000");
+  function aesSchluessel(d) {
+    var mac = String(d.mac || "").toLowerCase().replace(/[^0-9a-f]/g, "").replace(/(..)(?!$)/g, "$1:");
+    var k = md5(d.uuid.slice(3, 22) + d.key.slice(1, 9) + mac + d.key.slice(10, 28));
+    return crypto.subtle.importKey("raw", bytes(k), { name: "AES-CBC" }, false, ["encrypt", "decrypt"]);
+  }
+  function verschluesseln(d, text) {
+    var roh = utf8(text), n = roh.length + (16 - roh.length % 16), buf = new Uint8Array(n);
+    buf.set(roh);
+    return aesSchluessel(d).then(function (k) { return crypto.subtle.encrypt({ name: "AES-CBC", iv: IV }, k, buf); })
+      .then(function (c) { return b64(new Uint8Array(c).slice(0, n)); }); // PKCS7-Block von WebCrypto abschneiden
+  }
+  function entschluesseln(d, text) {
+    var c = unb64(text), letzter = c.slice(c.length - 16), sch;
+    return aesSchluessel(d).then(function (k) { sch = k; // gültigen PKCS7-Block anhängen, damit WebCrypto entschlüsselt
+      var pad = new Uint8Array(16); for (var i = 0; i < 16; i++) pad[i] = 16;
+      return crypto.subtle.encrypt({ name: "AES-CBC", iv: letzter }, k, pad);
+    }).then(function (p) {
+      var alles = new Uint8Array(c.length + 16); alles.set(c); alles.set(new Uint8Array(p).slice(0, 16), c.length);
+      return crypto.subtle.decrypt({ name: "AES-CBC", iv: IV }, sch, alles);
+    }).then(function (klar) {
+      var b = new Uint8Array(klar), n = b.length; while (n && !b[n - 1]) n--;
+      var s = ""; for (var i = 0; i < n; i++) s += String.fromCharCode(b[i]);
+      return decodeURIComponent(escape(s));
+    });
   }
   // Befehl an die Steckdose (lokal im WLAN): onoff 1 = an, 0 = aus
   function befehl(method, namespace, payload, key) {
@@ -61,17 +93,24 @@
   function schalten(onoff, zurueck) {
     var d = laden();
     if (!d.key || !d.ip) return false;
-    kurzbefehl("http://" + d.ip + "/config", befehl("SET", "Appliance.Control.ToggleX", { togglex: { channel: 0, onoff: onoff ? 1 : 0 } }, d.key), zurueck);
+    var text = befehl("SET", "Appliance.Control.ToggleX", { togglex: { channel: 0, onoff: onoff ? 1 : 0 } }, d.key);
+    var url = "http://" + d.ip + "/config";
+    if (d.uuid && d.mac && window.crypto && crypto.subtle) verschluesseln(d, text).then(function (t) { kurzbefehl(url, t, zurueck); });
+    else kurzbefehl(url, text, zurueck);
     return true;
   }
-  // Login-Anfrage an die Meross-Cloud (einmalig, um den Schlüssel zu holen); Passwort wird als MD5 geschickt wie in der App
-  function loginBody(mail, passwort, mfa) {
-    var daten = { email: mail, password: md5(passwort), accountCountryCode: "de", encryption: 1, agree: 0,
-      mobileInfo: { deviceModel: "iPad", mobileOsVersion: "15", mobileOs: "iOS", uuid: zufall(32, "0123456789abcdef"), carrier: "" } };
-    if (mfa) daten.mfaCode = mfa;
+  // Anfragen an die Meross-Cloud (signiert wie die App)
+  function cloudBody(daten) {
     var params = btoa(unescape(encodeURIComponent(JSON.stringify(daten))));
     var nonce = zufall(16, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"), ts = Date.now();
     return JSON.stringify({ params: params, sign: md5("23x17ahWarFH6w29" + ts + nonce + params), timestamp: ts, nonce: nonce });
   }
-  window.Meross = { md5: md5, laden: laden, speichern: speichern, kurzbefehl: kurzbefehl, befehl: befehl, schalten: schalten, loginBody: loginBody };
+  // Login (einmalig, um Schlüssel und Token zu holen); Passwort wird als MD5 geschickt wie in der App
+  function loginBody(mail, passwort, mfa) {
+    var daten = { email: mail, password: md5(passwort), accountCountryCode: "de", encryption: 1, agree: 0,
+      mobileInfo: { deviceModel: "iPad", mobileOsVersion: "15", mobileOs: "iOS", uuid: zufall(32, "0123456789abcdef"), carrier: "" } };
+    if (mfa) daten.mfaCode = mfa;
+    return cloudBody(daten);
+  }
+  window.Meross = { md5: md5, laden: laden, speichern: speichern, kurzbefehl: kurzbefehl, befehl: befehl, schalten: schalten, loginBody: loginBody, cloudBody: cloudBody, verschluesseln: verschluesseln, entschluesseln: entschluesseln };
 })();
