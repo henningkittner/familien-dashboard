@@ -698,7 +698,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 /* Familienkalender: Termine kommen vom Kurzbefehl im Link-Hash (&kal=<base64>), eine Zeile pro Termin:
    Start | Ende | Ganztägig | Kalender | Titel   (Datum als yyyy-MM-dd HH:mm). Gespeichert nur auf dem iPad. ES5. */
 (function () {
-  var SPEICHER = "kalender_v1", MAX_ZEILEN = 9, MAX_FOKUS = 40;
+  var SPEICHER = "kalender_v1", MAX_ZEILEN = 16, MAX_FOKUS = 40;
   var WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   var FARBEN = ["#ff9f0a", "#30d158", "#64d2ff", "#ff375f", "#bf5af2", "#ffd60a", "#0a84ff", "#ac8e68"];
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -2377,6 +2377,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-zeit { color: #8f9bb0; font-weight: 400; font-size: 15px; width: auto; min-width: 46px; margin-right: 8px; white-space: nowrap; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-punkt { display: none; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-text { font-weight: 400; color: #dfe6f2; }
+  /* Mina 29.11.: lange Termine in zweiter Zeile statt abgeschnitten; Kachel kürzt per JS (startseite.js kalKuerzen) */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .kal-bereich { position: relative; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-zeit { line-height: 1.3; padding-top: 1px; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tag { font-size: 12px; font-weight: 400; margin: 12px 0 2px; text-transform: none; letter-spacing: 0; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tname { font-size: 16px; font-weight: 600; color: #fff; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tag.heute .kal-tname { color: #30d158; }
@@ -2638,6 +2644,31 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       }
     }
   }
+  // Mina 29.11.: Termine dürfen zweizeilig sein; was nicht in die Kachel passt, wandert in „+ x weitere“
+  var kalLaeuft = false;
+  function kalKuerzen() {
+    var k = document.getElementById("kalender");
+    if (!k || kalLaeuft || /fokus-|we-ue/.test(document.body.className)) return;
+    kalLaeuft = true;
+    try {
+      var mehr = k.querySelector(".kal-mehr"), rest = 0, m = mehr && /(\d+)/.exec(mehr.textContent);
+      if (m) rest = +m[1];
+      while (k.scrollHeight > k.clientHeight + 1) {
+        var t = k.querySelectorAll(".kal-termin");
+        if (t.length <= 1) break;
+        var letzter = t[t.length - 1], gruppe = letzter.parentNode;
+        gruppe.removeChild(letzter); rest++;
+        if (gruppe.className === "kal-gruppe" && !gruppe.querySelector(".kal-termin")) gruppe.parentNode.removeChild(gruppe);
+        if (!mehr) { mehr = document.createElement("div"); mehr.className = "kal-mehr"; k.appendChild(mehr); }
+        mehr.textContent = "+ " + rest + " weitere · antippen";
+      }
+    } catch (e) {}
+    kalLaeuft = false;
+  }
+  var kalEl = document.getElementById("kalender");
+  if (kalEl && window.MutationObserver) new MutationObserver(function () { setTimeout(kalKuerzen, 0); }).observe(kalEl, { childList: true });
+  setTimeout(kalKuerzen, 300);
+  document.addEventListener("click", function () { setTimeout(kalKuerzen, 60); });
   var vp = document.getElementById("vertretung");
   if (vp && window.MutationObserver) new MutationObserver(function () { zusammenfassen(); kurzfassung(); angleichen(); }).observe(vp, { childList: true });
   zusammenfassen(); kurzfassung(); angleichen();
