@@ -133,7 +133,7 @@
 var CONFIG = {
   // Alle Daten kommen direkt von der MVV-Fahrplanauskunft (mit Echtzeit), ohne Zwischenserver.
   aktualisierenSek: 60,
-  maxZeilen: 3,
+  maxZeilen: 4,
   karten: [
     // Busse: Haltestelle Unterhaching, Goerdelerstraße.
     // Steig 2 = Richtung Bahnhof Unterhaching (217 nach "Unterhaching (S)", 220 über Bahnhof nach Winning/Brunnthal).
@@ -552,7 +552,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 /* Fokus-Ansicht: Antippen der Abfahrten bzw. des Vertretungsplans zeigt nur diesen Bereich groß.
    Nochmal irgendwo antippen (oder "Übersicht") führt zurück. Beim Wechsel zur Uhr wieder Übersicht. ES5. */
 (function () {
-  var body = document.body, ZEILEN_NORMAL = CONFIG.maxZeilen, ZEILEN_FOKUS = 3;
+  var body = document.body, ZEILEN_NORMAL = CONFIG.maxZeilen, ZEILEN_FOKUS = 4;
   var knopf = document.createElement("div");
   knopf.id = "fokus-zurueck"; knopf.innerHTML = "&#8249; Übersicht";
   var kopf = document.querySelector(".kopf");
