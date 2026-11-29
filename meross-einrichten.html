@@ -59,10 +59,12 @@
     <p class="meldung" id="m-test"></p>
   </div>
 </main>
-<script src="meross.js"></script>
+<script src="meross.js?v=3"></script>
 <script>
+window.onerror = function (msg) { var e = document.getElementById("m-suchen"); if (e) { e.textContent = "Fehler: " + msg; e.className = "meldung schlecht"; } };
 (function () {
   var M = window.Meross, d = M.laden();
+  if (!M.cloudBody) document.title = "Bitte neu laden";
   var hier = location.href.split("#")[0].split("?")[0];
   function $(id) { return document.getElementById(id); }
   function melde(id, text, gut) { var e = $(id); e.textContent = text; e.className = "meldung " + (gut ? "gut" : "schlecht"); }
@@ -124,7 +126,7 @@
     $("pw").value = "";
     M.kurzbefehl(server + "/v1/Auth/signIn", body, hier + "?r=" + Date.now() + "#antwort=");
   };
-  var geraete = [];
+  var geraete;
   function zeigeListe(liste) {
     geraete = liste; var html = "";
     for (var i = 0; i < liste.length; i++) html += '<option value="' + i + '">' + String(liste[i].devName || liste[i].uuid).replace(/</g, "&lt;") + " (" + (liste[i].deviceType || "") + ")</option>";
