@@ -2575,10 +2575,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
      nächste Schulaufgabe in einer Zeile. Die ausführliche Liste bleibt in der Detailansicht. */
   // Mina 29.11.: nur Fach + Kürzel, z. B. „Englisch (SA)“
   function saKurz(t) { // Mina 29.11.: ohne Lehrerkürzel wie „(pec)“
-    var art = /schulaufgabe/i.test(t) ? "SA" : /kurzarbeit/i.test(t) ? "KA" : /leistungsnachweis|\bkln\b/i.test(t) ? "kLN" :
+    var art = /schulaufgabe/i.test(t) ? "SA" : /kurzarbeit/i.test(t) ? "KA" : /leistungsnachweis|leistungserhebung|\bkln\b/i.test(t) ? (/gro(ß|ss)er/i.test(t) ? "gLN" : "kLN") :
       /stegreif|extemporale|\bex\b/i.test(t) ? "Ex" : /\btest\b/i.test(t) ? "Test" : "";
     var f = t.replace(/\([^)]*\)/g, " ").replace(/\b\d+\.\s*/g, " ")
-      .replace(/\b(kleiner?\s+)?(schulaufgaben?|kurzarbeit(en)?|leistungsnachweis(e)?|stegreifaufgabe|extemporale|ex|kln|test)\b/gi, "|")
+      .replace(/(angekündigt|unangekündigt|kleine|große|grosse|schriftliche|mündliche)[a-zäöü]*/gi, " ")
+      .replace(/\b(schulaufgaben?|kurzarbeit(en)?|leistungsnachweis(e)?|leistungserhebung(en)?|stegreifaufgabe|extemporale|ex|kln|test)\b/gi, "|")
       .replace(/\b(nr\.?\s*\d+|in|im|aus|für)\b/gi, " ").split(/[|,:·;-]/);
     var fach = "";
     for (var i = 0; i < f.length && !fach; i++) fach = f[i].replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
