@@ -2648,37 +2648,43 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   // Schalter Steckdose Schlafzimmer (Meross im WLAN): „An“/„Aus“ starten den Kurzbefehl „Steckdose Schlafzimmer“
   // (meross.js), der danach das Dashboard mit ?nacht=1 wieder öffnet. Berührungen am Schalter wecken nicht auf.
   var schalter = document.getElementById("aod-schalter");
-  if (schalter) {
-    var sdKnoepfe = schalter.querySelectorAll(".sd-knopf");
+  if (schalter && window.Meross) {
+    // Mina 29.11.: derselbe Schalter auch oben im Dashboard (neben Akku/Wetter)
+    var kopfSchalter = schalter.cloneNode(true); kopfSchalter.id = "kopf-schalter";
+    var kopfNach = document.getElementById("solar") || document.getElementById("wetter");
+    if (kopfNach && kopfNach.parentNode) kopfNach.parentNode.insertBefore(kopfSchalter, kopfNach.nextSibling);
+    var sdKnoepfe = document.querySelectorAll("#aod-schalter .sd-knopf, #kopf-schalter .sd-knopf");
     var sdZeigen = function () { // zuletzt gewählten Zustand hervorheben (die Steckdose meldet ihn nicht von selbst)
-      var d = window.Meross ? window.Meross.laden() : {};
+      var d = window.Meross.laden();
       for (var k = 0; k < sdKnoepfe.length; k++) sdKnoepfe[k].className = "sd-knopf" + (String(d.zuletzt) === sdKnoepfe[k].getAttribute("data-an") ? " aktiv" : "");
     };
     sdZeigen();
-    // Befehle vorab verschlüsseln, damit der Kurzbefehl direkt im Antippen startet (sonst fragt Safari jedes Mal nach)
+    // Befehle vorab verschlüsseln, damit der Kurzbefehl direkt im Antippen startet
     var sdFertig = {};
     var sdVorbereiten = function () {
-      var M = window.Meross, d = M ? M.laden() : {};
-      if (!M || !d.key || !d.ip || !d.uuid || !d.mac || !window.crypto || !crypto.subtle) return;
+      var M = window.Meross, d = M.laden();
+      if (!d.key || !d.ip || !d.uuid || !d.mac || !window.crypto || !crypto.subtle) return;
       [0, 1].forEach(function (an) {
         M.verschluesseln(d, M.befehl("SET", "Appliance.Control.ToggleX", { togglex: { channel: 0, onoff: an } }, d.key))
           .then(function (t) { sdFertig[an] = { text: t, zeit: Date.now() }; });
       });
     };
     sdVorbereiten(); setInterval(sdVorbereiten, 15000);
-    schalter.addEventListener("touchstart", function (e) { e.stopPropagation(); }, false);
-    schalter.addEventListener("click", function (e) {
-      e.preventDefault(); e.stopPropagation();
-      var t = e.target; while (t && t !== schalter && !t.getAttribute("data-an")) t = t.parentNode;
-      if (!t || t === schalter || !window.Meross) return;
-      var an = t.getAttribute("data-an") === "1", d = window.Meross.laden();
-      if (!d.key || !d.ip) { location.href = "meross-einrichten.html"; return; }
-      d.zuletzt = an ? 1 : 0; window.Meross.speichern(d); sdZeigen();
-      t.className += " gedrueckt";
-      var zurueck = location.href.split("#")[0].split("?")[0] + "?nacht=1&r=" + Date.now() + "#sd=", f = sdFertig[an ? 1 : 0];
-      if (f && Date.now() - f.zeit < 40000) { sdFertig[an ? 1 : 0] = null; window.Meross.kurzbefehl("http://" + d.ip + "/config", f.text, zurueck); setTimeout(sdVorbereiten, 3000); }
-      else window.Meross.schalten(an, zurueck);
-    }, false);
+    [schalter, kopfSchalter].forEach(function (el) {
+      el.addEventListener("touchstart", function (e) { e.stopPropagation(); }, false);
+      el.addEventListener("click", function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var t = e.target; while (t && t !== el && !t.getAttribute("data-an")) t = t.parentNode;
+        if (!t || t === el) return;
+        var an = t.getAttribute("data-an") === "1", d = window.Meross.laden();
+        if (!d.key || !d.ip) { location.href = "meross-einrichten.html"; return; }
+        d.zuletzt = an ? 1 : 0; window.Meross.speichern(d); sdZeigen();
+        t.className += " gedrueckt";
+        var zurueck = location.href.split("#")[0].split("?")[0] + "?" + (el === schalter ? "nacht=1&" : "") + "r=" + Date.now() + "#sd=", f = sdFertig[an ? 1 : 0];
+        if (f && Date.now() - f.zeit < 40000) { sdFertig[an ? 1 : 0] = null; window.Meross.kurzbefehl("http://" + d.ip + "/config", f.text, zurueck); setTimeout(sdVorbereiten, 3000); }
+        else window.Meross.schalten(an, zurueck);
+      }, false);
+    });
   }
   ruhe.addEventListener("click", function (e) { e.preventDefault(); aufwachen(); }, false); // läuft weiter zu vollbild.js
   document.addEventListener("touchstart", beruehrt, false);
@@ -2949,6 +2955,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.ue-kinder-b .ue-z, body.ue-kinder-b .ue-kurz > .ue-tag { display: none; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue).ue-kinder-b .ue-zahl { font-size: 64px; margin: 26px 0 26px; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue).ue-kinder-b .ue-morgen, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue).ue-kinder-b .ue-sa { font-size: 17px; margin-top: 14px; }
+  #kopf-schalter { display: none; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter { display: block; float: right; margin: 18px 14px 0 0; padding: 5px 5px 5px 12px; border-radius: 14px; background: rgba(255,255,255,.07); color: #dfe6f2; font-size: 17px; line-height: 30px; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter .aod-power { display: none; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter .sd-knopf { display: inline-block; margin-left: 8px; padding: 2px 14px; border-radius: 11px; background: rgba(255,255,255,.1); }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter .sd-knopf.aktiv { background: rgba(255,201,51,.85); color: #1b2433; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter .sd-knopf.gedrueckt { background: rgba(255,255,255,.4); }
 </style>
 <script>
 /* Neue Startseite (Mina 29.11.2026, Entwurf 7 „Tesla-Design“ wie die Solar-Detailseite):
