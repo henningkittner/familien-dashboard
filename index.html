@@ -2655,6 +2655,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       for (var k = 0; k < sdKnoepfe.length; k++) sdKnoepfe[k].className = "sd-knopf" + (String(d.zuletzt) === sdKnoepfe[k].getAttribute("data-an") ? " aktiv" : "");
     };
     sdZeigen();
+    // Befehle vorab verschlüsseln, damit der Kurzbefehl direkt im Antippen startet (sonst fragt Safari jedes Mal nach)
+    var sdFertig = {};
+    var sdVorbereiten = function () {
+      var M = window.Meross, d = M ? M.laden() : {};
+      if (!M || !d.key || !d.ip || !d.uuid || !d.mac || !window.crypto || !crypto.subtle) return;
+      [0, 1].forEach(function (an) {
+        M.verschluesseln(d, M.befehl("SET", "Appliance.Control.ToggleX", { togglex: { channel: 0, onoff: an } }, d.key))
+          .then(function (t) { sdFertig[an] = { text: t, zeit: Date.now() }; });
+      });
+    };
+    sdVorbereiten(); setInterval(sdVorbereiten, 15000);
     schalter.addEventListener("touchstart", function (e) { e.stopPropagation(); }, false);
     schalter.addEventListener("click", function (e) {
       e.preventDefault(); e.stopPropagation();
@@ -2664,7 +2675,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (!d.key || !d.ip) { location.href = "meross-einrichten.html"; return; }
       d.zuletzt = an ? 1 : 0; window.Meross.speichern(d); sdZeigen();
       t.className += " gedrueckt";
-      window.Meross.schalten(an, location.href.split("#")[0].split("?")[0] + "?nacht=1&r=" + Date.now() + "#sd=");
+      var zurueck = location.href.split("#")[0].split("?")[0] + "?nacht=1&r=" + Date.now() + "#sd=", f = sdFertig[an ? 1 : 0];
+      if (f && Date.now() - f.zeit < 40000) { sdFertig[an ? 1 : 0] = null; window.Meross.kurzbefehl("http://" + d.ip + "/config", f.text, zurueck); setTimeout(sdVorbereiten, 3000); }
+      else window.Meross.schalten(an, zurueck);
     }, false);
   }
   ruhe.addEventListener("click", function (e) { e.preventDefault(); aufwachen(); }, false); // läuft weiter zu vollbild.js
