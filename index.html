@@ -1961,11 +1961,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp #aod-schalter .aod-power:after { top: -6px; height: 10px; width: 2px; margin-left: -1px; }
   #sp { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; color: #fff; text-align: center; overflow: hidden; }
   #sp-in { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; padding: 30px 40px 26px; -webkit-transition: -webkit-transform 3s ease; transition: transform 3s ease; }
-  #sp-dat { font-size: 22px; font-weight: 300; color: #c7cfdb; }
-  #sp-uhr { font-size: 116px; font-weight: 100; letter-spacing: -3px; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .sp-mitbanner #sp-uhr { font-size: 96px; }
-  #sp-reihe { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; -webkit-align-items: center; align-items: center; margin-top: 16px; }
-  .sp-mitbanner #sp-reihe { margin-top: 8px; }
+  #sp-kopf { display: -webkit-flex; display: flex; -webkit-justify-content: flex-start; justify-content: flex-start; padding-left: 64px; -webkit-align-items: baseline; align-items: baseline; } /* Mina 29.11.: Uhr viel kleiner, Datum daneben */
+  #sp-dat { font-size: 24px; font-weight: 300; color: #c7cfdb; margin-left: 18px; }
+  #sp-uhr { font-size: 58px; font-weight: 200; letter-spacing: -1px; line-height: 1; font-variant-numeric: tabular-nums; }
+  #sp-reihe { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; -webkit-align-items: center; align-items: center; margin-top: 22px; }
+  .sp-mitbanner #sp-reihe { margin-top: 14px; }
   #sp-wetter { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; text-align: left; }
   #sp-wsym { width: 96px; height: 96px; margin-right: 12px; }
   #sp-wwerte .sp-t { font-size: 66px; font-weight: 200; line-height: 1; }
@@ -1984,21 +1984,21 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-banner svg { margin-right: 18px; -webkit-flex-shrink: 0; flex-shrink: 0; }
   #sp-banner .sp-gross { font-size: 32px; font-weight: 300; color: #fff; }
   #sp-banner .sp-kl { font-size: 16px; color: #a9e9bd; }
-  #sp-kach { display: -webkit-flex; display: flex; margin-top: 22px; text-align: left; }
+  #sp-kach { display: -webkit-flex; display: flex; margin: 24px 0 22px; text-align: left; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; }
   .sp-mitbanner #sp-kach { margin-top: 16px; }
-  #sp-kach > div { -webkit-flex: 1; flex: 1; background: #0e131b; border-radius: 16px; padding: 14px 18px; border-top: 3px solid #c99bff; position: relative; }
+  #sp-kach > div { -webkit-flex: 1; flex: 1; background: #0e131b; border-radius: 16px; padding: 14px 18px; border-top: 3px solid #c99bff; position: relative; overflow: visible; min-width: 0; }
   #sp-kach > #sp-termine { -webkit-flex: .8; flex: .8; border-top-color: #30d158; margin-left: 34px; }
   #sp-kach h3 { font-size: 13px; font-weight: 500; color: #8f9bb0; letter-spacing: .4px; text-transform: uppercase; margin: 0 0 8px; }
   .sp-zw { display: -webkit-flex; display: flex; }
   .sp-zw > div { -webkit-flex: 1; flex: 1; min-width: 0; }
   .sp-zw > div + div { margin-left: 18px; }
-  #sp-kach p { margin: 0; font-size: 16px; line-height: 1.55; color: #dfe6f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sp-k { font-size: 18px; font-weight: 500; margin-bottom: 2px; }
+  #sp-kach p { margin: 0; font-size: 18px; line-height: 1.55; color: #dfe6f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sp-k { font-size: 20px; font-weight: 500; margin-bottom: 2px; }
   .sp-k small { font-size: 13px; color: #8f9bb0; font-weight: 400; margin-left: 6px; }
   .sp-rot { color: #ff453a; }
   #sp .sp-gr { color: #8f9bb0; }
   .sp-badge { position: absolute; right: -11px; top: -13px; min-width: 32px; height: 32px; line-height: 32px; text-align: center; background: #ff453a; color: #fff; font-size: 18px; font-weight: 600; border-radius: 16px; padding: 0 9px; box-sizing: border-box; box-shadow: 0 0 0 3px #000, 0 0 0 9px rgba(255,69,58,.25); -webkit-transition: box-shadow 1s, -webkit-transform 1s; transition: box-shadow 1s, transform 1s; }
-  #sp-abf { margin-top: auto; text-align: left; }
+  #sp-abf { text-align: left; -webkit-flex-shrink: 0; flex-shrink: 0; }
   .sp-lin { display: inline-block; font-size: 15px; font-weight: 700; padding: 3px 9px; border-radius: 6px; background: #fff; color: #0d2a6b; line-height: 1.2; }
   .sp-lin.s { background: #951b81; color: #fff; border-radius: 12px; }
   #sp-ringe { display: -webkit-flex; display: flex; -webkit-justify-content: space-around; justify-content: space-around; }
@@ -2124,7 +2124,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   var MO = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
   var sp = document.createElement("div");
   sp.id = "sp";
-  sp.innerHTML = '<div id="sp-in"><div id="sp-dat"></div><div id="sp-uhr"></div>' +
+  sp.innerHTML = '<div id="sp-in"><div id="sp-kopf"><span id="sp-uhr"></span><span id="sp-dat"></span></div>' +
     '<div id="sp-reihe"><div id="sp-wetter" data-ziel="wetter"><div id="sp-wsym"></div><div id="sp-wwerte"></div><div id="sp-std"></div></div>' +
     '<div id="sp-trenn"></div><div id="sp-geraete" data-ziel="solar"></div></div>' +
     '<div id="sp-banner" data-ziel="solar"></div>' +
@@ -2212,25 +2212,26 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         var tn = txt(tage[t].querySelector(".vp-tagname")).split(" · ")[0].split(" ")[0];
         var heute = /^Heute/.test(tn), zeilen = tage[t].querySelectorAll(".vp-zeile:not(.vp-leer-zeile)");
         if (heute) {
-          for (j = 0; j < zeilen.length && j < 3; j++) {
+          for (j = 0; j < zeilen.length && j < 5; j++) {
             var was = txt(zeilen[j].querySelector(".vp-was")).replace(txt(zeilen[j].querySelector(".vp-info")), "");
             var std = txt(zeilen[j].querySelector(".vp-std")).replace(/\s/g, "");
             if (/vp-entfall/.test(zeilen[j].className)) { z.push('<span class="sp-rot">● ' + esc(std) + " Std " + esc(was.replace(/\s*entfällt.*$/i, "")) + " entfällt</span>"); rot++; }
             else z.push(esc(std + " " + was));
           }
-          if (zeilen.length > 3) z.push('<span class="sp-gr">+ ' + (zeilen.length - 3) + " weitere</span>");
+          if (zeilen.length > 5) z.push('<span class="sp-gr">+ ' + (zeilen.length - 5) + " weitere</span>");
           if (!zeilen.length) z.push('<span class="sp-gr">Heute alles normal</span>');
         } else {
           z.push('<span class="sp-gr">' + esc(tn) + ": " + (zeilen.length ? zeilen.length + (zeilen.length === 1 ? " Änderung" : " Änderungen") : "keine Änderungen") + "</span>");
         }
       }
-      var sa = k.querySelector(".vp-sa:not(.vp-sa-keine)");
-      if (sa) {
+      var sas = k.querySelectorAll(".vp-sa:not(.vp-sa-keine)"); // Mina 29.11.: mehr Platz → bis zu 3 Schulaufgaben
+      for (var q = 0; q < sas.length && q < 3; q++) {
+        var sa = sas[q];
         var wann = txt(sa.querySelector(".vp-sa-wann")), titel = window.SaKurz ? window.SaKurz(txt(sa.querySelector(".vp-sa-titel"))) : txt(sa.querySelector(".vp-sa-titel"));
         if (/^(heute|morgen)$/.test(wann)) { z.push('<span class="sp-rot">● ' + (wann === "heute" ? "Heute " : "Morgen ") + esc(titel) + "</span>"); rot++; }
         else z.push('<span class="sp-gr">' + esc(txt(sa.querySelector(".vp-sa-dat"))) + " " + esc(titel) + "</span>");
       }
-      html += '<div><div class="sp-k">' + esc(name) + (kl ? "<small>" + esc(kl) + "</small>" : "") + "</div><p>" + z.slice(0, 5).join("<br>") + "</p></div>";
+      html += '<div><div class="sp-k">' + esc(name) + (kl ? "<small>" + esc(kl) + "</small>" : "") + "</div><p>" + z.slice(0, 8).join("<br>") + "</p></div>";
     }
     if (!html) html = '<div><p class="sp-gr">Noch kein Vertretungsplan geladen</p></div>';
     setze("sp-schule", (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + '<h3>Schule</h3><div class="sp-zw">' + html + "</div>");
@@ -2241,7 +2242,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function termine(jetzt) {
     var d = null; try { d = JSON.parse(localStorage.getItem("kalender_v1")); } catch (e) {}
     var heute = tagBeginn(jetzt), z = [], rot = 0;
-    if (d && d.termine) for (var i = 0; i < d.termine.length && z.length < 5; i++) {
+    if (d && d.termine) for (var i = 0; i < d.termine.length && z.length < 8; i++) {
       var t = d.termine[i];
       if (t.ende <= jetzt) continue;
       var tag = Math.max(tagBeginn(t.start), heute), diff = Math.round((tag - heute) / 864e5);
