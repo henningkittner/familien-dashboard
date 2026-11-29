@@ -760,10 +760,15 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (rest) html += '<div class="kal-mehr">+ ' + rest + " weitere" + (fokus ? "" : " · antippen") + "</div>";
     el.innerHTML = html;
   }
-  try {
-    var neu = ausHash();
-    if (neu) { speichern(neu); try { localStorage.removeItem("kalender_diag"); } catch (e2) {} }
-  } catch (e) { try { localStorage.setItem("kalender_diag", "Kalender-Fehler: " + e.message); } catch (e3) {} }
+  function uebernehmen() {
+    try {
+      var neu = ausHash();
+      if (neu) { speichern(neu); try { localStorage.removeItem("kalender_diag"); } catch (e2) {} }
+    } catch (e) { try { localStorage.setItem("kalender_diag", "Kalender-Fehler: " + e.message); } catch (e3) {} }
+  }
+  uebernehmen();
+  // Safari lädt die Seite nicht neu, wenn der Kurzbefehl nur eine neue #-Adresse schickt (vor dem Vertretungsplan registriert, der die Adresse leert)
+  window.addEventListener("hashchange", function () { uebernehmen(); zeichnen(); });
   window.Kalender = { zeichnen: zeichnen };
   zeichnen();
   setInterval(zeichnen, 60000);
