@@ -13,7 +13,7 @@
   p { color: var(--leise); margin: 6px 0; }
   .karte { background: var(--karte); border-radius: 16px; padding: 16px; margin: 16px 0; }
   label { display: block; font-weight: 600; margin: 10px 0 4px; }
-  input { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a4558; background: #0f1520; color: #fff; }
+  input, select { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a4558; background: #0f1520; color: #fff; }
   button { margin-top: 14px; width: 100%; font-size: 18px; font-weight: 600; padding: 12px; border: 0; border-radius: 12px; background: var(--akzent); color: #1b1b1b; }
   .zwei { display: flex; gap: 12px; } .zwei button { flex: 1; }
   .meldung { font-weight: 600; margin-top: 10px; }
@@ -39,9 +39,14 @@
   </div>
 
   <div class="karte">
-    <h2>2. Adresse der Steckdose</h2>
-    <p>Aus der Fritzbox, z. B. 192.168.178.45.</p>
-    <label for="ip">IP-Adresse</label>
+    <h2>2. Steckdose</h2>
+    <p>Neuere Meross-Steckdosen wollen verschlüsselte Befehle. Dafür braucht es ihre Geräte-Kennung (aus dem Konto) und ihre MAC-Adresse.</p>
+    <button id="suchen">Steckdosen im Konto suchen</button>
+    <div id="liste-feld" style="display:none"><label for="liste">Welche Steckdose?</label><select id="liste"></select></div>
+    <p class="meldung" id="m-suchen"></p>
+    <label for="mac">MAC-Adresse (aus der Meross-App oder Fritzbox)</label>
+    <input id="mac" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="48:E1:E9:…">
+    <label for="ip">IP-Adresse (aus der Fritzbox)</label>
     <input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.178.…">
     <button id="ip-ok">Speichern</button>
     <p class="meldung" id="m-ip"></p>
@@ -63,11 +68,13 @@
   function melde(id, text, gut) { var e = $(id); e.textContent = text; e.className = "meldung " + (gut ? "gut" : "schlecht"); }
   function zeigeStand() {
     if (d.key) melde("m-login", "Schlüssel ist gespeichert ✓", true);
-    if (d.ip) { $("ip").value = d.ip; melde("m-ip", "Gespeichert: " + d.ip + " ✓", true); }
+    if (d.mac) $("mac").value = d.mac;
+    if (d.uuid) melde("m-suchen", "Gewählt: " + (d.name || d.uuid) + (d.fw ? " (Firmware " + d.fw + ")" : "") + " ✓", true);
+    if (d.ip) { $("ip").value = d.ip; melde("m-ip", "Gespeichert: " + d.ip + (d.mac ? ", MAC " + d.mac : "") + " ✓", true); }
   }
   // Antwort vom Kurzbefehl auswerten (#antwort=… nach dem Login, #test=… nach dem Schalten)
   function auswerten() {
-  var m = location.hash.match(/^#(antwort|test)=([\s\S]*)$/);
+  var m = location.hash.match(/^#(antwort|test|geraete)=([\s\S]*)$/);
   if (location.hash.length > 1 && !m) melde("m-login", "Unbekannte Rückmeldung: " + location.hash.slice(0, 120), false);
   if (m) {
     var roh = m[2], j = null;
@@ -81,7 +88,7 @@
     if (m[1] === "antwort") {
       if (!j) melde("m-login", "Antwort nicht lesbar: " + roh.slice(0, 120), false);
       else if (j.apiStatus === 0 && j.data && j.data.key) {
-        d.key = j.data.key; d.domain = j.data.domain || d.domain; M.speichern(d);
+        d.key = j.data.key; d.token = j.data.token; d.domain = j.data.domain || d.domain; M.speichern(d);
       } else if (j.apiStatus === 1030 && j.data && j.data.domain) {
         d.domain = j.data.domain; M.speichern(d);
         melde("m-login", "Euer Konto liegt auf einem anderen Meross-Server. Bitte Passwort nochmal eingeben und erneut tippen.", false);
@@ -89,6 +96,15 @@
         $("mfa-feld").style.display = "block";
         melde("m-login", j.apiStatus === 1033 ? "Meross will einen Bestätigungscode. Code eingeben, Passwort nochmal, erneut tippen." : "Der Code war falsch. Bitte nochmal.", false);
       } else melde("m-login", "Hat nicht geklappt (" + j.apiStatus + "): " + (j.info || "") , false);
+    } else if (m[1] === "geraete") {
+      if (j && j.apiStatus === 0 && j.data && j.data.length) zeigeListe(j.data);
+      else melde("m-suchen", "Hat nicht geklappt: " + (j ? (j.apiStatus + " " + (j.info || "")) : roh.slice(0, 120)) + (j && j.apiStatus === 1019 || j && j.apiStatus === 1022 || j && j.apiStatus === 1200 ? " Bitte Schritt 1 nochmal." : ""), false);
+    } else if (!j && /^[A-Za-z0-9+\/=\s]+$/.test(roh) && d.uuid && d.mac) { // verschlüsselte Antwort der Steckdose
+      M.entschluesseln(d, roh).then(function (t) {
+        var k = null; try { k = JSON.parse(t); } catch (e) {}
+        if (k && k.header && /ACK$/.test(k.header.method)) melde("m-test", "Geklappt ✓ Die Steckdose hat den Befehl angenommen.", true);
+        else melde("m-test", "Antwort: " + t.slice(0, 160), false);
+      }, function () { melde("m-test", "Antwort nicht entschlüsselbar: " + roh.slice(0, 80), false); });
     } else {
       if (j && j.header && /ACK$/.test(j.header.method)) melde("m-test", "Geklappt ✓ Die Steckdose hat den Befehl angenommen.", true);
       else if (j && j.header && j.header.method === "ERROR") melde("m-test", "Die Steckdose lehnt ab: " + JSON.stringify(j.payload).slice(0, 160), false);
@@ -108,10 +124,30 @@
     $("pw").value = "";
     M.kurzbefehl(server + "/v1/Auth/signIn", body, hier + "?r=" + Date.now() + "#antwort=");
   };
+  var geraete = [];
+  function zeigeListe(liste) {
+    geraete = liste; var html = "";
+    for (var i = 0; i < liste.length; i++) html += '<option value="' + i + '">' + String(liste[i].devName || liste[i].uuid).replace(/</g, "&lt;") + " (" + (liste[i].deviceType || "") + ")</option>";
+    $("liste").innerHTML = html; $("liste-feld").style.display = "block";
+    for (i = 0; i < liste.length; i++) if (/schlaf/i.test(liste[i].devName || "")) $("liste").value = String(i);
+    waehle();
+  }
+  function waehle() {
+    var g = geraete[+$("liste").value]; if (!g) return;
+    d.uuid = g.uuid; d.name = g.devName; d.fw = g.fmwareVersion; M.speichern(d); zeigeStand();
+  }
+  $("liste").onchange = waehle;
+  $("suchen").onclick = function () {
+    if (!d.token) { melde("m-suchen", "Bitte erst Schritt 1 nochmal (Schlüssel holen), damit die Anmeldung frisch ist.", false); return; }
+    var server = d.domain || "https://iotx-eu.meross.com";
+    if (!/^https?:\/\//.test(server)) server = "https://" + server;
+    M.kurzbefehl(server + "/v1/Device/devList", M.cloudBody({}), hier + "?r=" + Date.now() + "#geraete=", "Basic " + d.token);
+  };
   $("ip-ok").onclick = function () {
-    var ip = $("ip").value.replace(/\s/g, "");
+    var ip = $("ip").value.replace(/\s/g, ""), mac = $("mac").value.replace(/\s/g, "");
     if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { melde("m-ip", "Das sieht nicht wie eine IP-Adresse aus.", false); return; }
-    d.ip = ip; M.speichern(d); zeigeStand();
+    if (mac && mac.replace(/[^0-9a-fA-F]/g, "").length !== 12) { melde("m-ip", "Die MAC-Adresse hat 12 Zeichen (0–9, A–F), z. B. 48:E1:E9:12:34:56.", false); return; }
+    d.ip = ip; d.mac = mac; M.speichern(d); zeigeStand();
   };
   function test(an) {
     if (!d.key) { melde("m-test", "Erst Schritt 1 (Schlüssel holen).", false); return; }
