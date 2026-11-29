@@ -2417,16 +2417,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-kal .kal-bereich { background: #1b2433 !important; border-top: 3px solid #30d158; border-radius: 14px !important; margin: 4px 12px 8px !important; padding: 14px 18px !important; }
   body.fokus-kal .kal-titel { font-size: 21px !important; margin: 0 0 8px !important; }
   body.fokus-kal .kal-titel:before { display: none !important; }
-  body.fokus-kal #kalender .kal-termin { background: transparent; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; padding: 7px 0; margin: 0; font-size: 17px; }
+  body.fokus-kal #kalender .kal-termin { background: transparent; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; padding: 5px 0; margin: 0; font-size: 14px; -webkit-align-items: flex-start; align-items: flex-start; }
   body.fokus-kal #kalender .kal-termin.laeuft { background: rgba(48,209,88,.12); border-radius: 6px; }
-  body.fokus-kal #kalender .kal-zeit { color: #8f9bb0; font-weight: 300; font-size: 17px; }
-  body.fokus-kal #kalender .kal-text { font-weight: 400; color: #dfe6f2; }
+  body.fokus-kal #kalender .kal-zeit { color: #8f9bb0; font-weight: 300; font-size: 14px; width: auto; min-width: 44px; margin-right: 8px; white-space: nowrap; }
+  body.fokus-kal #kalender .kal-punkt { margin-top: 5px; }
+  body.fokus-kal #kalender .kal-text { font-weight: 400; color: #dfe6f2; white-space: normal; overflow: visible; }
   body.fokus-kal #kalender { -webkit-column-count: auto !important; column-count: auto !important; -webkit-column-gap: 0 !important; column-gap: 0 !important; -webkit-column-rule: none !important; column-rule: none !important; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -6px; }
-  body.fokus-kal #kalender .kal-gruppe { box-sizing: border-box; width: -webkit-calc(33.3% - 14px); width: calc(33.3% - 14px); margin: 6px; background: #232d3e; border-radius: 12px; padding: 12px 14px 8px; }
-  body.fokus-kal #kalender .kal-tag { margin: 0 0 6px; text-transform: none; letter-spacing: 0; }
-  body.fokus-kal #kalender .kal-tname { font-size: 22px; font-weight: 600; color: #fff; }
+  body.fokus-kal #kalender .kal-gruppe { box-sizing: border-box; width: -webkit-calc(33.3% - 14px); width: calc(33.3% - 14px); margin: 6px; background: #232d3e; border-radius: 12px; padding: 10px 12px 6px; }
+  body.fokus-kal #kalender .kal-tag { margin: 0 0 4px; text-transform: none; letter-spacing: 0; }
+  body.fokus-kal #kalender .kal-tname { font-size: 18px; font-weight: 600; color: #fff; }
   body.fokus-kal #kalender .kal-tag.heute .kal-tname { color: #30d158; }
-  body.fokus-kal #kalender .kal-tdat { font-size: 17px; font-weight: 300; color: #8f9bb0; }
+  body.fokus-kal #kalender .kal-tdat { font-size: 14px; font-weight: 300; color: #8f9bb0; }
   body.fokus-kal #kalender .kal-gruppe .kal-termin { border-top: 1px solid rgba(255,255,255,.06); }
   body.fokus-kal #kalender .kal-mehr { width: 100%; padding: 6px; }
   body.fokus-wetter .wd-jetzt { background: #1b2433 !important; border-top: 3px solid #6cc0ff; border-radius: 14px; }
@@ -2450,6 +2451,18 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ue-morgen { font-size: 15px; color: #8f9bb0; margin-top: 12px; }
   .ue-sa { font-size: 15px; color: #b9c4d6; margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ue-sa + .ue-sa { margin-top: 4px; }
+  .ue-sa { display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; }
+  .ue-sa-dat { width: 82px; -webkit-flex-shrink: 0; flex-shrink: 0; color: #8f9bb0; }
+  .ue-sa .ue-sa-t { -webkit-flex: 1; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; color: #dfe6f2; }
+  .ue-sa-w { -webkit-flex-shrink: 0; flex-shrink: 0; margin-left: 10px; color: #8f9bb0; }
+  .ue-sa.ue-bald .ue-sa-w { color: #ffc933; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-kurz { -webkit-flex: 1; flex: 1; display: -webkit-flex !important; display: flex !important; -webkit-flex-direction: column; flex-direction: column; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-sa-block { padding-top: 14px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #unten .vp-bereich { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung { -webkit-flex: 1; flex: 1; }
+  #raster .zeile.ue-marke { box-shadow: inset 0 0 0 2px #ff3b30; border-radius: 8px; margin: 0 -8px; padding: 0 8px !important; }
+  #raster .zeile.ue-marke.ue-marke-gruen { box-shadow: inset 0 0 0 2px #30d158; }
   .ue-sa-titel { font-size: 12px; color: #8f9bb0; text-transform: uppercase; letter-spacing: .5px; margin-top: 12px; }
   .ue-sa-titel + .ue-sa { margin-top: 4px; }
   .ue-sa span { color: #8f9bb0; } .ue-sa.ue-bald span { color: #ffc933; }
@@ -2480,6 +2493,31 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     altKarte(i, kopf + inhalt);
   };
 
+
+  /* Feste Verbindungen rot umranden (Mina 29.11.): Kinder Bus 07:11 Steig 2 + die S3 Richtung Holzkirchen, die sie damit erreichen;
+     Mina Bus 07:24 Steig 1 und S3 Richtung Mammendorf 07:37. Gilt in Übersicht und Detailansicht. */
+  var MARKE = { kinderBus: "07:11", minaBus: "07:24", minaBahn: "07:37" }, FAHRT_UMSTIEG_MIN = 7; // Goerdelerstr. → Bahnhof + Umsteigen (angenommen)
+  var kinderAnkunft = null;
+  function heuteUm(hm) { var d = new Date(), p = hm.split(":"); d.setHours(+p[0], +p[1], 0, 0); return d.getTime(); }
+  var altFiltere = filtere;
+  filtere = function (k, liste) {
+    var z = altFiltere(k, liste), i, bus = k.linien[0].charAt(0) !== "S";
+    for (i = 0; i < z.length; i++) z[i].marke = false;
+    if (bus && k.ziel) { // Richtung Bahnhof (Steig 2)
+      for (i = 0; i < z.length; i++) if (hhmm(new Date(z[i].plan)) === MARKE.kinderBus) { z[i].marke = true; kinderAnkunft = (z[i].echt || z[i].plan) + FAHRT_UMSTIEG_MIN * 60000; }
+    } else if (bus) {
+      for (i = 0; i < z.length; i++) if (hhmm(new Date(z[i].plan)) === MARKE.minaBus) z[i].marke = true;
+    } else if (k.steig === "1") {
+      for (i = 0; i < z.length; i++) if (hhmm(new Date(z[i].plan)) === MARKE.minaBahn) z[i].marke = true;
+    } else if (k.steig === "2") {
+      var ab = kinderAnkunft && Math.abs(kinderAnkunft - heuteUm(MARKE.kinderBus)) < 3600000 ? kinderAnkunft : heuteUm(MARKE.kinderBus) + FAHRT_UMSTIEG_MIN * 60000;
+      if (Date.now() < ab + 30 * 60000) {
+        for (i = 0; i < z.length; i++) if (!z[i].ausfall && (z[i].echt || z[i].plan) >= ab && (z[i].echt || z[i].plan) < ab + 25 * 60000) { z[i].marke = true; break; }
+      }
+    }
+    return z;
+  };
+
   /* Abfahrtszeile: links Uhrzeit (+ Linie bzw. abweichendes Ziel), rechts Minuten groß */
   var altZeile = zeileHtml;
   zeileHtml = function (a) {
@@ -2495,6 +2533,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var links = hhmm(new Date(a.plan)) + (versp > 0 ? ' <span class="ue-spaet">+' + versp + "</span>" : "") +
       ' <span class="ue-ziel">' + esc(ziel) + "</span>" + (zusatz ? ' <span class="ue-zusatz' + (zusatz === ziel ? " ue-zz" : "") + '">' + esc(zusatz) + "</span>" : "") + (a.echt ? "" : ' <span class="ue-zusatz">Plan</span>');
     var neu = '<span class="ue-l">' + links + '</span><span class="ue-m' + (versp > 2 ? " ue-spaet" : "") + '">' + rechts + "</span>";
+    // Mina 29.11.: Rahmen grün, wenn pünktlich; rot bei Verspätung (ab 1 Min) oder Ausfall
+    if (a.marke) html = html.replace('<div class="zeile', '<div class="zeile ue-marke' + (a.ausfall || (a.echt && a.echt - a.plan >= 60000) ? " ue-marke-rot" : " ue-marke-gruen"));
     return html.replace(/<\/div>$/, neu + "</div>");
   };
   aktualisiere();
@@ -2558,22 +2598,31 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         }
       }
       var sas = k.querySelectorAll(".vp-sa:not(.vp-sa-keine)"); // Mina 29.11.: bis zu 3 Schulaufgaben
-      if (sas.length) html += '<div class="ue-sa-titel">Schulaufgaben</div>';
+      if (sas.length) html += '<div class="ue-sa-block"><div class="ue-sa-titel">Schulaufgaben</div>';
       for (var q = 0; q < sas.length && q < 3; q++) {
-        var sa = sas[q], titel = kurzText(sa.querySelector(".vp-sa-titel")).split(/[\s,(:-]/)[0];
-        html += '<div class="ue-sa' + (/vp-sa-bald/.test(sa.className) ? " ue-bald" : "") + '">' + kurzText(sa.querySelector(".vp-sa-dat")) + " " + titel +
-          ' <span>' + kurzText(sa.querySelector(".vp-sa-wann")) + "</span></div>";
+        var sa = sas[q]; // Mina 29.11.: ganzer Titel als Laufschrift (laufschrift.js kennt .vp-sa-titel), „in x Tagen“ rechts am Rand
+        html += '<div class="ue-sa' + (/vp-sa-bald/.test(sa.className) ? " ue-bald" : "") + '"><span class="ue-sa-dat">' + kurzText(sa.querySelector(".vp-sa-dat")) + '</span><span class="vp-sa-titel ue-sa-t">' +
+          kurzText(sa.querySelector(".vp-sa-titel")).replace(/[&<>]/g, "") + '</span><span class="ue-sa-w">' + kurzText(sa.querySelector(".vp-sa-wann")) + "</span></div>";
       }
+      if (sas.length) html += "</div>";
       var d = document.createElement("div");
       d.className = "ue-kurz";
       d.innerHTML = html;
       k.appendChild(d);
     }
   }
+  /* Schulaufgaben bei beiden Kindern auf gleicher Höhe (Mina 29.11.) */
+  function angleichen() {
+    var b = document.querySelectorAll("#vertretung .ue-sa-block"), i, max = 0;
+    for (i = 0; i < b.length; i++) b[i].style.marginTop = "0px";
+    for (i = 0; i < b.length; i++) if (b[i].offsetTop > max) max = b[i].offsetTop;
+    for (i = 0; i < b.length; i++) if (b[i].offsetTop) b[i].style.marginTop = (max - b[i].offsetTop) + "px";
+  }
   var vp = document.getElementById("vertretung");
-  if (vp && window.MutationObserver) new MutationObserver(function () { zusammenfassen(); kurzfassung(); }).observe(vp, { childList: true });
-  zusammenfassen(); kurzfassung();
-  setInterval(function () { zusammenfassen(); kurzfassung(); }, 60000);
+  if (vp && window.MutationObserver) new MutationObserver(function () { zusammenfassen(); kurzfassung(); angleichen(); }).observe(vp, { childList: true });
+  zusammenfassen(); kurzfassung(); angleichen();
+  setInterval(function () { zusammenfassen(); kurzfassung(); angleichen(); }, 60000);
+  document.addEventListener("click", function () { setTimeout(angleichen, 50); });
   window.UeZusammenfassen = zusammenfassen;
   var v = /[?&]kinder=([ab])/.exec(location.search);
   document.body.className += " ue-kinder-" + (v ? v[1] : "a");
