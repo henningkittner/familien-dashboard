@@ -2970,7 +2970,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var diff = Math.round((tag.getTime() - heute0) / 86400000);
       var wann = diff === 0 ? "heute" : diff === 1 ? "morgen" : "in " + diff + " Tagen";
       html += '<div class="vp-sa' + (diff <= 2 ? " vp-sa-bald" : "") + '"><span class="vp-sa-dat">' + WT[tag.getDay()] + " " + p[2] + "." + p[1] + '.</span><span class="vp-sa-titel">' +
-        esc(s.titel.replace(/\s*\((?:[a-zäöü]{2,5}\s*[,\/]?\s*)+\)/g, "")) + '</span><span class="vp-sa-wann">' + wann + "</span></div>";
+        esc(s.titel.replace(/\s*\((?:[a-zäöü]{2,5}\s*[,\/]?\s*)+\)/g, "").replace(/\s*\([^)]*_[^)]*\)/g, "")) + '</span><span class="vp-sa-wann">' + wann + "</span></div>";
       n++;
     }
     if (!n) { html = '<div class="vp-sa vp-sa-keine">Keine angekündigt</div>'; n = 1; }
