@@ -2525,7 +2525,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var t = new Date(a.echt || a.plan);
     var min = Math.max(0, Math.round((t.getTime() - Date.now()) / 60000));
     var versp = a.echt ? Math.round((a.echt - a.plan) / 60000) : 0;
-    var rechts = a.ausfall ? '<span class="ue-wort">fällt aus</span>' : min === 0 ? '<span class="ue-wort">jetzt</span>' : min + "<small> min</small>";
+    var rechts = a.ausfall ? '<span class="ue-wort">fällt aus</span>' : min === 0 ? '<span class="ue-wort">jetzt</span>' : "<small>in </small>" + min + "<small> min</small>"; // Mina 29.11.: „in“ vor den Minuten
     var zusatz = "";
     if (!a.sbahn && a.linie !== "220") zusatz = a.linie;
     var ziel = a.ziel.replace(/^München, /, "");
