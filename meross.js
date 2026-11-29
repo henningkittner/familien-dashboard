@@ -1,5 +1,5 @@
 /* Meross-Steckdose direkt im WLAN schalten (ohne HomeKit, ohne Server). ES5, läuft auf iOS 15.
-   Safari darf von https aus nicht ins Heimnetz (http) senden. Deshalb übernimmt das der Kurzbefehl „Meross“:
+   Safari darf von https aus nicht ins Heimnetz (http) senden. Deshalb übernimmt das der Kurzbefehl „Steckdose Schlafzimmer“:
    Er bekommt als Eingabe {"url", "body", "zurueck"}, schickt body per POST an url und öffnet dann zurueck + Antwort.
    Schlüssel (key aus dem Meross-Konto) und IP-Adresse speichert meross-einrichten.html im localStorage. */
 (function () {
@@ -44,13 +44,13 @@
     return h;
   }
   function zufall(n, zeichen) { var s = ""; for (var i = 0; i < n; i++) s += zeichen.charAt(Math.floor(Math.random() * zeichen.length)); return s; }
-  var SPEICHER = "meross";
+  var SPEICHER = "meross", KURZBEFEHL = "Steckdose Schlafzimmer";
   function laden() { try { return JSON.parse(localStorage.getItem(SPEICHER)) || {}; } catch (e) { return {}; } }
   function speichern(d) { try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch (e) {} }
-  // Kurzbefehl „Meross“ starten: POST body an url, danach zurueck + URL-kodierte Antwort öffnen
+  // Kurzbefehl starten: POST body an url, danach zurueck + URL-kodierte Antwort öffnen
   function kurzbefehl(url, body, zurueck) {
     var eingabe = JSON.stringify({ url: url, body: body, zurueck: zurueck });
-    location.href = "shortcuts://run-shortcut?name=Meross&input=text&text=" + encodeURIComponent(eingabe);
+    location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent(KURZBEFEHL) + "&input=text&text=" + encodeURIComponent(eingabe);
   }
   // Befehl an die Steckdose (lokal im WLAN): onoff 1 = an, 0 = aus
   function befehl(method, namespace, payload, key) {
