@@ -2584,6 +2584,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var fach = "";
     for (var i = 0; i < f.length && !fach; i++) fach = f[i].replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
     if (!fach) fach = t.replace(/\([^)]*\)/g, "").split(/[\s,(:-]/)[0];
+    fach = fach.replace(/^informationstechnik$/i, "IT"); // Mina 29.11.
     return fach + (art ? " (" + art + ")" : "");
   }
   function kurzText(el) { return (el && (el.textContent || "") || "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, ""); }
