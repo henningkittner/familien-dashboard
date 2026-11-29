@@ -71,6 +71,10 @@
     var roh = m[2], j = null;
     try { roh = decodeURIComponent(roh); } catch (e) {}
     try { j = JSON.parse(roh); } catch (e) {}
+    if (!j) try { // Kurzbefehl schickt die Antwort als Base64 (+ durch - ersetzt)
+      roh = decodeURIComponent(escape(atob(roh.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/"))));
+      j = JSON.parse(roh);
+    } catch (e) {}
     history.replaceState(null, "", hier);
     if (m[1] === "antwort") {
       if (!j) melde("m-login", "Antwort nicht lesbar: " + roh.slice(0, 120), false);
