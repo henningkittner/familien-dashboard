@@ -103,7 +103,7 @@
   <div class="uhr" id="uhr">--:--</div><div id="wetter"></div>
   <div class="stand" id="stand">Lade …</div>
 </div>
-<div class="abf-titel">Abfahrten</div><div class="raster" id="raster"></div>
+<div class="abf-titel">Bus &amp; Bahn</div><div class="raster" id="raster"></div>
 <div id="unten"><div class="vp-bereich">
   <h2 class="vp-titel">Vertretungsplan / Schulaufgaben</h2>
   <div id="vertretung"></div>
@@ -1353,7 +1353,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var netz = d.einspeisung > 0 ? '<span class="so-ein">↑ ' + watt(d.einspeisung) + "</span> Netz"
       : d.bezug != null ? '<span class="so-bez">↓ ' + watt(d.bezug) + "</span> Netz" : "";
     el.className = alt ? "alt" : "";
-    el.innerHTML = SONNE + '<div><div class="so-gross">Solar</div></div>';
+    el.innerHTML = SONNE + '<div><div class="so-gross">' + (d.soc != null && !alt ? "Akku " + d.soc + " %" : "Solar") + "</div></div>"; // Startseite neu (Mina 29.11.): Akkustand neben der Uhr
     gleicheGroesse();
     detail();
   }
@@ -2368,6 +2368,155 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   laden();
   setInterval(laden, 5 * 60 * 1000);
   setInterval(zeigen, 60 * 1000); // Minuten weiterzählen
+})();
+
+</script>
+<style>
+  .ue-kopf, .ue-l, .ue-m, .ue-zahl { display: none; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .stand:not(.fehler) { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar { background: rgba(255,255,255,.07) !important; border-radius: 14px !important; padding: 6px 14px 6px 8px !important; height: auto !important; min-width: 0 !important; margin-top: 6px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter .w-symbol svg, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar > svg { width: 30px !important; height: 30px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter .w-symbol { margin-right: 6px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter .w-klein { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter .w-temp, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar .so-gross { font-size: 22px !important; font-weight: 300 !important; margin: 0 !important; color: #dfe6f2; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar > svg { margin-right: 8px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .abf-titel { background: transparent !important; padding: 6px 4px 8px !important; margin: 4px 12px 0 !important; font-size: 21px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .abf-titel:before { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #raster { background: #1b2433 !important; border-radius: 14px !important; margin: 0 12px !important; padding: 10px 4px 4px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .karte { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; border-left: 1px solid rgba(255,255,255,.06); padding: 0 14px !important; margin: 0 !important; width: 25% !important; box-sizing: border-box; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #karte0 { border-left: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .karte h2, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .karte .unter { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-kopf { display: block; font-size: 17px; font-weight: 500; color: #dfe6f2; line-height: 24px; white-space: nowrap; overflow: hidden; margin-bottom: 4px; }
+  .ue-schild { display: inline-block; background: #fff; color: #0d3082; font-weight: 700; font-size: 12px; line-height: 20px; padding: 0 6px; border-radius: 5px; margin-right: 8px; vertical-align: 2px; }
+  .ue-schild.ue-s { background: #951B81; color: #fff; border-radius: 10px; padding: 0 8px; }
+  .ue-ort { font-size: 13px; font-weight: 400; color: #8f9bb0; line-height: 18px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .zeile { border-top: 0 !important; height: 56px !important; padding: 0 !important; display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; -webkit-justify-content: space-between; justify-content: space-between; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #raster .zeile .linie, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #raster .zeile .zeit, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #raster .zeile .ziel { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-l { display: block; font-size: 15px; color: #8f9bb0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-right: 6px; }
+  .ue-zusatz { font-size: 13px; }
+  .ue-spaet { color: #ffc933 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-m { display: block; font-size: 40px; font-weight: 200; color: #fff; letter-spacing: -.5px; line-height: 56px; white-space: nowrap; -webkit-flex-shrink: 0; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .ue-m small { font-size: 15px; font-weight: 400; color: #8f9bb0; letter-spacing: 0; }
+  .ue-m .ue-wort { font-size: 22px; font-weight: 300; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ausfall .ue-m, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ausfall .ue-l { color: #ff8a80; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .hinweis { border-top: 0 !important; color: #8f9bb0 !important; height: 56px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen { background: transparent; margin: 4px 10px 0; padding: 0; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen.stoerung { background: rgba(255,93,108,.12); border-radius: 8px; border-top: 0; padding: 0 10px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen .st-zeile { font-size: 15px; height: 32px; line-height: 32px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen.ok .st-zeile { color: #30d158; font-weight: 400; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #unten { margin: 12px 12px 10px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #unten .vp-bereich { background: transparent !important; margin: 0 !important; padding: 0 !important; -webkit-flex: 2.08; flex: 2.08; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .vp-bereich .vp-titel, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-fuss, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-leer-zeile, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-avatar { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung { height: 100%; -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind { width: auto !important; -webkit-flex: 1; flex: 1; min-width: 0; margin: 0 12px 0 0 !important; background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #c99bff; box-shadow: none !important; padding: 12px 16px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind + .vp-kind { border-top-color: #6cc0ff; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kopf { font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6; margin-bottom: 0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kopf:before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #c99bff; margin-right: 8px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind + .vp-kind .vp-kopf:before { background: #6cc0ff; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kopf small { font-size: 15px !important; color: #b9c4d6 !important; margin-left: 4px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-zahl { display: block; font-size: 46px; font-weight: 200; color: #fff; line-height: 1.05; margin: 10px 0 6px; white-space: nowrap; }
+  .ue-zahl span { font-size: 22px; font-weight: 300; color: #8f9bb0; }
+  .ue-zahl .ue-ok { font-size: 20px; color: #30d158; }
+  .ue-zahl .ue-dazu { font-size: 15px; color: #8f9bb0; font-weight: 400; margin-top: 2px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-tagname { font-size: 12px !important; color: #8f9bb0 !important; letter-spacing: .5px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-zeile { background: transparent !important; padding: 2px 0 !important; margin-bottom: 1px !important; font-size: 16px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-std { width: auto !important; height: auto !important; background: transparent !important; color: #8f9bb0 !important; font-weight: 400 !important; font-size: 16px !important; margin-right: 8px !important; line-height: inherit !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-entfall .vp-was b { color: #ff7a85; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-vertretung .vp-was b { color: #ffc933; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-was b { font-weight: 500; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-info { font-size: 13px !important; color: #8f9bb0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-ok { font-size: 15px !important; color: #8f9bb0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-sa-block { margin-top: 10px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-sa { font-size: 15px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-sa-dat { width: 76px; font-size: 14px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .kal-bereich { background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #30d158; margin: 0 !important; padding: 12px 16px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .kal-titel { font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 4px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .kal-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-termin { background: transparent; padding: 3px 0; margin: 0; font-size: 16px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-termin.laeuft { background: rgba(48,209,88,.12); border-radius: 6px; padding: 3px 6px; margin: 0 -6px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-zeit { color: #8f9bb0; font-weight: 400; font-size: 15px; width: 78px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-text { font-weight: 400; color: #dfe6f2; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tag { font-size: 12px; font-weight: 400; margin: 10px 0 2px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .fuss { display: none !important; }
+</style>
+<script>
+/* Neue Startseite (Mina 29.11.2026, Entwurf 7 „Tesla-Design“ wie die Solar-Detailseite):
+   Bus & Bahn als breites Band oben (Uhrzeit links, Minuten groß rechts), darunter Anna, Felix, Termine.
+   Wetter und Solar nur als kleine Knöpfe neben der Uhr. Wirkt nur in der Übersicht (CSS in bauen.py, Selektor UE).
+   Ergänzt nur Elemente (ue-…), die Detailansichten bleiben unverändert. ES5. */
+(function () {
+  var KOPF = [
+    { linie: "220", s: false, ziel: "Giesing", ort: "Goerdelerstr. · Steig 1" },
+    { linie: "217 · 220V", s: false, ziel: "Bahnhof", ort: "Goerdelerstr. · Steig 2" },
+    { linie: "S3", s: true, ziel: "Holzkirchen", ort: "Unterhaching · Gleis 2" },
+    { linie: "S3", s: true, ziel: "Mammendorf", ort: "Unterhaching · Gleis 1" }
+  ];
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  /* Kartenkopf: Linienschild + Ziel + Haltestelle */
+  var altKarte = zeichneKarte;
+  zeichneKarte = function (i, inhalt) {
+    var k = KOPF[i];
+    var kopf = k ? '<div class="ue-kopf"><span class="ue-schild' + (k.s ? " ue-s" : "") + '">' + esc(k.linie) + "</span>" + esc(k.ziel) +
+      '<div class="ue-ort">' + esc(k.ort) + "</div></div>" : "";
+    altKarte(i, kopf + inhalt);
+  };
+
+  /* Abfahrtszeile: links Uhrzeit (+ Linie bzw. abweichendes Ziel), rechts Minuten groß */
+  var altZeile = zeileHtml;
+  zeileHtml = function (a) {
+    var html = altZeile(a);
+    var t = new Date(a.echt || a.plan);
+    var min = Math.max(0, Math.round((t.getTime() - Date.now()) / 60000));
+    var versp = a.echt ? Math.round((a.echt - a.plan) / 60000) : 0;
+    var rechts = a.ausfall ? '<span class="ue-wort">fällt aus</span>' : min === 0 ? '<span class="ue-wort">jetzt</span>' : min + "<small> min</small>";
+    var zusatz = "";
+    if (!a.sbahn && a.linie !== "220") zusatz = a.linie;
+    var ziel = a.ziel.replace(/^München, /, "");
+    if (a.sbahn && !/Holzkirchen|Mammendorf/.test(ziel)) zusatz = ziel;
+    var links = hhmm(new Date(a.plan)) + (versp > 0 ? ' <span class="ue-spaet">+' + versp + "</span>" : "") +
+      (zusatz ? ' <span class="ue-zusatz">' + esc(zusatz) + "</span>" : "") + (a.echt ? "" : ' <span class="ue-zusatz">Plan</span>');
+    var neu = '<span class="ue-l">' + links + '</span><span class="ue-m' + (versp > 2 ? " ue-spaet" : "") + '">' + rechts + "</span>";
+    return html.replace(/<\/div>$/, neu + "</div>");
+  };
+  aktualisiere();
+
+  /* Kinder-Kacheln: große Zusammenfassung für heute („2 Vertretungen“, „1. Stunde frei“) */
+  function zusammenfassen() {
+    var ziel = document.getElementById("vertretung");
+    if (!ziel) return;
+    var kinder = ziel.querySelectorAll(".vp-kind");
+    for (var i = 0; i < kinder.length; i++) {
+      var k = kinder[i];
+      if (k.querySelector(".ue-zahl")) continue;
+      var tag = k.querySelector(".vp-tag"), name = tag && tag.querySelector(".vp-tagname");
+      var html = "";
+      if (tag && name && /^Heute/.test(name.textContent || "")) {
+        var ent = tag.querySelectorAll(".vp-entfall"), ver = tag.querySelectorAll(".vp-vertretung, .vp-raum, .vp-sonstiges");
+        if (ent.length === 1) {
+          var std = (ent[0].querySelector(".vp-std") || {}).textContent || "";
+          html = std.replace(/\s/g, "") + " <span>Stunde frei</span>";
+        } else if (ent.length > 1) html = ent.length + " <span>Stunden frei</span>";
+        else if (ver.length) {
+          var nurV = tag.querySelectorAll(".vp-vertretung").length === ver.length;
+          html = ver.length + " <span>" + (nurV ? (ver.length === 1 ? "Vertretung" : "Vertretungen") : (ver.length === 1 ? "Änderung" : "Änderungen")) + "</span>";
+        }
+        else html = '<span class="ue-ok">✓ Heute alles normal</span>';
+        if (ent.length && ver.length) html += '<div class="ue-dazu">+ ' + ver.length + (ver.length === 1 ? " Änderung" : " Änderungen") + "</div>";
+      }
+      if (!html) continue;
+      var d = document.createElement("div");
+      d.className = "ue-zahl";
+      d.innerHTML = html;
+      var kopf = k.querySelector(".vp-kopf");
+      if (kopf && kopf.nextSibling) k.insertBefore(d, kopf.nextSibling); else k.appendChild(d);
+    }
+  }
+  var vp = document.getElementById("vertretung");
+  if (vp && window.MutationObserver) new MutationObserver(zusammenfassen).observe(vp, { childList: true });
+  zusammenfassen();
+  setInterval(zusammenfassen, 60000);
+  window.UeZusammenfassen = zusammenfassen;
 })();
 
 </script>
