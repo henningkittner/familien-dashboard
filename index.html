@@ -712,7 +712,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function farbe(name) { var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 997; return FARBEN[h % FARBEN.length]; }
   function ausHash() {
     var m = location.hash.match(/[#&]kal=([^&]*)/);
-    if (!m) return null;
+    if (!m) { if (location.hash.length > 10) try { localStorage.setItem("kalender_diag", "Adresse ohne Kalender (" + location.hash.length + " Zeichen, Ende …" + location.hash.slice(-12) + ")"); } catch (e) {} return null; }
     var roh = decodeURIComponent(m[1]).replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/"), text = "";
     if (roh) text = decodeURIComponent(escape(atob(roh)));
     var zeilen = text.split(/\r?\n/), termine = [];
@@ -740,7 +740,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var el = document.getElementById("kalender");
     if (!el) return;
     var d = laden(), jetzt = Date.now(), heute = tagBeginn(jetzt), fokus = /fokus-kal/.test(document.body.className);
-    if (!d) { el.innerHTML = '<div class="kal-leer">Noch keine Termine. Bitte den Kurzbefehl einmal starten.</div>'; return; }
+    if (!d) { var diag = ""; try { diag = localStorage.getItem("kalender_diag") || ""; } catch (e) {}
+      el.innerHTML = '<div class="kal-leer">Noch keine Termine. Bitte den Kurzbefehl einmal starten.</div>' + (diag ? '<div class="kal-leer" style="font-size:12px">' + esc(diag) + "</div>" : ""); return; }
     var max = fokus ? MAX_FOKUS : MAX_ZEILEN, zeilen = 0, html = "", letzterTag = null, rest = 0;
     for (var i = 0; i < d.termine.length; i++) {
       var t = d.termine[i];
@@ -761,8 +762,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   try {
     var neu = ausHash();
-    if (neu) speichern(neu);
-  } catch (e) {}
+    if (neu) { speichern(neu); try { localStorage.removeItem("kalender_diag"); } catch (e2) {} }
+  } catch (e) { try { localStorage.setItem("kalender_diag", "Kalender-Fehler: " + e.message); } catch (e3) {} }
   window.Kalender = { zeichnen: zeichnen };
   zeichnen();
   setInterval(zeichnen, 60000);
