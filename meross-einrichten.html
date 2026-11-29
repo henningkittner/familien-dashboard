@@ -56,11 +56,12 @@
     <h2>3. Testen</h2>
     <p>Startet den Kurzbefehl, der die Steckdose schaltet und danach hierher zurückkommt.</p>
     <div class="zwei"><button id="an">An</button><button id="aus">Aus</button></div>
+    <button id="pruefen" style="margin-top:12px">Verbindung prüfen</button>
     <p class="meldung" id="m-test"></p>
   </div>
 </main>
-<p id="version" style="color:#5d6b80;font-size:13px;text-align:center">Version 5</p>
-<script src="meross.js?v=5"></script>
+<p id="version" style="color:#5d6b80;font-size:13px;text-align:center">Version 6</p>
+<script src="meross.js?v=6"></script>
 <script>
 window.onerror = function (msg) { var e = document.getElementById("m-suchen"); if (e) { e.textContent = "Fehler: " + msg; e.className = "meldung schlecht"; } };
 (function () {
@@ -78,8 +79,8 @@ window.onerror = function (msg) { var e = document.getElementById("m-suchen"); i
   }
   // Antwort vom Kurzbefehl auswerten (#antwort=… nach dem Login, #test=… nach dem Schalten)
   function auswerten() {
-  if (location.hash.length > 1) $("version").textContent = "Version 5 · Rückmeldung: " + location.hash.slice(0, 40) + "… (" + location.hash.length + " Zeichen)";
-  var m = location.hash.match(/^#(antwort|test|geraete)=([\s\S]*)$/);
+  if (location.hash.length > 1) $("version").textContent = "Version 6 · Rückmeldung: " + location.hash.slice(0, 40) + "… (" + location.hash.length + " Zeichen)";
+  var m = location.hash.match(/^#(antwort|test|geraete|info)=([\s\S]*)$/);
   if (location.hash.length > 1 && !m) melde("m-login", "Unbekannte Rückmeldung: " + location.hash.slice(0, 120), false);
   if (m) {
     var roh = m[2], j = null;
@@ -104,6 +105,12 @@ window.onerror = function (msg) { var e = document.getElementById("m-suchen"); i
     } else if (m[1] === "geraete") {
       if (j && j.apiStatus === 0 && j.data && j.data.length) zeigeListe(j.data);
       else melde("m-suchen", "Hat nicht geklappt: " + (j ? (j.apiStatus + " " + (j.info || "")) : roh.slice(0, 120)) + (j && j.apiStatus === 1019 || j && j.apiStatus === 1022 || j && j.apiStatus === 1200 ? " Bitte Schritt 1 nochmal." : ""), false);
+    } else if (m[1] === "info") {
+      var hw = j && j.payload && j.payload.all && j.payload.all.system && j.payload.all.system.hardware;
+      var fw = j && j.payload && j.payload.all && j.payload.all.system && j.payload.all.system.firmware;
+      if (hw) melde("m-test", "Verbindung klappt ✓ Steckdose meldet MAC " + hw.macAddress + ", Kennung " + String(hw.uuid).slice(0, 6) + "…, Firmware " + (fw ? fw.version : "?") + (d.uuid && hw.uuid !== d.uuid ? " (andere Kennung als gewählt!)" : ""), true);
+      else if (j && j.header && j.header.method === "ERROR") melde("m-test", "Steckdose antwortet, lehnt aber ab: " + JSON.stringify(j.payload).slice(0, 160), false);
+      else melde("m-test", "Antwort: " + roh.slice(0, 160), false);
     } else if (!j && /^[A-Za-z0-9+\/=\s]+$/.test(roh) && d.uuid && d.mac) { // verschlüsselte Antwort der Steckdose
       M.entschluesseln(d, roh).then(function (t) {
         var k = null; try { k = JSON.parse(t); } catch (e) {}
@@ -161,6 +168,10 @@ window.onerror = function (msg) { var e = document.getElementById("m-suchen"); i
     if (!d.ip) { melde("m-test", "Erst Schritt 2 (IP-Adresse).", false); return; }
     M.schalten(an, hier + "?r=" + Date.now() + "#test=");
   }
+  $("pruefen").onclick = function () {
+    if (!d.key || !d.ip) { melde("m-test", "Erst Schritt 1 und 2.", false); return; }
+    M.abfragen("Appliance.System.All", hier + "?r=" + Date.now() + "#info=");
+  };
   $("an").onclick = function () { test(true); };
   $("aus").onclick = function () { test(false); };
 })();
