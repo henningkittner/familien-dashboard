@@ -2453,7 +2453,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ue-sa + .ue-sa { margin-top: 4px; }
   .ue-sa { display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; }
   .ue-sa-dat { width: 82px; -webkit-flex-shrink: 0; flex-shrink: 0; color: #8f9bb0; }
-  .ue-sa .ue-sa-t { -webkit-flex: 1; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; color: #dfe6f2; }
+  .ue-sa .ue-sa-t { -webkit-flex: 1; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #dfe6f2; }
   .ue-sa-w { -webkit-flex-shrink: 0; flex-shrink: 0; margin-left: 10px; color: #8f9bb0; }
   .ue-sa.ue-bald .ue-sa-w { color: #ffc933; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
@@ -2573,6 +2573,18 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 
   /* Kurzfassung je Kind (Mina 29.11.: weniger gestaucht, keine Laufschrift): erster Plantag, höchstens 3 Änderungen,
      nächste Schulaufgabe in einer Zeile. Die ausführliche Liste bleibt in der Detailansicht. */
+  // Mina 29.11.: nur Fach + Kürzel, z. B. „Englisch (SA)“
+  function saKurz(t) { // Mina 29.11.: ohne Lehrerkürzel wie „(pec)“
+    var art = /schulaufgabe/i.test(t) ? "SA" : /kurzarbeit/i.test(t) ? "KA" : /leistungsnachweis|\bkln\b/i.test(t) ? "kLN" :
+      /stegreif|extemporale|\bex\b/i.test(t) ? "Ex" : /\btest\b/i.test(t) ? "Test" : "";
+    var f = t.replace(/\([^)]*\)/g, " ").replace(/\b\d+\.\s*/g, " ")
+      .replace(/\b(kleiner?\s+)?(schulaufgaben?|kurzarbeit(en)?|leistungsnachweis(e)?|stegreifaufgabe|extemporale|ex|kln|test)\b/gi, "|")
+      .replace(/\b(nr\.?\s*\d+|in|im|aus|für)\b/gi, " ").split(/[|,:·;-]/);
+    var fach = "";
+    for (var i = 0; i < f.length && !fach; i++) fach = f[i].replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    if (!fach) fach = t.replace(/\([^)]*\)/g, "").split(/[\s,(:-]/)[0];
+    return fach + (art ? " (" + art + ")" : "");
+  }
   function kurzText(el) { return (el && (el.textContent || "") || "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, ""); }
   function kurzfassung() {
     var ziel = document.getElementById("vertretung");
@@ -2601,8 +2613,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (sas.length) html += '<div class="ue-sa-block"><div class="ue-sa-titel">Schulaufgaben</div>';
       for (var q = 0; q < sas.length && q < 3; q++) {
         var sa = sas[q]; // Mina 29.11.: ganzer Titel als Laufschrift (laufschrift.js kennt .vp-sa-titel), „in x Tagen“ rechts am Rand
-        html += '<div class="ue-sa' + (/vp-sa-bald/.test(sa.className) ? " ue-bald" : "") + '"><span class="ue-sa-dat">' + kurzText(sa.querySelector(".vp-sa-dat")) + '</span><span class="vp-sa-titel ue-sa-t">' +
-          kurzText(sa.querySelector(".vp-sa-titel")).replace(/[&<>]/g, "") + '</span><span class="ue-sa-w">' + kurzText(sa.querySelector(".vp-sa-wann")) + "</span></div>";
+        html += '<div class="ue-sa' + (/vp-sa-bald/.test(sa.className) ? " ue-bald" : "") + '"><span class="ue-sa-dat">' + kurzText(sa.querySelector(".vp-sa-dat")) + '</span><span class="ue-sa-t">' +
+          saKurz(kurzText(sa.querySelector(".vp-sa-titel"))).replace(/[&<>]/g, "") + '</span><span class="ue-sa-w">' + kurzText(sa.querySelector(".vp-sa-wann")) + "</span></div>";
       }
       if (sas.length) html += "</div>";
       var d = document.createElement("div");
