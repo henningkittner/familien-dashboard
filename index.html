@@ -2626,11 +2626,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
   }
   /* Schulaufgaben bei beiden Kindern auf gleicher Höhe (Mina 29.11.) */
-  function angleichen() {
-    var b = document.querySelectorAll("#vertretung .ue-sa-block"), i, max = 0;
-    for (i = 0; i < b.length; i++) b[i].style.marginTop = "0px";
-    for (i = 0; i < b.length; i++) if (b[i].offsetTop > max) max = b[i].offsetTop;
-    for (i = 0; i < b.length; i++) if (b[i].offsetTop) b[i].style.marginTop = (max - b[i].offsetTop) + "px";
+  function angleichen() { // Mina 29.11.: Schulaufgaben und Stundenplan bei Anna und Felix auf gleicher Höhe (Startseite + Detailseite)
+    var sel = ["#vertretung .ue-sa-block", "#vertretung .vp-sa-block", "#vertretung .vp-sp"], j, i, b, max, t;
+    for (j = 0; j < sel.length; j++) { b = document.querySelectorAll(sel[j]); for (i = 0; i < b.length; i++) b[i].style.marginTop = ""; }
+    for (j = 0; j < sel.length; j++) {
+      b = document.querySelectorAll(sel[j]); max = 0; t = [];
+      for (i = 0; i < b.length; i++) { t[i] = b[i].offsetHeight ? b[i].getBoundingClientRect().top : 0; if (t[i] > max) max = t[i]; }
+      for (i = 0; i < b.length; i++) if (t[i] && max - t[i] > 0.5) {
+        var m = parseFloat(window.getComputedStyle(b[i]).marginTop) || 0;
+        b[i].style.marginTop = (m + max - t[i]) + "px";
+      }
+    }
   }
   var vp = document.getElementById("vertretung");
   if (vp && window.MutationObserver) new MutationObserver(function () { zusammenfassen(); kurzfassung(); angleichen(); }).observe(vp, { childList: true });
