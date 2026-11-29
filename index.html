@@ -2039,7 +2039,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   var MO = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
   var KURZ = ["Giesing", "Bahnhof", "Holzkirchen", "Mammendorf"];
   var ruhe = document.getElementById("ruhe"), block = document.getElementById("aod");
-  var aus = /[?&]ohneruhe=1/.test(location.search);
+  var aus = !/[?&]nacht=1/.test(location.search);
   var letzte = /[?&]nacht=1/.test(location.search) ? 0 : Date.now(), letzteMinute = -1;
   // Ansicht über Neuladen hinweg behalten (Automationen öffnen das Dashboard alle 30 Min neu):
   // War vor dem Neuladen die Uhr-Ansicht an (vor höchstens 45 Min), startet die Seite gleich wieder darin.
