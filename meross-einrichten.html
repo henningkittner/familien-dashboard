@@ -66,7 +66,9 @@
     if (d.ip) { $("ip").value = d.ip; melde("m-ip", "Gespeichert: " + d.ip + " ✓", true); }
   }
   // Antwort vom Kurzbefehl auswerten (#antwort=… nach dem Login, #test=… nach dem Schalten)
+  function auswerten() {
   var m = location.hash.match(/^#(antwort|test)=([\s\S]*)$/);
+  if (location.hash.length > 1 && !m) melde("m-login", "Unbekannte Rückmeldung: " + location.hash.slice(0, 120), false);
   if (m) {
     var roh = m[2], j = null;
     try { roh = decodeURIComponent(roh); } catch (e) {}
@@ -94,6 +96,9 @@
     }
   }
   zeigeStand();
+  }
+  auswerten();
+  window.addEventListener("hashchange", auswerten, false); // Safari springt evtl. in den offenen Tab zurück, ohne neu zu laden
   $("login").onclick = function () {
     var mail = $("mail").value.replace(/^\s+|\s+$/g, ""), pw = $("pw").value, mfa = $("mfa").value.replace(/\s/g, "");
     if (!mail || !pw) { melde("m-login", "Bitte E-Mail und Passwort eingeben.", false); return; }
@@ -101,7 +106,7 @@
     if (!/^https?:\/\//.test(server)) server = "https://" + server;
     var body = M.loginBody(mail, pw, mfa);
     $("pw").value = "";
-    M.kurzbefehl(server + "/v1/Auth/signIn", body, hier + "#antwort=");
+    M.kurzbefehl(server + "/v1/Auth/signIn", body, hier + "?r=" + Date.now() + "#antwort=");
   };
   $("ip-ok").onclick = function () {
     var ip = $("ip").value.replace(/\s/g, "");
@@ -111,7 +116,7 @@
   function test(an) {
     if (!d.key) { melde("m-test", "Erst Schritt 1 (Schlüssel holen).", false); return; }
     if (!d.ip) { melde("m-test", "Erst Schritt 2 (IP-Adresse).", false); return; }
-    M.schalten(an, hier + "#test=");
+    M.schalten(an, hier + "?r=" + Date.now() + "#test=");
   }
   $("an").onclick = function () { test(true); };
   $("aus").onclick = function () { test(false); };
