@@ -65,7 +65,7 @@
     return crypto.subtle.importKey("raw", bytes(k), { name: "AES-CBC" }, false, ["encrypt", "decrypt"]);
   }
   function verschluesseln(d, text) {
-    var roh = utf8(text), n = roh.length + (16 - roh.length % 16), buf = new Uint8Array(n);
+    var roh = utf8(text), n = Math.ceil(roh.length / 16) * 16 || 16, buf = new Uint8Array(n);
     buf.set(roh);
     return aesSchluessel(d).then(function (k) { return crypto.subtle.encrypt({ name: "AES-CBC", iv: IV }, k, buf); })
       .then(function (c) { return b64(new Uint8Array(c).slice(0, n)); }); // PKCS7-Block von WebCrypto abschneiden
@@ -99,6 +99,13 @@
     else kurzbefehl(url, text, zurueck);
     return true;
   }
+  // Unverschlüsselte Abfrage (GET geht laut Erfahrung auch bei neuer Firmware im Klartext)
+  function abfragen(namespace, zurueck) {
+    var d = laden();
+    if (!d.key || !d.ip) return false;
+    kurzbefehl("http://" + d.ip + "/config", befehl("GET", namespace, {}, d.key), zurueck);
+    return true;
+  }
   // Anfragen an die Meross-Cloud (signiert wie die App)
   function cloudBody(daten) {
     var params = btoa(unescape(encodeURIComponent(JSON.stringify(daten))));
@@ -112,5 +119,5 @@
     if (mfa) daten.mfaCode = mfa;
     return cloudBody(daten);
   }
-  window.Meross = { md5: md5, laden: laden, speichern: speichern, kurzbefehl: kurzbefehl, befehl: befehl, schalten: schalten, loginBody: loginBody, cloudBody: cloudBody, verschluesseln: verschluesseln, entschluesseln: entschluesseln };
+  window.Meross = { md5: md5, laden: laden, speichern: speichern, kurzbefehl: kurzbefehl, befehl: befehl, schalten: schalten, abfragen: abfragen, loginBody: loginBody, cloudBody: cloudBody, verschluesseln: verschluesseln, entschluesseln: entschluesseln };
 })();
