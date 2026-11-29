@@ -2345,7 +2345,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen .st-zeile, body.fokus-abf #stoerungen .st-zeile { font-size: 15px; height: 32px; line-height: 32px; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen.ok .st-zeile, body.fokus-abf #stoerungen.ok .st-zeile { color: #30d158; font-weight: 400; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #unten { margin: 12px 12px 10px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #unten .vp-bereich { background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #c99bff; margin: 0 12px 0 0 !important; padding: 12px 6px 10px !important; -webkit-flex: 2.4; flex: 2.4; cursor: pointer; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #unten .vp-bereich { background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #c99bff; margin: 0 12px 0 0 !important; padding: 12px 6px 10px !important; -webkit-flex: 2; flex: 2; cursor: pointer; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .vp-bereich .vp-titel { display: block !important; font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 6px 14px !important; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .vp-bereich .vp-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; background: #c99bff !important; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-fuss, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-leer-zeile, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-avatar { display: none !important; }
@@ -2377,12 +2377,13 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-zeit { color: #8f9bb0; font-weight: 400; font-size: 15px; width: auto; min-width: 46px; margin-right: 8px; white-space: nowrap; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-punkt { display: none; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-text { font-weight: 400; color: #dfe6f2; }
-  /* Mina 29.11.: lange Termine in zweiter Zeile statt abgeschnitten; Kachel kürzt per JS (startseite.js kalKuerzen) */
+  /* Kachel kürzt per JS (startseite.js kalKuerzen), was nicht passt → „+ x weitere“ */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .kal-bereich { position: relative; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-zeit { line-height: 1.3; padding-top: 1px; }
+  /* Mina 29.11.: doch einzeilig, dafür kleinere Schrift und breitere Kachel */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-termin { font-size: 14px; padding: 2px 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-zeit { font-size: 13px; min-width: 40px; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tag { font-size: 12px; font-weight: 400; margin: 12px 0 2px; text-transform: none; letter-spacing: 0; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tname { font-size: 16px; font-weight: 600; color: #fff; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tag.heute .kal-tname { color: #30d158; }
@@ -2458,7 +2459,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ue-sa { font-size: 15px; color: #b9c4d6; margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ue-sa + .ue-sa { margin-top: 4px; }
   .ue-sa { display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; }
-  .ue-sa-dat { width: 82px; -webkit-flex-shrink: 0; flex-shrink: 0; color: #8f9bb0; }
+  .ue-sa-dat { width: 74px; -webkit-flex-shrink: 0; flex-shrink: 0; color: #8f9bb0; }
   .ue-sa .ue-sa-t { -webkit-flex: 1; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #dfe6f2; }
   .ue-sa-w { -webkit-flex-shrink: 0; flex-shrink: 0; margin-left: 10px; color: #8f9bb0; }
   .ue-sa.ue-bald .ue-sa-w { color: #ffc933; }
