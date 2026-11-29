@@ -2542,7 +2542,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var ziel = a.ziel.replace(/^München, /, "");
     if (a.sbahn && !/Holzkirchen|Mammendorf/.test(ziel)) zusatz = ziel;
     var links = hhmm(new Date(a.plan)) + (versp > 0 ? ' <span class="ue-spaet">+' + versp + "</span>" : "") +
-      ' <span class="ue-ziel">' + esc(ziel) + "</span>" + (zusatz ? ' <span class="ue-zusatz' + (zusatz === ziel ? " ue-zz" : "") + '">' + esc(zusatz) + "</span>" : "") + (a.echt ? "" : ' <span class="ue-zusatz">Plan</span>');
+      ' <span class="ue-ziel">' + esc(ziel) + "</span>" + (zusatz ? ' <span class="ue-zusatz' + (zusatz === ziel ? " ue-zz" : "") + '">' + esc(zusatz) + "</span>" : "");
     var neu = '<span class="ue-l">' + links + '</span><span class="ue-m' + (versp > 2 ? " ue-spaet" : "") + '">' + rechts + "</span>";
     // Mina 29.11.: Rahmen grün, wenn pünktlich; rot bei Verspätung (ab 1 Min) oder Ausfall
     if (a.marke) html = html.replace('<div class="zeile', '<div class="zeile ue-marke' + (a.ausfall || (a.echt && a.echt - a.plan >= 60000) ? " ue-marke-rot" : " ue-marke-gruen"));
