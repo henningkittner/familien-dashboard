@@ -59,8 +59,8 @@
     <p class="meldung" id="m-test"></p>
   </div>
 </main>
-<p id="version" style="color:#5d6b80;font-size:13px;text-align:center">Version 4</p>
-<script src="meross.js?v=4"></script>
+<p id="version" style="color:#5d6b80;font-size:13px;text-align:center">Version 5</p>
+<script src="meross.js?v=5"></script>
 <script>
 window.onerror = function (msg) { var e = document.getElementById("m-suchen"); if (e) { e.textContent = "Fehler: " + msg; e.className = "meldung schlecht"; } };
 (function () {
@@ -70,6 +70,7 @@ window.onerror = function (msg) { var e = document.getElementById("m-suchen"); i
   function $(id) { return document.getElementById(id); }
   function melde(id, text, gut) { var e = $(id); e.textContent = text; e.className = "meldung " + (gut ? "gut" : "schlecht"); }
   function zeigeStand() {
+    if (d.mail && !$("mail").value) $("mail").value = d.mail;
     if (d.key) melde("m-login", "Schlüssel ist gespeichert ✓", true);
     if (d.mac) $("mac").value = d.mac;
     if (d.uuid) melde("m-suchen", "Gewählt: " + (d.name || d.uuid) + (d.fw ? " (Firmware " + d.fw + ")" : "") + " ✓", true);
@@ -77,7 +78,7 @@ window.onerror = function (msg) { var e = document.getElementById("m-suchen"); i
   }
   // Antwort vom Kurzbefehl auswerten (#antwort=… nach dem Login, #test=… nach dem Schalten)
   function auswerten() {
-  if (location.hash.length > 1) $("version").textContent = "Version 4 · Rückmeldung: " + location.hash.slice(0, 40) + "… (" + location.hash.length + " Zeichen)";
+  if (location.hash.length > 1) $("version").textContent = "Version 5 · Rückmeldung: " + location.hash.slice(0, 40) + "… (" + location.hash.length + " Zeichen)";
   var m = location.hash.match(/^#(antwort|test|geraete)=([\s\S]*)$/);
   if (location.hash.length > 1 && !m) melde("m-login", "Unbekannte Rückmeldung: " + location.hash.slice(0, 120), false);
   if (m) {
@@ -122,6 +123,7 @@ window.onerror = function (msg) { var e = document.getElementById("m-suchen"); i
   $("login").onclick = function () {
     var mail = $("mail").value.replace(/^\s+|\s+$/g, ""), pw = $("pw").value, mfa = $("mfa").value.replace(/\s/g, "");
     if (!mail || !pw) { melde("m-login", "Bitte E-Mail und Passwort eingeben.", false); return; }
+    d.mail = mail; M.speichern(d); // nur die E-Mail merken, nie das Passwort
     var server = d.domain || "https://iotx-eu.meross.com";
     if (!/^https?:\/\//.test(server)) server = "https://" + server;
     var body = M.loginBody(mail, pw, mfa);
