@@ -1091,6 +1091,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var el = document.getElementById("wetter");
     if (!el || !d || !d.current) return;
     var c = d.current.weather_code, tag = d.current.is_day, t = d.daily;
+    window.WetterDaten = d; // Sperrbildschirm (sperr.js): Stundenwerte
     window.WetterJetzt = { code: c, tag: !!tag, temp: d.current.temperature_2m, text: text(c, tag), nass: (c >= 51 && c <= 67) || (c >= 71 && c <= 86) || c >= 95, schnee: (c >= 71 && c <= 77) || c === 85 || c === 86, hoch: t.temperature_2m_max[0], tief: t.temperature_2m_min[0] }; // für die Uhr-Ansicht
     var regen = t.precipitation_probability_max ? t.precipitation_probability_max[0] : null;
     el.innerHTML = '<div class="w-symbol">' + symbolG(c, tag, GROESSE) + '</div><div class="w-werte"><div class="w-temp">' + r(d.current.temperature_2m) +
@@ -1651,6 +1652,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     if (el2.innerHTML !== h) el2.innerHTML = h;
   }
+  // Sperrbildschirm (sperr.js, Mina 29.11.): Geräte-Ringe und Akku
+  window.SolarGeraete = function () { var d = laden(), st = geraeteStand(d); return st ? { st: st, ring: ring, soc: d.soc, pv: d.pv } : null; };
   /* ---------- Zeiträume: Woche, Monat, Jahr, Gesamt ---------- */
   var ANSICHT = "heute", TABS = [["heute", "Heute"], ["woche", "Woche"], ["monat", "Monat"], ["jahr", "Jahr"], ["gesamt", "Gesamt"]];
   var WTK = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], MOK = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -1951,6 +1954,76 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 })();
 
 </script>
+<style>
+  body.sp-neu #aod, body.sp-neu #aod-himmel, body.sp-neu #aod-schalter { display: none !important; }
+  #sp { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; color: #fff; text-align: center; overflow: hidden; }
+  #sp-in { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; padding: 30px 40px 26px; -webkit-transition: -webkit-transform 3s ease; transition: transform 3s ease; }
+  #sp-dat { font-size: 22px; font-weight: 300; color: #c7cfdb; }
+  #sp-uhr { font-size: 116px; font-weight: 100; letter-spacing: -3px; line-height: 1; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .sp-mitbanner #sp-uhr { font-size: 96px; }
+  #sp-reihe { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; -webkit-align-items: center; align-items: center; margin-top: 16px; }
+  .sp-mitbanner #sp-reihe { margin-top: 8px; }
+  #sp-wetter { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; text-align: left; }
+  #sp-wsym { width: 96px; height: 96px; margin-right: 12px; }
+  #sp-wwerte .sp-t { font-size: 66px; font-weight: 200; line-height: 1; }
+  #sp-wwerte .sp-b { font-size: 18px; color: #c7cfdb; line-height: 1.4; }
+  #sp-wwerte .sp-hin { color: #9fd0ff; }
+  #sp-std { display: -webkit-flex; display: flex; margin-left: 26px; font-size: 15px; color: #8f9bb0; text-align: center; }
+  #sp-std > div { margin: 0 9px; }
+  #sp-std b { display: block; font-weight: 300; font-size: 21px; color: #dfe6f2; margin: 2px 0; }
+  #sp-std svg { display: block; margin: 0 auto; }
+  #sp-trenn { width: 1px; height: 90px; background: #232b38; margin: 0 30px; }
+  #sp-geraete { display: -webkit-flex; display: flex; }
+  .sp-g { margin: 0 9px; font-size: 15px; color: #8f9bb0; }
+  .sp-g svg { display: block; margin: 0 auto 4px; }
+  .sp-g-ok { color: #30d158; }
+  #sp-banner { margin: 14px auto 0; width: 720px; background: -webkit-linear-gradient(left, rgba(48,209,88,.25), rgba(48,209,88,.08)); background: linear-gradient(90deg, rgba(48,209,88,.25), rgba(48,209,88,.08)); border: 1px solid rgba(48,209,88,.6); border-radius: 20px; padding: 10px 22px; text-align: left; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  #sp-banner svg { margin-right: 18px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  #sp-banner .sp-gross { font-size: 32px; font-weight: 300; color: #fff; }
+  #sp-banner .sp-kl { font-size: 16px; color: #a9e9bd; }
+  #sp-kach { display: -webkit-flex; display: flex; margin-top: 22px; text-align: left; }
+  .sp-mitbanner #sp-kach { margin-top: 16px; }
+  #sp-kach > div { -webkit-flex: 1; flex: 1; background: #0e131b; border-radius: 16px; padding: 14px 18px; border-top: 3px solid #c99bff; position: relative; }
+  #sp-kach > #sp-termine { -webkit-flex: .8; flex: .8; border-top-color: #30d158; margin-left: 14px; }
+  #sp-kach h3 { font-size: 13px; font-weight: 500; color: #8f9bb0; letter-spacing: .4px; text-transform: uppercase; margin: 0 0 8px; }
+  .sp-zw { display: -webkit-flex; display: flex; }
+  .sp-zw > div { -webkit-flex: 1; flex: 1; min-width: 0; }
+  .sp-zw > div + div { margin-left: 18px; }
+  #sp-kach p { margin: 0; font-size: 16px; line-height: 1.55; color: #dfe6f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sp-k { font-size: 18px; font-weight: 500; margin-bottom: 2px; }
+  .sp-k small { font-size: 13px; color: #8f9bb0; font-weight: 400; margin-left: 6px; }
+  .sp-rot { color: #ff453a; }
+  #sp .sp-gr { color: #8f9bb0; }
+  .sp-badge { position: absolute; right: -11px; top: -13px; min-width: 32px; height: 32px; line-height: 32px; text-align: center; background: #ff453a; color: #fff; font-size: 18px; font-weight: 600; border-radius: 16px; padding: 0 9px; box-sizing: border-box; box-shadow: 0 0 0 3px #000, 0 0 0 9px rgba(255,69,58,.25); -webkit-transition: box-shadow 1s, -webkit-transform 1s; transition: box-shadow 1s, transform 1s; }
+  #sp-abf { margin-top: auto; text-align: left; }
+  .sp-lin { display: inline-block; font-size: 15px; font-weight: 700; padding: 3px 9px; border-radius: 6px; background: #fff; color: #0d2a6b; line-height: 1.2; }
+  .sp-lin.s { background: #951b81; color: #fff; border-radius: 12px; }
+  #sp-ringe { display: -webkit-flex; display: flex; -webkit-justify-content: space-around; justify-content: space-around; }
+  .sp-r { text-align: center; width: 200px; }
+  .sp-ring { position: relative; width: 118px; height: 118px; margin: 0 auto 8px; }
+  .sp-ring svg { position: absolute; left: 0; top: 0; }
+  .sp-ring b { position: absolute; left: 0; right: 0; top: 28px; font-size: 40px; font-weight: 200; line-height: 1; }
+  .sp-ring i { position: absolute; left: 0; right: 0; top: 72px; font-style: normal; font-size: 13px; color: #8f9bb0; }
+  .sp-ring .sp-wort { font-size: 20px; font-weight: 400; position: relative; top: 10px; }
+  .sp-u { font-size: 15px; color: #c7cfdb; margin-top: 6px; }
+  .sp-r.sp b, .sp-r em { color: #ff453a; font-style: normal; }
+  .sp-r.weg { opacity: .45; }
+  #sp-tafel { display: -webkit-flex; display: flex; }
+  .sp-sp { -webkit-flex: 1; flex: 1; min-width: 0; background: #0e131b; border-radius: 16px; border-top: 3px solid #0a84ff; padding: 10px 14px 8px; }
+  .sp-sp + .sp-sp { margin-left: 12px; }
+  .sp-kopf { font-size: 15px; color: #8f9bb0; margin-bottom: 4px; white-space: nowrap; }
+  .sp-kopf .sp-lin { margin-right: 8px; font-size: 13px; }
+  .sp-z { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: baseline; align-items: baseline; font-size: 20px; font-weight: 300; padding: 3px 6px; margin: 0 -6px; border-radius: 8px; white-space: nowrap; }
+  .sp-z .sp-lin { font-size: 11px; padding: 1px 5px; vertical-align: 2px; }
+  .sp-zl { overflow: hidden; text-overflow: ellipsis; }
+  .sp-zz { font-size: 13px; color: #8f9bb0; }
+  .sp-zm { font-size: 24px; font-weight: 200; margin-left: 6px; }
+  .sp-zm small { font-size: 13px; color: #8f9bb0; }
+  .sp-spaet { color: #ff453a; }
+  .sp-wort { font-size: 15px; }
+  .sp-m-gruen { box-shadow: inset 0 0 0 2px #30d158; }
+  .sp-m-rot { box-shadow: inset 0 0 0 2px #ff3b30; }
+</style>
 <div id="ruhe" class="h-wolken"><div id="aod-himmel"><div class="hs-sonne"></div><div class="hs-sterne"></div><div class="hw hw1"></div><div class="hw hw2"></div><div class="hw hw3"></div><div class="hw hw4"></div><div class="hw hw5"></div><div class="hn hn1"></div><div class="hn hn2"></div><canvas id="aod-schnee"></canvas><div class="hs-blitz"></div></div><div id="aod"><div id="aod-zeit"></div><div id="aod-datum"></div><div id="aod-ort">Unterhaching</div><div id="aod-wtemp"></div><div id="aod-wtext"></div><div id="aod-whl"></div><div id="aod-hinweise"></div><div id="aod-geraete"></div><div id="aod-packen"></div><div id="aod-entfall"></div></div></div>
 <style>
   /* Uhr-Ansicht im Stil eines Wetter-App-Kopfs: dunkler, wetterabhängiger Himmel, gedimmt */
@@ -2028,6 +2101,245 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .aod-power { display: inline-block; vertical-align: -5px; width: 22px; height: 22px; margin-right: 12px; border: 3px solid #fff; border-top-color: transparent; border-radius: 50%; position: relative; }
   .aod-power:after { content: ""; position: absolute; left: 50%; top: -7px; width: 3px; height: 13px; margin-left: -1.5px; background: #fff; border-radius: 2px; }
 </style>
+<script>
+/* Neuer Sperrbildschirm (Mina 29.11.2026, Entwurf B3 „ohne Banner, Kacheln, groß“, Abfahrten v4):
+   Datum, große dünne Uhr; Wetter (animiert, Stunden 8/11/14/17) + drei Geräte-Ringe; „Jetzt waschen“-Banner nur,
+   wenn ein Gerät genug Sonne/Akku hat; Kacheln Schule (lila) und Termine (grün) mit roten pulsierenden Zählern;
+   unten Mo–Fr 06:00–07:24 vier Countdown-Ringe der festen Verbindungen, sonst Abfahrten wie auf der Startseite.
+   Antippen eines Bereichs öffnet gleich dessen Detailseite. Läuft in #ruhe (ruhe.js steuert Ein/Aus). ES5. */
+(function () {
+  var ruhe = document.getElementById("ruhe");
+  if (!ruhe) return;
+  window.SperrNeu = true;
+  document.body.className += " sp-neu";
+  var WT = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+  var WTK = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  var MO = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  var sp = document.createElement("div");
+  sp.id = "sp";
+  sp.innerHTML = '<div id="sp-in"><div id="sp-dat"></div><div id="sp-uhr"></div>' +
+    '<div id="sp-reihe"><div id="sp-wetter" data-ziel="wetter"><div id="sp-wsym"></div><div id="sp-wwerte"></div><div id="sp-std"></div></div>' +
+    '<div id="sp-trenn"></div><div id="sp-geraete" data-ziel="solar"></div></div>' +
+    '<div id="sp-banner" data-ziel="solar"></div>' +
+    '<div id="sp-kach"><div id="sp-schule" data-ziel="vp"></div><div id="sp-termine" data-ziel="kal"></div></div>' +
+    '<div id="sp-abf" data-ziel="abf"></div></div>';
+  ruhe.appendChild(sp);
+  function $(id) { return document.getElementById(id); }
+  function zwei(n) { return (n < 10 ? "0" : "") + n; }
+  function hm(t) { var d = new Date(t); return zwei(d.getHours()) + ":" + zwei(d.getMinutes()); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function txt(el) { return el ? (el.textContent || "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "") : ""; }
+  function setze(id, html) { var el = $(id); if (el && el.innerHTML !== html) { el.innerHTML = html; return true; } return false; }
+  function sichtbar() { return ruhe.style.display === "block"; }
+
+  /* ---------- Wetter ---------- */
+  var letztesSymbol = "";
+  function grad(x) { return Math.round(x) + "°"; }
+  function wetter(jetzt) {
+    var wj = window.WetterJetzt, d = window.WetterDaten;
+    if (!wj) { setze("sp-wwerte", ""); return; }
+    var schl = wj.code + "|" + wj.tag;
+    if (schl !== letztesSymbol && window.WetterAnim) {
+      letztesSymbol = schl;
+      var el = $("sp-wsym");
+      el.innerHTML = window.WetterAnim(wj.code, wj.tag).replace('width="100%" height="100%"', 'width="96" height="96"');
+      if (window.WetterAnimLaufen) window.WetterAnimLaufen(el);
+    }
+    var hin = txt($("aod-hinweise")); // Regen in x Min / DWD-Warnung (wetter_hinweise.js)
+    setze("sp-wwerte", '<div class="sp-t">' + grad(wj.temp).replace("-", "−") + '</div><div class="sp-b">' + esc(wj.text || "") +
+      (wj.hoch != null ? "<br>H " + grad(wj.hoch).replace("-", "−") + " · T " + grad(wj.tief).replace("-", "−") : "") +
+      (hin ? '<br><span class="sp-hin">' + esc(hin) + "</span>" : "") + "</div>");
+    var h = "";
+    if (d && d.hourly && d.hourly.time) { // nächste vier Zeitpunkte 8, 11, 14, 17, 20 … Uhr
+      var H = d.hourly, n = 0;
+      for (var i = 0; i < H.time.length && n < 4; i++) {
+        var t = new Date(H.time[i]).getTime(), std = parseInt(H.time[i].substr(11, 2), 10);
+        if (t <= jetzt || std % 3 !== 2) continue;
+        var sym = window.WetterAnim ? window.WetterAnim(H.weather_code[i], !!H.is_day[i]).replace('width="100%" height="100%"', 'width="34" height="34"') : "";
+        h += "<div>" + std + " Uhr<b>" + grad(H.temperature_2m[i]).replace("-", "−") + "</b>" + sym + "</div>";
+        n++;
+      }
+    }
+    setze("sp-std", h);
+  }
+
+  /* ---------- Geräte + Banner ---------- */
+  function geraete() {
+    var s = window.SolarGeraete ? window.SolarGeraete() : null, h = "", ok = [];
+    if (s) for (var i = 0; i < s.st.length; i++) {
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div>" + esc(s.st[i].g.n) + "</div></div>";
+      if (s.st[i].ok) ok.push(s.st[i]);
+    }
+    $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
+    setze("sp-geraete", h);
+    var b = "";
+    if (ok.length) {
+      var verben = [], namen = [];
+      for (var j = 0; j < ok.length; j++) { verben.push(ok[j].g.verb); namen.push(ok[j].g.n); }
+      var und = function (l) { return l.length > 1 ? l.slice(0, -1).join(", ") + " & " + l[l.length - 1] : l[0]; };
+      b = s.ring(ok[0], 58) + '<div><div class="sp-gross">Jetzt ' + und(verben) + '</div><div class="sp-kl">Sonne + Akku reichen für ' + und(namen) +
+        (s.soc != null ? " · Akku " + Math.round(s.soc) + " %" : "") + "</div></div>";
+    }
+    $("sp-banner").style.display = b ? "" : "none";
+    setze("sp-banner", b);
+    document.body.className = document.body.className.replace(/\s*sp-mitbanner/g, "") + (b ? " sp-mitbanner" : "");
+  }
+
+  /* ---------- Schule ---------- */
+  function schule(jetzt) {
+    var kinder = document.querySelectorAll("#vertretung .vp-kind"), html = "", rot = 0, i, j;
+    var pack = [];
+    var m = new Date(jetzt).getHours() * 60 + new Date(jetzt).getMinutes();
+    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 390 && m < 425))) pack = Vertretung.packHinweise(new Date(jetzt)) || [];
+    for (i = 0; i < kinder.length && i < 2; i++) {
+      var k = kinder[i], kopf = k.querySelector(".vp-kopf"), name = "";
+      if (kopf) for (var c = kopf.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) name += c.nodeValue;
+      name = name.replace(/^\s+|\s+$/g, "");
+      var kl = txt(kopf && kopf.querySelector("small")).replace(/^Klasse\s*/, "");
+      var z = [];
+      for (j = 0; j < pack.length; j++) if (pack[j].indexOf(name) === 0) { z.push('<span class="sp-rot">● ' + esc(pack[j]) + "</span>"); rot++; }
+      var tage = k.querySelectorAll(".vp-tag");
+      for (var t = 0; t < tage.length && t < 2; t++) {
+        var tn = txt(tage[t].querySelector(".vp-tagname")).split(" · ")[0].split(" ")[0];
+        var heute = /^Heute/.test(tn), zeilen = tage[t].querySelectorAll(".vp-zeile:not(.vp-leer-zeile)");
+        if (heute) {
+          for (j = 0; j < zeilen.length && j < 3; j++) {
+            var was = txt(zeilen[j].querySelector(".vp-was")).replace(txt(zeilen[j].querySelector(".vp-info")), "");
+            var std = txt(zeilen[j].querySelector(".vp-std")).replace(/\s/g, "");
+            if (/vp-entfall/.test(zeilen[j].className)) { z.push('<span class="sp-rot">● ' + esc(std) + " Std " + esc(was.replace(/\s*entfällt.*$/i, "")) + " entfällt</span>"); rot++; }
+            else z.push(esc(std + " " + was));
+          }
+          if (zeilen.length > 3) z.push('<span class="sp-gr">+ ' + (zeilen.length - 3) + " weitere</span>");
+          if (!zeilen.length) z.push('<span class="sp-gr">Heute alles normal</span>');
+        } else {
+          z.push('<span class="sp-gr">' + esc(tn) + ": " + (zeilen.length ? zeilen.length + (zeilen.length === 1 ? " Änderung" : " Änderungen") : "keine Änderungen") + "</span>");
+        }
+      }
+      var sa = k.querySelector(".vp-sa:not(.vp-sa-keine)");
+      if (sa) {
+        var wann = txt(sa.querySelector(".vp-sa-wann")), titel = window.SaKurz ? window.SaKurz(txt(sa.querySelector(".vp-sa-titel"))) : txt(sa.querySelector(".vp-sa-titel"));
+        if (/^(heute|morgen)$/.test(wann)) { z.push('<span class="sp-rot">● ' + (wann === "heute" ? "Heute " : "Morgen ") + esc(titel) + "</span>"); rot++; }
+        else z.push('<span class="sp-gr">' + esc(txt(sa.querySelector(".vp-sa-dat"))) + " " + esc(titel) + "</span>");
+      }
+      html += '<div><div class="sp-k">' + esc(name) + (kl ? "<small>" + esc(kl) + "</small>" : "") + "</div><p>" + z.slice(0, 5).join("<br>") + "</p></div>";
+    }
+    if (!html) html = '<div><p class="sp-gr">Noch kein Vertretungsplan geladen</p></div>';
+    setze("sp-schule", (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + '<h3>Schule</h3><div class="sp-zw">' + html + "</div>");
+  }
+
+  /* ---------- Termine ---------- */
+  function tagBeginn(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  function termine(jetzt) {
+    var d = null; try { d = JSON.parse(localStorage.getItem("kalender_v1")); } catch (e) {}
+    var heute = tagBeginn(jetzt), z = [], rot = 0;
+    if (d && d.termine) for (var i = 0; i < d.termine.length && z.length < 5; i++) {
+      var t = d.termine[i];
+      if (t.ende <= jetzt) continue;
+      var tag = Math.max(tagBeginn(t.start), heute), diff = Math.round((tag - heute) / 864e5);
+      var zeit = t.ganz ? "" : hm(Math.max(t.start, tag)) + " ";
+      var titel = esc(t.titel || "(ohne Titel)");
+      if (diff === 0) { z.push('<span class="sp-rot">● ' + zeit + titel + "</span>"); rot++; }
+      else z.push('<span class="sp-gr">' + (diff === 1 ? "Morgen" : WTK[new Date(tag).getDay()]) + " " + zeit + titel + "</span>");
+    }
+    if (!z.length) z.push('<span class="sp-gr">' + (d ? "Keine Termine in den nächsten Tagen" : "Noch keine Termine geladen") + "</span>");
+    setze("sp-termine", (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>" + z.join("<br>") + "</p>");
+  }
+
+  /* ---------- Abfahrten ---------- */
+  function schild(lin, s) { return '<span class="sp-lin' + (s ? " s" : "") + '">' + esc(lin) + "</span>"; }
+  function spaet(a) { return a.ausfall || (a.echt && a.echt - a.plan >= 60000); }
+  function versp(a) { return a.echt ? Math.round((a.echt - a.plan) / 60000) : 0; }
+  // Feste Verbindungen: Kartennummer (CONFIG.karten), Linie für das Schild, Text unter der Zeit
+  var FEST = [[1, "220V", false, "Steig 2"], [2, "S3", true, "Holzkirchen"], [0, "220", false, "Steig 1"], [3, "S3", true, "Mammendorf"]];
+  var SPALTEN = [[0, "Giesing"], [1, "Bahnhof"], [2, "Holzkirchen"], [3, "Mammendorf"]];
+  function ringe(jetzt) {
+    var L = window.UeAbf || [], h = "";
+    for (var i = 0; i < FEST.length; i++) {
+      var f = FEST[i], liste = L[f[0]] || [], a = null;
+      for (var j = 0; j < liste.length; j++) if (liste[j].marke) { a = liste[j]; break; }
+      var u = 2 * Math.PI * 54, min = a ? Math.max(0, Math.round(((a.echt || a.plan) - jetzt) / 60000)) : null, rot = a && spaet(a);
+      var anteil = min == null ? 0 : Math.min(1, min / 60), farbe = rot ? "#ff453a" : "#30d158";
+      var mitte = !a ? "–" : a.ausfall ? '<span class="sp-wort">fällt aus</span>' : min === 0 ? '<span class="sp-wort">jetzt</span>' : String(min);
+      var lin = a ? a.linie : f[1], unten = a ? (rot && !a.ausfall ? "<em>" + hm(a.plan) + " +" + versp(a) + "</em>" : rot ? "<em>" + hm(a.plan) + "</em>" : hm(a.plan)) + " · " + f[3] : f[3];
+      h += '<div class="sp-r' + (rot ? " sp" : "") + (a ? "" : " weg") + '"><div class="sp-ring"><svg width="118" height="118"><circle cx="59" cy="59" r="54" stroke="#1f2733" stroke-width="7" fill="none"/>' +
+        (anteil > 0.005 ? '<circle cx="59" cy="59" r="54" stroke="' + farbe + '" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="' + (u * anteil).toFixed(1) + " " + u.toFixed(1) + '" transform="rotate(-90 59 59)"/>' : "") +
+        "</svg><b>" + mitte + "</b>" + (a && !a.ausfall && min ? "<i>min</i>" : "") + "</div>" + schild(lin, f[2]) + '<div class="sp-u">' + unten + "</div></div>";
+    }
+    return '<div id="sp-ringe">' + h + "</div>";
+  }
+  function uebersicht(jetzt) {
+    var L = window.UeAbf || [], h = "";
+    for (var i = 0; i < SPALTEN.length; i++) {
+      var nr = SPALTEN[i][0], k = CONFIG.karten[nr], liste = L[nr] || [], z = "", n = 0;
+      for (var j = 0; j < liste.length && n < 3; j++) {
+        var a = liste[j], t = a.echt || a.plan, min = Math.round((t - jetzt) / 60000);
+        if (t < jetzt - 30000) continue;
+        var v = versp(a), rechts = a.ausfall ? '<span class="sp-wort">fällt aus</span>' : min <= 0 ? '<span class="sp-wort">jetzt</span>' : "<small>in </small>" + min + "<small> min</small>";
+        var extra = !a.sbahn && a.linie !== "220" ? " " + schild(a.linie, false) : "";
+        var ziel = a.ziel.replace(/^München, /, "");
+        if (a.sbahn && !/Holzkirchen|Mammendorf/.test(ziel)) extra = ' <span class="sp-zz">' + esc(ziel) + "</span>";
+        z += '<div class="sp-z' + (a.marke ? (spaet(a) ? " sp-m-rot" : " sp-m-gruen") : "") + '"><span class="sp-zl">' + hm(a.plan) + (v > 0 ? ' <span class="sp-spaet">+' + v + "</span>" : "") + extra + '</span><span class="sp-zm' + (v > 2 || a.ausfall ? " sp-spaet" : "") + '">' + rechts + "</span></div>";
+        n++;
+      }
+      if (!z) z = '<div class="sp-z sp-gr">keine Abfahrten</div>';
+      var s = k && k.linien[0].charAt(0) === "S";
+      h += '<div class="sp-sp"><div class="sp-kopf">' + schild(i === 1 ? "217 · 220V" : s ? "S3" : "220", s) + SPALTEN[i][1] + "</div>" + z + "</div>";
+    }
+    return '<div id="sp-tafel">' + h + "</div>";
+  }
+  function abfahrten(d) {
+    var m = d.getHours() * 60 + d.getMinutes(), werktag = d.getDay() >= 1 && d.getDay() <= 5;
+    var mitRingen = /[?&]ringe=1/.test(location.search) || (!/[?&]ringe=0/.test(location.search) && werktag && m >= 360 && m <= 444); // Mina 29.11.: 06:00–07:24
+    setze("sp-abf", mitRingen ? ringe(d.getTime()) : uebersicht(d.getTime()));
+  }
+
+  /* ---------- Zeichnen ---------- */
+  var letzteMinute = -1;
+  function zeichnen() {
+    if (!sichtbar()) return;
+    var d = new Date(), j = d.getTime();
+    setze("sp-dat", WT[d.getDay()] + ", " + d.getDate() + ". " + MO[d.getMonth()]);
+    setze("sp-uhr", zwei(d.getHours()) + ":" + zwei(d.getMinutes()));
+    try { wetter(j); } catch (e) {}
+    try { geraete(); } catch (e) {}
+    try { schule(j); } catch (e) {}
+    try { termine(j); } catch (e) {}
+    try { abfahrten(d); } catch (e) {}
+    if (d.getMinutes() !== letzteMinute) { // gegen Einbrennen leicht wandern
+      letzteMinute = d.getMinutes();
+      var x = Math.round(Math.sin(letzteMinute / 30 * Math.PI) * 6), y = Math.round(Math.cos(letzteMinute / 30 * Math.PI) * 5);
+      var inn = $("sp-in"); inn.style.webkitTransform = inn.style.transform = "translate(" + x + "px," + y + "px)";
+    }
+  }
+  setInterval(zeichnen, 2000);
+  // Rote Zähler pulsieren (per JS, Keyframes laufen auf dem iPad nicht)
+  var puls = false;
+  setInterval(function () {
+    if (!sichtbar()) return;
+    puls = !puls;
+    var b = sp.querySelectorAll(".sp-badge");
+    for (var i = 0; i < b.length; i++) {
+      b[i].style.webkitTransform = b[i].style.transform = puls ? "scale(1.12)" : "scale(1)";
+      b[i].style.boxShadow = puls ? "0 0 0 3px #000,0 0 0 14px rgba(255,69,58,.18)" : "0 0 0 3px #000,0 0 0 6px rgba(255,69,58,.35)";
+    }
+  }, 1000);
+  // Sichtbar werden: sofort zeichnen (ruhe.js setzt display)
+  var warSichtbar = false;
+  setInterval(function () { var s = sichtbar(); if (s && !warSichtbar) zeichnen(); warSichtbar = s; }, 250);
+  // Antippen: Dashboard aufwecken und gleich die passende Detailseite öffnen (Mina 29.11.)
+  sp.addEventListener("click", function (e) {
+    var el = e.target, ziel = null;
+    while (el && el !== sp) { if (el.getAttribute && el.getAttribute("data-ziel")) { ziel = el.getAttribute("data-ziel"); break; } el = el.parentNode; }
+    if (!ziel) return;
+    setTimeout(function () {
+      if (!window.Fokus) return;
+      window.Fokus(ziel);
+      if (ziel === "solar" && window.SolarGeoeffnet) window.SolarGeoeffnet();
+    }, 60);
+  }, false);
+})();
+
+</script>
 <script>
 /* Uhr-Ansicht: nach RUHE_SEK Sekunden ohne Berührung gedimmte Ansicht wie der Kopf einer Wetter-App:
    kleine Uhr mit Datum, Ort, große Temperatur, Wetterbeschreibung, Höchst-/Tiefstwert vor wetterabhängigem Himmel. Antippen zeigt wieder das Dashboard.
@@ -2149,6 +2461,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
   }
   function wolkenLaufen(an) {
+    if (an && window.SperrNeu) return; // neuer Sperrbildschirm (sperr.js) ohne Himmel
     if (an && !wolkenTimer) { wolkenSchritt(true); wolkenTimer = setInterval(function () { wolkenSchritt(false); }, 1000); }
     if (!an && wolkenTimer) { clearInterval(wolkenTimer); wolkenTimer = null; }
   }
@@ -2183,6 +2496,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     schneeCtx.globalAlpha = 1;
   }
   function schneeLaufen(an) {
+    if (an && window.SperrNeu) return; // neuer Sperrbildschirm (sperr.js) ohne Himmel
     if (!schneeEl || !schneeEl.getContext) return;
     if (!schneeCtx) schneeCtx = schneeEl.getContext("2d");
     if (an && !schneeTimer) { schneeT = 0; schneeSchritt(); schneeTimer = setInterval(schneeSchritt, 40); }
@@ -2511,8 +2825,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   var kinderAnkunft = null;
   function heuteUm(hm) { var d = new Date(), p = hm.split(":"); d.setHours(+p[0], +p[1], 0, 0); return d.getTime(); }
   var altFiltere = filtere;
-  filtere = function (k, liste) {
+  filtere = function (k, liste) { // ganze Liste merken (Sperrbildschirm braucht auch spätere feste Abfahrten)
+    var max = CONFIG.maxZeilen; CONFIG.maxZeilen = 30;
     var z = altFiltere(k, liste), i, bus = k.linien[0].charAt(0) !== "S";
+    CONFIG.maxZeilen = max;
     for (i = 0; i < z.length; i++) z[i].marke = false;
     if (bus && k.ziel) { // Richtung Bahnhof (Steig 2)
       for (i = 0; i < z.length; i++) if (hhmm(new Date(z[i].plan)) === MARKE.kinderBus) { z[i].marke = true; kinderAnkunft = (z[i].echt || z[i].plan) + FAHRT_UMSTIEG_MIN * 60000; }
@@ -2526,7 +2842,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         for (i = 0; i < z.length; i++) if (!z[i].ausfall && (z[i].echt || z[i].plan) >= ab && (z[i].echt || z[i].plan) < ab + 25 * 60000) { z[i].marke = true; break; }
       }
     }
-    return z;
+    var nr = CONFIG.karten.indexOf(k); if (nr >= 0) (window.UeAbf = window.UeAbf || [])[nr] = z;
+    return z.slice(0, max);
   };
 
   /* Abfahrtszeile: links Uhrzeit (+ Linie bzw. abweichendes Ziel), rechts Minuten groß */
@@ -2680,6 +2997,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   setInterval(function () { zusammenfassen(); kurzfassung(); angleichen(); }, 60000);
   document.addEventListener("click", function () { setTimeout(angleichen, 50); });
   window.UeZusammenfassen = zusammenfassen;
+  window.SaKurz = saKurz; // Sperrbildschirm
   var v = /[?&]kinder=([ab])/.exec(location.search);
   document.body.className += " ue-kinder-" + (v ? v[1] : "a");
 })();
