@@ -133,7 +133,7 @@
 var CONFIG = {
   // Alle Daten kommen direkt von der MVV-Fahrplanauskunft (mit Echtzeit), ohne Zwischenserver.
   aktualisierenSek: 60,
-  maxZeilen: 4,
+  maxZeilen: 3,
   karten: [
     // Busse: Haltestelle Unterhaching, Goerdelerstraße.
     // Steig 2 = Richtung Bahnhof Unterhaching (217 nach "Unterhaching (S)", 220 über Bahnhof nach Winning/Brunnthal).
@@ -3110,13 +3110,13 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var tage = k.querySelectorAll(".vp-tag"), html = "";
       if (tage.length) {
         var t = tage[0], name = kurzText(t.querySelector(".vp-tagname")).split(" · ")[0];
-        var z = t.querySelectorAll(".vp-zeile:not(.vp-leer-zeile)"), n = Math.min(z.length, 3);
+        var z = t.querySelectorAll(".vp-zeile:not(.vp-leer-zeile)"), n = Math.min(z.length, 5);
         if (!/^Heute/.test(name)) html += '<div class="ue-tag">' + name + "</div>";
         for (var j = 0; j < n; j++) {
           var b = z[j].querySelector(".vp-was b"), was = kurzText(z[j].querySelector(".vp-was")).replace(kurzText(z[j].querySelector(".vp-info")), "");
           html += '<div class="ue-z ' + z[j].className.replace(/vp-zeile\s*/, "").replace(/vp-/g, "ue-") + '"><span>' + kurzText(z[j].querySelector(".vp-std")) + "</span>" + was.replace(/[&<>]/g, "") + "</div>";
         }
-        if (z.length > 3) html += '<div class="ue-tag">+ ' + (z.length - 3) + " weitere</div>";
+        if (z.length > 5) html += '<div class="ue-tag">+ ' + (z.length - 5) + " weitere</div>";
         if (!z.length && !/^Heute/.test(name)) html += '<div class="ue-tag">keine Änderungen</div>';
         if (tage.length > 1) {
           var m = tage[1].querySelectorAll(".vp-zeile:not(.vp-leer-zeile)"), mn = kurzText(tage[1].querySelector(".vp-tagname")).split(" · ")[0];
