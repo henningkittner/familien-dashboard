@@ -1975,6 +1975,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-std b { display: block; font-weight: 300; font-size: 21px; color: #dfe6f2; margin: 2px 0; }
   #sp-std svg { display: block; margin: 0 auto; }
   #sp-trenn { width: 1px; height: 90px; background: #232b38; margin: 0 30px; }
+  /* Mina 30.11.: Wetter mittig über der Schule-Kachel, Geräte mittig über Termine (gleiche Spalten wie #sp-kach) */
+  #sp-reihe > #sp-wetter { -webkit-flex: 1; flex: 1; -webkit-justify-content: center; justify-content: center; padding: 0 18px; min-width: 0; }
+  #sp-reihe > #sp-wetter > div, #sp-reihe > #sp-geraete > * { -webkit-flex-shrink: 0; flex-shrink: 0; white-space: nowrap; }
+  #sp-reihe > #sp-trenn { margin: 0 16px 0 17px; }
+  #sp-reihe > #sp-geraete { -webkit-flex: .8; flex: .8; -webkit-justify-content: center; justify-content: center; padding: 0 18px; min-width: 0; }
   #sp-geraete { display: -webkit-flex; display: flex; }
   .sp-g { margin: 0 9px; font-size: 15px; color: #8f9bb0; }
   .sp-g svg { display: block; margin: 0 auto 4px; }
