@@ -2249,7 +2249,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       else z.push('<span class="sp-gr">' + (diff === 1 ? "Morgen" : WTK[new Date(tag).getDay()]) + " " + zeit + titel + "</span>");
     }
     if (!z.length) z.push('<span class="sp-gr">' + (d ? "Keine Termine in den nächsten Tagen" : "Noch keine Termine geladen") + "</span>");
-    setze("sp-termine", (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>" + z.join("<br>") + "</p>");
+    var kopf = (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>";
+    setze("sp-termine", kopf + z.join("<br>") + "</p>");
+    // Mina 30.11.: keine halb abgeschnittene letzte Zeile – so lange Zeilen weglassen, bis alles passt
+    var p = $("sp-termine").querySelector("p");
+    while (p && z.length > 1 && p.scrollHeight > p.clientHeight + 2) { z.pop(); setze("sp-termine", kopf + z.join("<br>") + "</p>"); p = $("sp-termine").querySelector("p"); }
   }
 
   /* ---------- Abfahrten ---------- */
