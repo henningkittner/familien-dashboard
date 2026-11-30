@@ -967,12 +967,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   var gruppen = {}; // je Behälter (Übersichtskachel, Detailansicht) eine Liste
   function schritt() {
-    var ruhe = document.getElementById("ruhe");
-    if (ruhe && ruhe.style.display === "block") return; // Uhr-Ansicht deckt alles ab
+    var ruhe = document.getElementById("ruhe"), ruheAn = ruhe && ruhe.style.display === "block";
     var t = (new Date().getTime() - t0) / 1000;
     for (var id in gruppen) {
       var g = gruppen[id];
       if (!g.el.offsetWidth) continue; // ausgeblendet: nicht zeichnen
+      if (ruheAn && !ruhe.contains(g.el)) continue; // Sperrbildschirm offen: nur dessen Symbol bewegen (sonst regnete die Wolke dort nicht, Mina 30.11.)
       for (var i = 0; i < g.liste.length; i++) schrittEins(g.liste[i], t);
     }
   }
@@ -2936,6 +2936,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ue-z span { display: inline-block; width: 30px; color: #8f9bb0; }
   .ue-z.ue-entfall { color: #ff7a85; } .ue-z.ue-vertretung { color: #ffc933; }
   .ue-tag { font-size: 14px; color: #8f9bb0; padding: 4px 0; }
+  .ue-pack { font-size: 17px; font-weight: 600; color: #ffe08a; padding: 4px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* Packhinweis (Mina 30.11.) */
   .ue-morgen { font-size: 15px; color: #8f9bb0; margin-top: 12px; }
   .ue-sa { font-size: 15px; color: #b9c4d6; margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ue-sa + .ue-sa { margin-top: 4px; }
@@ -3122,6 +3123,24 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       k.appendChild(d);
     }
   }
+  /* Packhinweis (Mina 30.11.): „Felix Sport: Schuhe einpacken“ auch auf dem Dashboard, gleiche Zeit wie Sperrbildschirm (06:30–07:05) */
+  function packen() {
+    var ziel = document.getElementById("vertretung");
+    if (!ziel) return;
+    var d = new Date(), m = d.getHours() * 60 + d.getMinutes(), l = [];
+    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 390 && m < 425))) l = Vertretung.packHinweise(d) || [];
+    var kinder = ziel.querySelectorAll(".vp-kind");
+    for (var i = 0; i < kinder.length; i++) {
+      var k = kinder[i], kurz = k.querySelector(".ue-kurz");
+      if (!kurz) continue;
+      var kopf = k.querySelector(".vp-kopf"), nk = kopf && kopf.childNodes[1], name = nk ? kurzText(nk) : "", html = "";
+      for (var j = 0; j < l.length; j++) if (name && l[j].indexOf(name) === 0) html += '<div class="ue-pack">● ' + esc(l[j].replace(name + " ", "")) + "</div>";
+      var alt = kurz.querySelector(".ue-packen");
+      if (!html) { if (alt) alt.parentNode.removeChild(alt); continue; }
+      if (!alt) { alt = document.createElement("div"); alt.className = "ue-packen"; kurz.insertBefore(alt, kurz.firstChild); }
+      if (alt.innerHTML !== html) alt.innerHTML = html;
+    }
+  }
   /* Schulaufgaben bei beiden Kindern auf gleicher Höhe (Mina 29.11.) */
   function angleichen() { // Mina 29.11.: Schulaufgaben und Stundenplan bei Anna und Felix auf gleicher Höhe (Startseite + Detailseite)
     var sel = ["#vertretung .ue-sa-block", "#vertretung .vp-sa-block", "#vertretung .vp-sp"], j, i, b, max, t;
@@ -3161,9 +3180,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   setTimeout(kalKuerzen, 300);
   document.addEventListener("click", function () { setTimeout(kalKuerzen, 60); });
   var vp = document.getElementById("vertretung");
-  if (vp && window.MutationObserver) new MutationObserver(function () { zusammenfassen(); kurzfassung(); angleichen(); }).observe(vp, { childList: true });
+  if (vp && window.MutationObserver) new MutationObserver(function () { zusammenfassen(); kurzfassung(); packen(); angleichen(); }).observe(vp, { childList: true });
   zusammenfassen(); kurzfassung(); angleichen();
-  setInterval(function () { zusammenfassen(); kurzfassung(); angleichen(); }, 60000);
+  setInterval(function () { zusammenfassen(); kurzfassung(); packen(); angleichen(); }, 60000);
   document.addEventListener("click", function () { setTimeout(angleichen, 50); });
   window.UeZusammenfassen = zusammenfassen;
   window.SaKurz = saKurz; // Sperrbildschirm
