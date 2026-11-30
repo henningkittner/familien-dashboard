@@ -1969,15 +1969,19 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-wsym { width: 80px; height: 80px; margin-right: 12px; }
   #sp-wwerte .sp-t { font-size: 50px; font-weight: 200; line-height: 1; }
   #sp-wwerte .sp-b { font-size: 16px; color: #c7cfdb; line-height: 1.4; }
-  #sp-wwerte .sp-hin { color: #9fd0ff; white-space: nowrap; } /* Mina 30.11.: Wetter kleiner, mehr Platz für Schule */
-  #sp-std { display: -webkit-flex; display: flex; margin-left: 26px; font-size: 15px; color: #8f9bb0; text-align: center; }
-  #sp-std > div { margin: 0 9px; }
+ /* Mina 30.11.: Wetter kleiner, mehr Platz für Schule */
+  #sp-std { display: -webkit-flex; display: flex; margin-left: 18px; font-size: 15px; color: #8f9bb0; text-align: center; }
+  #sp-std > div { margin: 0 7px; }
   #sp-std b { display: block; font-weight: 300; font-size: 21px; color: #dfe6f2; margin: 2px 0; }
   #sp-std svg { display: block; margin: 0 auto; }
   #sp-trenn { width: 1px; height: 90px; background: #232b38; margin: 0 30px; }
   /* Mina 30.11.: Wetter mittig über der Schule-Kachel, Geräte mittig über Termine (gleiche Spalten wie #sp-kach) */
   #sp-reihe > #sp-wetter { -webkit-flex: 1; flex: 1; -webkit-justify-content: center; justify-content: center; padding: 0 18px; min-width: 0; }
   #sp-reihe > #sp-wetter > div, #sp-reihe > #sp-geraete > * { -webkit-flex-shrink: 0; flex-shrink: 0; white-space: nowrap; }
+  #sp-reihe > #sp-wetter { -webkit-justify-content: flex-start; justify-content: flex-start; } /* Mina 30.11. 13:19: nie links rausschieben → mittig per auto-Rand */
+  #sp-reihe > #sp-wetter { -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+  #sp-reihe > #sp-wetter > #sp-wsym { margin-left: auto; } #sp-reihe > #sp-wetter > #sp-std { margin-right: auto; }
+  #sp-reihe > #sp-wetter > #sp-whin { -webkit-flex: 0 0 100%; flex: 0 0 100%; flex-shrink: 0; text-align: center; color: #9fd0ff; font-size: 16px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; }
   #sp-reihe > #sp-trenn { margin: 0 16px 0 17px; }
   #sp-reihe > #sp-geraete { -webkit-flex: .8; flex: .8; -webkit-justify-content: center; justify-content: center; padding: 0 18px; min-width: 0; }
   #sp-geraete { display: -webkit-flex; display: flex; }
@@ -2165,7 +2169,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var hin = txt($("aod-hinweise")); // Regen in x Min / DWD-Warnung (wetter_hinweise.js)
     setze("sp-wwerte", '<div class="sp-t">' + grad(wj.temp).replace("-", "−") + '</div><div class="sp-b">' + esc(wj.text || "") +
       (wj.hoch != null ? "<br>H " + grad(wj.hoch).replace("-", "−") + " · T " + grad(wj.tief).replace("-", "−") : "") +
-      (hin ? '<br><span class="sp-hin">' + esc(hin) + "</span>" : "") + "</div>");
+      "</div>");
+    // Mina 30.11. 13:19: Hinweis als eigene Zeile unter dem Wetter, sonst rutscht die Wolke raus
+    var wh = $("sp-whin"); if (!wh) { wh = document.createElement("div"); wh.id = "sp-whin"; $("sp-wetter").appendChild(wh); }
+    wh.style.display = hin ? "" : "none"; if (wh.textContent !== hin) wh.textContent = hin;
     var h = "";
     if (d && d.hourly && d.hourly.time) { // nächste vier Zeitpunkte 8, 11, 14, 17, 20 … Uhr
       var H = d.hourly, n = 0;
