@@ -2293,8 +2293,39 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     return '<div id="sp-tafel">' + h + "</div>";
   }
+  /* Mina 30.11.: außerhalb Mo–Fr 06:00–08:30 statt Bus & Bahn die Icon-Kacheln (icons.js, Stil HomeBoard) mit Kurzinfo */
+  function iconKacheln(jetzt) {
+    var N = window.NavIcons, h = "", i, info = {};
+    var L = window.UeAbf || [], best = null;
+    for (i = 0; i < L.length; i++) for (var j = 0; j < (L[i] || []).length; j++) {
+      var a = L[i][j], t = a.echt || a.plan;
+      if (t >= jetzt - 30000 && !a.ausfall && (!best || t < (best.echt || best.plan))) best = a;
+    }
+    info.bus = best ? best.linie + " in " + Math.max(0, Math.round(((best.echt || best.plan) - jetzt) / 60000)) + " Min" : "keine Abfahrten";
+    var n = 0, kinder = document.querySelectorAll("#vertretung .vp-kind");
+    for (i = 0; i < kinder.length; i++) { var tg = kinder[i].querySelector(".vp-tag"); if (tg) n += tg.querySelectorAll(".vp-zeile:not(.vp-leer-zeile)").length; }
+    info.schule = n ? n + (n === 1 ? " Änderung" : " Änderungen") : "keine Änderungen";
+    var kd = null; try { kd = JSON.parse(localStorage.getItem("kalender_v1")); } catch (e) {}
+    var heute = tagBeginn(jetzt), k = 0;
+    if (kd && kd.termine) for (i = 0; i < kd.termine.length; i++) { var te = kd.termine[i]; if (te.ende > jetzt && te.start < heute + 864e5) k++; }
+    info.kal = k ? k + " heute" : "keine heute";
+    var wj = window.WetterJetzt;
+    info.wetter = wj ? grad(wj.temp).replace("-", "−") + " · " + (wj.text || "") : "";
+    var sg = window.SolarGeraete ? window.SolarGeraete() : null, soc = sg && sg.soc != null ? sg.soc : null;
+    if (soc == null) try { soc = JSON.parse(localStorage.getItem("solar_v1")).soc; } catch (e) {}
+    info.solar = soc != null ? "Akku " + Math.round(soc) + " %" : "";
+    var ok = null; if (sg) for (i = 0; i < sg.st.length; i++) if (sg.st[i].ok && !ok) ok = sg.st[i];
+    info.geraete = ok ? "Jetzt " + ok.g.verb : "noch warten";
+    info.home = "Übersicht";
+    for (i = 0; i < N.liste.length; i++) {
+      var e = N.liste[i];
+      h += '<div class="sp-ik' + (e[0] === "geraete" && ok ? " sp-ik-ok" : "") + '" data-ziel="' + e[2] + '">' + N.svg(e[0], 50) + '<div class="sp-ik-t">' + esc(e[1]) + '</div><div class="sp-ik-u">' + esc(info[e[0]] || "") + "</div></div>";
+    }
+    return '<div id="sp-icons">' + h + "</div>";
+  }
   function abfahrten(d) {
     var m = d.getHours() * 60 + d.getMinutes(), werktag = d.getDay() >= 1 && d.getDay() <= 5;
+    if (window.NavIcons && !/[?&]icons=0/.test(location.search) && (/[?&]icons=1/.test(location.search) || !(werktag && m >= 360 && m < 510))) { setze("sp-abf", iconKacheln(d.getTime())); return; }
     var mitRingen = /[?&]ringe=1/.test(location.search) || (!/[?&]ringe=0/.test(location.search) && werktag && m >= 360 && m <= 444); // Mina 29.11.: 06:00–07:24
     setze("sp-abf", mitRingen ? ringe(d.getTime()) : uebersicht(d.getTime()));
   }
@@ -2337,6 +2368,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var el = e.target, ziel = null;
     while (el && el !== sp) { if (el.getAttribute && el.getAttribute("data-ziel")) { ziel = el.getAttribute("data-ziel"); break; } el = el.parentNode; }
     if (!ziel) return;
+    if (ziel === "home") return; // Antippen weckt ohnehin die Übersicht
     setTimeout(function () {
       if (!window.Fokus) return;
       window.Fokus(ziel);
@@ -3066,6 +3098,52 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   window.SaKurz = saKurz; // Sperrbildschirm
   var v = /[?&]kinder=([ab])/.exec(location.search);
   document.body.className += " ue-kinder-" + (v ? v[1] : "a");
+})();
+
+</script>
+<style>
+  #nav-icons { display: none; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #nav-icons { display: -webkit-flex; display: flex; margin: 8px 18px 0 0; }
+  .ni { width: 66px; height: 62px; margin-left: 8px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  .ni svg { display: block; margin: 0 auto; }
+  .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
+  #sp-icons { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
+  .sp-ik { width: 124px; border-radius: 16px; padding: 16px 4px 14px; text-align: center; background: -webkit-linear-gradient(top, rgba(255,255,255,.07), rgba(255,255,255,.025)); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.10); box-sizing: border-box; }
+  .sp-ik svg { display: block; margin: 0 auto 10px; }
+  .sp-ik-t { font-size: 16px; font-weight: 500; color: #fff; }
+  .sp-ik-u { font-size: 12.5px; color: #9aa6ba; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sp-ik-ok { box-shadow: inset 0 0 0 2px #30d158; } .sp-ik-ok .sp-ik-u { color: #30d158; }
+</style><script>
+/* Icons im Stil „HomeBoard“ (Mina 30.11., Entwurf B): dünne Linien mit Farbverlauf auf dunklen Glaskacheln.
+   Home: kleine Icon-Reihe oben statt Akku/Wetter. Sperrbildschirm: Kacheln unten (sperr.js nutzt NavIcons). ES5. */
+(function () {
+  var defs = document.createElement("div");
+  defs.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+  defs.innerHTML = '<svg width="0" height="0"><defs><linearGradient id="gBlau" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee7ff"/><stop offset="1" stop-color="#2f7bff"/></linearGradient><linearGradient id="gLila" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7b5cff"/></linearGradient><linearGradient id="gPink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ad5"/><stop offset="1" stop-color="#ff4f9a"/></linearGradient><linearGradient id="gGelb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffab2e"/></linearGradient><linearGradient id="gGruen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf5c4"/><stop offset="1" stop-color="#1fc98a"/></linearGradient><symbol id="i-bus" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="6" width="28" height="30" rx="6"/><path d="M10 22h28M16 12h16"/><circle cx="17" cy="29" r="1.6"/><circle cx="31" cy="29" r="1.6"/><path d="M15 36v5M33 36v5"/></g></symbol><symbol id="i-schule" viewBox="0 0 48 48"><g fill="none" stroke="url(#gLila)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 24 9l20 9-20 9z"/><path d="M12 22v9c0 3 5.5 6 12 6s12-3 12-6v-9"/><path d="M44 18v11"/></g></symbol><symbol id="i-kal" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="31" rx="6"/><path d="M7 19h34M16 6v8M32 6v8"/><path d="M15 26h2M23 26h2M31 26h2M15 33h2M23 33h2"/></g></symbol><symbol id="i-wetter" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="17" r="6"/><path d="M19 5v3M7 17h3M10.5 8.5l2 2M27.5 8.5l-2 2"/></g><path d="M16 40h20a7 7 0 0 0 .5-14 9.5 9.5 0 0 0-18-1.5A7.8 7.8 0 0 0 16 40z" fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linejoin="round"/></symbol><symbol id="i-solar" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGruen)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 40 13 24h22l5 16z"/><path d="M10.5 32h27M20 24l-2 16M28 24l2 16"/></g><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round"><circle cx="24" cy="11" r="4"/><path d="M24 2.5v1.5M31 6l-1 1M17 6l1 1M33.5 11H32M14.5 11H16"/></g></symbol><symbol id="i-geraete" viewBox="0 0 48 48"><g fill="none" stroke="url(#gPink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="5" width="30" height="38" rx="5"/><path d="M9 14h30M15 9.5h2M21 9.5h2"/><circle cx="24" cy="28" r="9"/><path d="M18.5 29c2-1.6 3.8-1.6 5.5 0s3.5 1.6 5.5 0"/></g></symbol><symbol id="i-home" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22 24 7l18 15"/><path d="M11 18v22h26V18"/></g><g fill="url(#gBlau)"><rect x="19" y="23" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="23" width="4.4" height="4.4" rx="1"/><rect x="19" y="28.6" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="28.6" width="4.4" height="4.4" rx="1"/></g></symbol></defs></svg>';
+  document.body.appendChild(defs);
+  function svg(name, g) { return '<svg width="' + g + '" height="' + g + '" viewBox="0 0 48 48"><use href="#i-' + name + '" xlink:href="#i-' + name + '"/></svg>'; }
+  // [Symbol, Titel, Ziel für Fokus (null = Home)]
+  var LISTE = [["home", "Home", "home"], ["bus", "Bus & Bahn", "abf"], ["schule", "Schule", "vp"], ["kal", "Termine", "kal"], ["wetter", "Wetter", "wetter"], ["solar", "Solar", "solar"], ["geraete", "Geräte", "solar"]];
+  window.NavIcons = { svg: svg, liste: LISTE };
+  // Home: Reihe oben im Kopf (nur Übersicht sichtbar, per CSS)
+  var nach = document.getElementById("solar") || document.getElementById("wetter");
+  if (!nach || !nach.parentNode) return;
+  var reihe = document.createElement("div");
+  reihe.id = "nav-icons";
+  var h = "";
+  for (var i = 1; i < LISTE.length; i++) h += '<div class="ni" data-ziel="' + LISTE[i][2] + '">' + svg(LISTE[i][0], 30) + "<span>" + LISTE[i][1].replace("&", "&amp;") + "</span></div>";
+  reihe.innerHTML = h;
+  nach.parentNode.insertBefore(reihe, nach.nextSibling);
+  reihe.addEventListener("click", function (e) {
+    var el = e.target;
+    while (el && el !== reihe && !el.getAttribute("data-ziel")) el = el.parentNode;
+    if (!el || el === reihe) return;
+    e.stopPropagation();
+    var z = el.getAttribute("data-ziel");
+    if (window.Fokus) window.Fokus(z === "home" ? null : z);
+    if (z === "solar" && window.SolarGeoeffnet) window.SolarGeoeffnet();
+  }, false);
 })();
 
 </script>
