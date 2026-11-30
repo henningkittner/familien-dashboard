@@ -2678,7 +2678,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
           .then(function (t) { sdFertig[an] = { text: t, zeit: Date.now() }; });
       });
     };
-    sdVorbereiten(); setInterval(sdVorbereiten, 15000);
+    sdVorbereiten(); setInterval(sdVorbereiten, 5000);
+    // Mina 30.11.: „Aus“ ging vom Dashboard nicht. Nach der Rückkehr aus der Kurzbefehle-App laufen Timer evtl. nicht weiter →
+    // sofort neu vorbereiten, sobald die Seite wieder sichtbar ist
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) sdVorbereiten(); }, false);
+    window.addEventListener("pageshow", sdVorbereiten, false); window.addEventListener("focus", sdVorbereiten, false);
     [schalter, kopfSchalter].forEach(function (el) {
       el.addEventListener("touchstart", function (e) { e.stopPropagation(); }, false);
       el.addEventListener("click", function (e) {
@@ -2689,8 +2693,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         if (!d.key || !d.ip) { location.href = "meross-einrichten.html"; return; }
         d.zuletzt = an ? 1 : 0; window.Meross.speichern(d); sdZeigen();
         t.className += " gedrueckt";
+        // Mina 30.11.: vorbereiteten Befehl immer nehmen, auch wenn älter (der Umweg über schalten() ist asynchron → Safari blockt den Kurzbefehl-Aufruf)
         var zurueck = location.href.split("#")[0].split("?")[0] + "?" + (el === schalter ? "nacht=1&" : "") + "r=" + Date.now() + "#sd=", f = sdFertig[an ? 1 : 0];
-        if (f && Date.now() - f.zeit < 40000) { sdFertig[an ? 1 : 0] = null; window.Meross.kurzbefehl("http://" + d.ip + "/config", f.text, zurueck); setTimeout(sdVorbereiten, 3000); }
+        if (f) { sdFertig[an ? 1 : 0] = null; window.Meross.kurzbefehl("http://" + d.ip + "/config", f.text, zurueck); sdVorbereiten(); }
         else window.Meross.schalten(an, zurueck);
       }, false);
     });
