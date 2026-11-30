@@ -3490,7 +3490,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var heute0 = new Date(h.getFullYear(), h.getMonth(), h.getDate()).getTime();
     for (var i = 0; i < k.schulaufgaben.length && n < SA_ANZAHL; i++) {
       var s = k.schulaufgaben[i];
-      if (s.datum < heute || (s.datum === heute && (h.getHours() >= 12 || /[?&]mittag=1/.test(location.search)))) continue; // Mina 30.11.: ab 12:00 heutige SA raus
+      if (s.datum < heute || (s.datum === heute && (h.getHours() >= 13 || /[?&]mittag=1/.test(location.search)))) continue; // Mina 30.11.: ab 13:00 heutige SA raus
       var p = s.datum.split("-"), tag = new Date(+p[0], +p[1] - 1, +p[2]);
       var diff = Math.round((tag.getTime() - heute0) / 86400000);
       var wann = diff === 0 ? "heute" : diff === 1 ? "morgen" : "in " + diff + " Tagen";
