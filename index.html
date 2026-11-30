@@ -3450,9 +3450,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return rest.length ? rest.join("/") : f;
   }
   var NUR_EV_WEG = ["K", "Eth"]; // Mina 30.11.: bei Entfall/Vertretung interessiert nur Ev
-  function egal(e) {
+  function egal(e, name) { // Mina 30.11.: pro Kind die Fächer aus SP_WEGLASSEN.alle (Anna: Sm, K, Eth; Felix: Sw, K, Eth)
+    var k = SP_WEGLASSEN[String(name || "").split(" ")[0]], liste = k && k.alle ? k.alle : NUR_EV_WEG;
     var f = (e.fach || e.fach_alt || "").split("/"), weg = 0;
-    for (var i = 0; i < f.length; i++) if (NUR_EV_WEG.indexOf(f[i].replace(/^\s+|\s+$/g, "").replace(/^([^_\s]+)[_\s].*$/, "$1")) >= 0) weg++;
+    for (var i = 0; i < f.length; i++) if (liste.indexOf(f[i].replace(/^\s+|\s+$/g, "").replace(/^([^_\s]+)[_\s].*$/, "$1")) >= 0) weg++;
     return f.length > 0 && weg === f.length;
   }
   function spBlock(k) {
@@ -3556,7 +3557,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         gezeigt++;
         html += '<div class="vp-tag"><div class="vp-tagname">' + tagName(t.datum) + "</div>";
         var ei = [];
-        for (var x = 0; x < t.eintraege.length; x++) if (!egal(t.eintraege[x])) ei.push(t.eintraege[x]);
+        for (var x = 0; x < t.eintraege.length; x++) if (!egal(t.eintraege[x], k.name)) ei.push(t.eintraege[x]);
         if (!ei.length && !t.hinweise.length) { html += '<div class="vp-ok">✓ Keine Änderungen</div>'; zeilen++; }
         for (var n = 0; n < t.hinweise.length; n++) { html += '<div class="vp-hinweis">' + esc(t.hinweise[n]) + "</div>"; zeilen++; }
         for (var x = 0; x < ei.length; x++) { html += eintrag(ei[x]); zeilen++; }
