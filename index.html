@@ -2341,9 +2341,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (tb >= jetzt - 30000 && tb - jetzt <= 3600000 && (b.ausfall || versp(b) >= 3)) stoer++;
     }
     if (stoer) badge.bus = stoer;
-    if (n) badge.schule = n;
+    // Mina 30.11.: kein Badge an Schule und Termine (stehen schon an den Kacheln)
     var kh = 0; if (kd && kd.termine) for (i = 0; i < kd.termine.length; i++) { var th = kd.termine[i]; if (th.ende > jetzt && th.start < heute + 864e5) kh++; }
-    if (kh) badge.kal = kh;
+
     if (txt($("aod-hinweise"))) badge.wetter = "!";
     if (ok) badge.solar = "!";
     for (i = 0; i < N.liste.length; i++) {
