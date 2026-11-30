@@ -2422,6 +2422,54 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var k = md5(d.uuid.slice(3, 22) + d.key.slice(1, 9) + mac + d.key.slice(10, 28));
     return crypto.subtle.importKey("raw", bytes(k), { name: "AES-CBC" }, false, ["encrypt", "decrypt"]);
   }
+  // Mina 30.11.: Verschlüsseln auch ohne WebCrypto-Promise, damit der Befehl IM Antippen frisch entsteht (Safari blockt sonst den Kurzbefehl-Aufruf)
+  var SBOX = null, RCON = [1, 2, 4, 8, 16, 32, 64, 128, 27, 54];
+  function sbox() {
+    if (SBOX) return SBOX; SBOX = [];
+    var p = 1, q = 1;
+    do {
+      p = p ^ ((p << 1) & 255) ^ (p & 128 ? 27 : 0);
+      q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 255; if (q & 128) q ^= 9;
+      var x = q ^ ((q << 1 | q >> 7) & 255) ^ ((q << 2 | q >> 6) & 255) ^ ((q << 3 | q >> 5) & 255) ^ ((q << 4 | q >> 4) & 255);
+      SBOX[p] = (x ^ 99) & 255;
+    } while (p !== 1);
+    SBOX[0] = 99; return SBOX;
+  }
+  function xt(a) { return ((a << 1) ^ (a & 128 ? 27 : 0)) & 255; }
+  function aesEncSync(kb, iv, data) { // AES-256-CBC, data Länge Vielfaches von 16
+    var S = sbox(), w = [], i, j, t;
+    for (i = 0; i < 32; i++) w[i] = kb[i];
+    for (i = 32; i < 240; i += 4) {
+      t = [w[i - 4], w[i - 3], w[i - 2], w[i - 1]];
+      if (i % 32 === 0) { t = [S[t[1]] ^ RCON[i / 32 - 1], S[t[2]], S[t[3]], S[t[0]]]; }
+      else if (i % 32 === 16) { t = [S[t[0]], S[t[1]], S[t[2]], S[t[3]]]; }
+      for (j = 0; j < 4; j++) w[i + j] = w[i - 32 + j] ^ t[j];
+    }
+    var out = new Uint8Array(data.length), prev = iv;
+    for (var off = 0; off < data.length; off += 16) {
+      var st = [];
+      for (i = 0; i < 16; i++) st[i] = data[off + i] ^ prev[i] ^ w[i];
+      for (var r = 1; r <= 14; r++) {
+        for (i = 0; i < 16; i++) st[i] = S[st[i]];
+        st = [st[0], st[5], st[10], st[15], st[4], st[9], st[14], st[3], st[8], st[13], st[2], st[7], st[12], st[1], st[6], st[11]];
+        if (r < 14) for (i = 0; i < 16; i += 4) {
+          var a0 = st[i], a1 = st[i + 1], a2 = st[i + 2], a3 = st[i + 3], all = a0 ^ a1 ^ a2 ^ a3;
+          st[i] ^= all ^ xt(a0 ^ a1); st[i + 1] ^= all ^ xt(a1 ^ a2); st[i + 2] ^= all ^ xt(a2 ^ a3); st[i + 3] ^= all ^ xt(a3 ^ a0);
+        }
+        for (i = 0; i < 16; i++) st[i] ^= w[r * 16 + i];
+      }
+      for (i = 0; i < 16; i++) out[off + i] = st[i];
+      prev = out.subarray(off, off + 16);
+    }
+    return out;
+  }
+  function verschluesselnSofort(d, text) {
+    var mac = String(d.mac || "").toLowerCase().replace(/[^0-9a-f]/g, "").replace(/(..)(?!$)/g, "$1:");
+    var k = md5(d.uuid.slice(3, 22) + d.key.slice(1, 9) + mac + d.key.slice(10, 28));
+    var roh = utf8(text), n = Math.ceil(roh.length / 16) * 16 || 16, buf = new Uint8Array(n);
+    buf.set(roh);
+    return b64(aesEncSync(bytes(k), IV, buf));
+  }
   function verschluesseln(d, text) {
     var roh = utf8(text), n = Math.ceil(roh.length / 16) * 16 || 16, buf = new Uint8Array(n);
     buf.set(roh);
@@ -2477,7 +2525,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (mfa) daten.mfaCode = mfa;
     return cloudBody(daten);
   }
-  window.Meross = { md5: md5, laden: laden, speichern: speichern, kurzbefehl: kurzbefehl, befehl: befehl, schalten: schalten, abfragen: abfragen, loginBody: loginBody, cloudBody: cloudBody, verschluesseln: verschluesseln, entschluesseln: entschluesseln };
+  window.Meross = { md5: md5, laden: laden, speichern: speichern, kurzbefehl: kurzbefehl, befehl: befehl, schalten: schalten, abfragen: abfragen, loginBody: loginBody, cloudBody: cloudBody, verschluesseln: verschluesseln, verschluesselnSofort: verschluesselnSofort, entschluesseln: entschluesseln };
 })();
 
 /* Uhr-Ansicht: nach RUHE_SEK Sekunden ohne Berührung gedimmte Ansicht wie der Kopf einer Wetter-App:
@@ -2695,7 +2743,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         t.className += " gedrueckt";
         // Mina 30.11.: vorbereiteten Befehl immer nehmen, auch wenn älter (der Umweg über schalten() ist asynchron → Safari blockt den Kurzbefehl-Aufruf)
         var zurueck = location.href.split("#")[0].split("?")[0] + "?" + (el === schalter ? "nacht=1&" : "") + "r=" + Date.now() + "#sd=", f = sdFertig[an ? 1 : 0];
-        if (f) { sdFertig[an ? 1 : 0] = null; window.Meross.kurzbefehl("http://" + d.ip + "/config", f.text, zurueck); sdVorbereiten(); }
+        var M = window.Meross, frisch = null;
+        try { if (d.uuid && d.mac && M.verschluesselnSofort) frisch = M.verschluesselnSofort(d, M.befehl("SET", "Appliance.Control.ToggleX", { togglex: { channel: 0, onoff: an ? 1 : 0 } }, d.key)); } catch (x) {}
+        if (frisch) M.kurzbefehl("http://" + d.ip + "/config", frisch, zurueck); // Mina 30.11.: Befehl frisch im Antippen (aktuelle Uhrzeit), kein vorbereiteter mehr nötig
+        else if (f) { sdFertig[an ? 1 : 0] = null; M.kurzbefehl("http://" + d.ip + "/config", f.text, zurueck); sdVorbereiten(); }
         else window.Meross.schalten(an, zurueck);
       }, false);
     });
