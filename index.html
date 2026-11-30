@@ -1966,10 +1966,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-uhr { font-size: 58px; font-weight: 200; letter-spacing: -1px; line-height: 1; font-variant-numeric: tabular-nums; -webkit-order: 2; order: 2; }
   #sp-reihe { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; -webkit-align-items: center; align-items: center; margin-top: 24px; } /* Mina 29.11.: überall gleicher Abstand (24px), unten mehr Rand */
   #sp-wetter { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; text-align: left; }
-  #sp-wsym { width: 96px; height: 96px; margin-right: 12px; }
-  #sp-wwerte .sp-t { font-size: 66px; font-weight: 200; line-height: 1; }
-  #sp-wwerte .sp-b { font-size: 18px; color: #c7cfdb; line-height: 1.4; }
-  #sp-wwerte .sp-hin { color: #9fd0ff; }
+  #sp-wsym { width: 80px; height: 80px; margin-right: 12px; }
+  #sp-wwerte .sp-t { font-size: 50px; font-weight: 200; line-height: 1; }
+  #sp-wwerte .sp-b { font-size: 16px; color: #c7cfdb; line-height: 1.4; }
+  #sp-wwerte .sp-hin { color: #9fd0ff; white-space: nowrap; } /* Mina 30.11.: Wetter kleiner, mehr Platz für Schule */
   #sp-std { display: -webkit-flex; display: flex; margin-left: 26px; font-size: 15px; color: #8f9bb0; text-align: center; }
   #sp-std > div { margin: 0 9px; }
   #sp-std b { display: block; font-weight: 300; font-size: 21px; color: #dfe6f2; margin: 2px 0; }
@@ -2147,7 +2147,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (schl !== letztesSymbol && window.WetterAnim) {
       letztesSymbol = schl;
       var el = $("sp-wsym");
-      el.innerHTML = window.WetterAnim(wj.code, wj.tag).replace('width="100%" height="100%"', 'width="96" height="96"');
+      el.innerHTML = window.WetterAnim(wj.code, wj.tag).replace('width="100%" height="100%"', 'width="80" height="80"');
       if (window.WetterAnimLaufen) window.WetterAnimLaufen(el);
     }
     var hin = txt($("aod-hinweise")); // Regen in x Min / DWD-Warnung (wetter_hinweise.js)
@@ -2192,7 +2192,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 
   /* ---------- Schule ---------- */
   function schule(jetzt) {
-    var kinder = document.querySelectorAll("#vertretung .vp-kind"), html = "", rot = 0, i, j;
+    var kinder = document.querySelectorAll("#vertretung .vp-kind"), kd = [], rot = 0, i, j;
     var pack = [];
     var m = new Date(jetzt).getHours() * 60 + new Date(jetzt).getMinutes();
     if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 390 && m < 445))) pack = Vertretung.packHinweise(new Date(jetzt)) || [];
@@ -2201,37 +2201,48 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (kopf) for (var c = kopf.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) name += c.nodeValue;
       name = name.replace(/^\s+|\s+$/g, "");
       var kl = txt(kopf && kopf.querySelector("small")).replace(/^Klasse\s*/, "");
-      var z = [];
-      for (j = 0; j < pack.length; j++) if (pack[j].indexOf(name) === 0) { z.push('<span class="sp-rot">● ' + esc(pack[j]) + "</span>"); rot++; }
+      var vor = [], aen = [], nach = [];
+      for (j = 0; j < pack.length; j++) if (pack[j].indexOf(name) === 0) { vor.push('<span class="sp-rot">● ' + esc(pack[j]) + "</span>"); rot++; }
       var tage = k.querySelectorAll(".vp-tag");
       for (var t = 0; t < tage.length && t < 2; t++) {
         var tn = txt(tage[t].querySelector(".vp-tagname")).split(" · ")[0].split(" ")[0];
         var heute = /^Heute/.test(tn), zeilen = tage[t].querySelectorAll(".vp-zeile:not(.vp-leer-zeile)");
         if (heute || t === 0) { // Mina 30.11.: erster gezeigter Tag immer ausführlich (ab 12:00 ist das morgen)
-          if (!heute) z.push('<span class="sp-gr">' + esc(tn) + "</span>");
-          for (j = 0; j < zeilen.length && j < 5; j++) {
+          if (!heute) vor.push('<span class="sp-gr">' + esc(tn) + "</span>");
+          for (j = 0; j < zeilen.length; j++) { // Mina 30.11.: alle Änderungen, gekürzt wird nur, wenn der Platz nicht reicht
             var was = txt(zeilen[j].querySelector(".vp-was")).replace(txt(zeilen[j].querySelector(".vp-info")), "");
             var std = txt(zeilen[j].querySelector(".vp-std")).replace(/\s/g, "");
-            if (/vp-entfall/.test(zeilen[j].className)) { z.push('<span class="sp-rot">● ' + esc(std) + " Std " + esc(was.replace(/\s*entfällt.*$/i, "")) + " entfällt</span>"); rot++; }
-            else z.push(esc(std + " " + was));
+            if (/vp-entfall/.test(zeilen[j].className)) { aen.push('<span class="sp-rot">● ' + esc(std) + " Std " + esc(was.replace(/\s*entfällt.*$/i, "")) + " entfällt</span>"); rot++; }
+            else aen.push(esc(std + " " + was));
           }
-          if (zeilen.length > 5) z.push('<span class="sp-gr">+ ' + (zeilen.length - 5) + " weitere</span>");
-          if (!zeilen.length) z.push('<span class="sp-gr">' + (heute ? "Heute alles normal" : "keine Änderungen") + "</span>");
+          if (!zeilen.length) vor.push('<span class="sp-gr">' + (heute ? "Heute alles normal" : "keine Änderungen") + "</span>");
         } else {
-          z.push('<span class="sp-gr">' + esc(tn) + ": " + (zeilen.length ? zeilen.length + (zeilen.length === 1 ? " Änderung" : " Änderungen") : "keine Änderungen") + "</span>");
+          nach.push('<span class="sp-gr">' + esc(tn) + ": " + (zeilen.length ? zeilen.length + (zeilen.length === 1 ? " Änderung" : " Änderungen") : "keine Änderungen") + "</span>");
         }
       }
-      var sas = k.querySelectorAll(".vp-sa:not(.vp-sa-keine)"); // Mina 29.11.: nur die nächste Schulaufgabe (Mina 30.11.)
+      var sas = k.querySelectorAll(".vp-sa:not(.vp-sa-keine)"); // Mina 30.11.: nur die nächste Schulaufgabe
       for (var q = 0; q < sas.length && q < 1; q++) {
         var sa = sas[q];
         var wann = txt(sa.querySelector(".vp-sa-wann")), titel = window.SaKurz ? window.SaKurz(txt(sa.querySelector(".vp-sa-titel"))) : txt(sa.querySelector(".vp-sa-titel"));
-        if (/^(heute|morgen)$/.test(wann)) { z.push('<span class="sp-rot">● ' + (wann === "heute" ? "Heute " : "Morgen ") + esc(titel) + "</span>"); rot++; }
-        else z.push('<span class="sp-gr">' + esc(txt(sa.querySelector(".vp-sa-dat"))) + " " + esc(titel) + "</span>");
+        if (/^(heute|morgen)$/.test(wann)) { nach.push('<span class="sp-rot">● ' + (wann === "heute" ? "Heute " : "Morgen ") + esc(titel) + "</span>"); rot++; }
+        else nach.push('<span class="sp-gr">' + esc(txt(sa.querySelector(".vp-sa-dat"))) + " " + esc(titel) + "</span>");
       }
-      html += '<div><div class="sp-k">' + esc(name) + (kl ? "<small>" + esc(kl) + "</small>" : "") + "</div><p>" + z.slice(0, 8).join("<br>") + "</p></div>";
+      kd.push({ kopf: '<div class="sp-k">' + esc(name) + (kl ? "<small>" + esc(kl) + "</small>" : "") + "</div>", vor: vor, aen: aen, nach: nach });
     }
-    if (!html) html = '<div><p class="sp-gr">Noch kein Vertretungsplan geladen</p></div>';
-    setze("sp-schule", (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + '<h3>Schule</h3><div class="sp-zw">' + html + "</div>");
+    function bauen(grenze) {
+      var h = "";
+      for (var x = 0; x < kd.length; x++) {
+        var e = kd[x], zz = e.vor.concat(e.aen.slice(0, grenze));
+        if (e.aen.length > grenze) zz.push('<span class="sp-gr">+ ' + (e.aen.length - grenze) + " weitere</span>");
+        h += "<div>" + e.kopf + "<p>" + zz.concat(e.nach).join("<br>") + "</p></div>";
+      }
+      return (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + '<h3>Schule</h3><div class="sp-zw">' + (h || '<div><p class="sp-gr">Noch kein Vertretungsplan geladen</p></div>') + "</div>";
+    }
+    var grenze = 0;
+    for (i = 0; i < kd.length; i++) grenze = Math.max(grenze, kd[i].aen.length);
+    setze("sp-schule", bauen(grenze));
+    var zw = $("sp-schule").querySelector(".sp-zw");
+    while (zw && grenze > 1 && zw.scrollHeight > zw.clientHeight + 2) { grenze--; setze("sp-schule", bauen(grenze)); zw = $("sp-schule").querySelector(".sp-zw"); }
   }
 
   /* ---------- Termine ---------- */
@@ -3379,6 +3390,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     return rest.length ? rest.join("/") : f;
   }
+  var NUR_EV_WEG = ["K", "Eth"]; // Mina 30.11.: bei Entfall/Vertretung interessiert nur Ev
+  function egal(e) {
+    var f = (e.fach || e.fach_alt || "").split("/"), weg = 0;
+    for (var i = 0; i < f.length; i++) if (NUR_EV_WEG.indexOf(f[i].replace(/^\s+|\s+$/g, "").replace(/^([^_\s]+)[_\s].*$/, "$1")) >= 0) weg++;
+    return f.length > 0 && weg === f.length;
+  }
   function spBlock(k) {
     var sp = k.stundenplan;
     if (!sp) return '<div class="vp-sp"><div class="vp-tagname">Stundenplan</div><div class="vp-sa-keine">' +
@@ -3479,9 +3496,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         if (t.datum < heute || (t.datum === heute && abMittag)) continue; // Mina 30.11.: ab 12:00 nur noch die nächsten Tage
         gezeigt++;
         html += '<div class="vp-tag"><div class="vp-tagname">' + tagName(t.datum) + "</div>";
-        if (!t.eintraege.length && !t.hinweise.length) { html += '<div class="vp-ok">✓ Keine Änderungen</div>'; zeilen++; }
+        var ei = [];
+        for (var x = 0; x < t.eintraege.length; x++) if (!egal(t.eintraege[x])) ei.push(t.eintraege[x]);
+        if (!ei.length && !t.hinweise.length) { html += '<div class="vp-ok">✓ Keine Änderungen</div>'; zeilen++; }
         for (var n = 0; n < t.hinweise.length; n++) { html += '<div class="vp-hinweis">' + esc(t.hinweise[n]) + "</div>"; zeilen++; }
-        for (var x = 0; x < t.eintraege.length; x++) { html += eintrag(t.eintraege[x]); zeilen++; }
+        for (var x = 0; x < ei.length; x++) { html += eintrag(ei[x]); zeilen++; }
         html += "</div>";
       }
       if (!gezeigt) { html += '<div class="vp-ok">Noch kein Plan für die nächsten Tage</div>'; zeilen++; }
