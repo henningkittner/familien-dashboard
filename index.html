@@ -2195,7 +2195,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var kinder = document.querySelectorAll("#vertretung .vp-kind"), kd = [], rot = 0, i, j;
     var pack = [];
     var m = new Date(jetzt).getHours() * 60 + new Date(jetzt).getMinutes();
-    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 390 && m < 445))) pack = Vertretung.packHinweise(new Date(jetzt)) || [];
+    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 360 && m < 445))) pack = Vertretung.packHinweise(new Date(jetzt)) || [];
     for (i = 0; i < kinder.length && i < 2; i++) {
       var k = kinder[i], kopf = k.querySelector(".vp-kopf"), name = "";
       if (kopf) for (var c = kopf.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) name += c.nodeValue;
@@ -2355,7 +2355,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   function abfahrten(d) {
     var m = d.getHours() * 60 + d.getMinutes(), werktag = d.getDay() >= 1 && d.getDay() <= 5;
-    if (window.NavIcons && !/[?&]icons=0/.test(location.search) && (/[?&]icons=1/.test(location.search) || !(werktag && m >= 360 && m < 510))) { setze("sp-abf", iconKacheln(d.getTime())); return; }
+    if (window.NavIcons && !/[?&]icons=0/.test(location.search) && (/[?&]icons=1/.test(location.search) || !(werktag && m >= 360 && m < 540))) { setze("sp-abf", iconKacheln(d.getTime())); return; }
     var mitRingen = /[?&]ringe=1/.test(location.search) || (!/[?&]ringe=0/.test(location.search) && werktag && m >= 360 && m <= 444); // Mina 29.11.: 06:00–07:24
     setze("sp-abf", mitRingen ? ringe(d.getTime()) : uebersicht(d.getTime()));
   }
@@ -2470,7 +2470,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   function packen(d) { // Packhinweise (Sport/EG) nur von 06:30 bis 07:24 Uhr; ?packtest=1 zeigt sie immer
     var m = d.getHours() * 60 + d.getMinutes();
-    if (!/[?&]packtest=1/.test(location.search) && (m < 6 * 60 + 30 || m >= 7 * 60 + 25)) return "";
+    if (!/[?&]packtest=1/.test(location.search) && (m < 6 * 60 || m >= 7 * 60 + 25)) return "";
     var l = window.Vertretung && Vertretung.packHinweise ? Vertretung.packHinweise(d) : [], html = "";
     for (var i = 0; i < l.length; i++) html += "<div>" + l[i] + "</div>";
     return html;
@@ -3068,7 +3068,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var ziel = document.getElementById("vertretung");
     if (!ziel) return;
     var d = new Date(), m = d.getHours() * 60 + d.getMinutes(), l = [];
-    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 390 && m < 445))) l = Vertretung.packHinweise(d) || [];
+    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 360 && m < 445))) l = Vertretung.packHinweise(d) || [];
     var kinder = ziel.querySelectorAll(".vp-kind");
     for (var i = 0; i < kinder.length; i++) {
       var k = kinder[i], kurz = k.querySelector(".ue-kurz");
