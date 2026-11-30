@@ -2199,7 +2199,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var kinder = document.querySelectorAll("#vertretung .vp-kind"), html = "", rot = 0, i, j;
     var pack = [];
     var m = new Date(jetzt).getHours() * 60 + new Date(jetzt).getMinutes();
-    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 390 && m < 425))) pack = Vertretung.packHinweise(new Date(jetzt)) || [];
+    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 390 && m < 432))) pack = Vertretung.packHinweise(new Date(jetzt)) || [];
     for (i = 0; i < kinder.length && i < 2; i++) {
       var k = kinder[i], kopf = k.querySelector(".vp-kopf"), name = "";
       if (kopf) for (var c = kopf.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) name += c.nodeValue;
@@ -2224,8 +2224,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
           z.push('<span class="sp-gr">' + esc(tn) + ": " + (zeilen.length ? zeilen.length + (zeilen.length === 1 ? " Änderung" : " Änderungen") : "keine Änderungen") + "</span>");
         }
       }
-      var sas = k.querySelectorAll(".vp-sa:not(.vp-sa-keine)"); // Mina 29.11.: mehr Platz → bis zu 3 Schulaufgaben
-      for (var q = 0; q < sas.length && q < 3; q++) {
+      var sas = k.querySelectorAll(".vp-sa:not(.vp-sa-keine)"); // Mina 29.11.: nur die nächste Schulaufgabe (Mina 30.11.)
+      for (var q = 0; q < sas.length && q < 1; q++) {
         var sa = sas[q];
         var wann = txt(sa.querySelector(".vp-sa-wann")), titel = window.SaKurz ? window.SaKurz(txt(sa.querySelector(".vp-sa-titel"))) : txt(sa.querySelector(".vp-sa-titel"));
         if (/^(heute|morgen)$/.test(wann)) { z.push('<span class="sp-rot">● ' + (wann === "heute" ? "Heute " : "Morgen ") + esc(titel) + "</span>"); rot++; }
@@ -2534,9 +2534,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     return html;
   }
-  function packen(d) { // Packhinweise (Sport/EG) nur von 06:30 bis 07:05 Uhr; ?packtest=1 zeigt sie immer
+  function packen(d) { // Packhinweise (Sport/EG) nur von 06:30 bis 07:11 Uhr; ?packtest=1 zeigt sie immer
     var m = d.getHours() * 60 + d.getMinutes();
-    if (!/[?&]packtest=1/.test(location.search) && (m < 6 * 60 + 30 || m >= 7 * 60 + 5)) return "";
+    if (!/[?&]packtest=1/.test(location.search) && (m < 6 * 60 + 30 || m >= 7 * 60 + 12)) return "";
     var l = window.Vertretung && Vertretung.packHinweise ? Vertretung.packHinweise(d) : [], html = "";
     for (var i = 0; i < l.length; i++) html += "<div>" + l[i] + "</div>";
     return html;
@@ -3123,12 +3123,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       k.appendChild(d);
     }
   }
-  /* Packhinweis (Mina 30.11.): „Felix Sport: Schuhe einpacken“ auch auf dem Dashboard, gleiche Zeit wie Sperrbildschirm (06:30–07:05) */
+  /* Packhinweis (Mina 30.11.): „Felix Sport: Schuhe einpacken“ auch auf dem Dashboard, gleiche Zeit wie Sperrbildschirm (06:30–07:11, bis der Bus fährt) */
   function packen() {
     var ziel = document.getElementById("vertretung");
     if (!ziel) return;
     var d = new Date(), m = d.getHours() * 60 + d.getMinutes(), l = [];
-    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 390 && m < 425))) l = Vertretung.packHinweise(d) || [];
+    if (window.Vertretung && Vertretung.packHinweise && (/[?&]packtest=1/.test(location.search) || (m >= 390 && m < 432))) l = Vertretung.packHinweise(d) || [];
     var kinder = ziel.querySelectorAll(".vp-kind");
     for (var i = 0; i < kinder.length; i++) {
       var k = kinder[i], kurz = k.querySelector(".ue-kurz");
