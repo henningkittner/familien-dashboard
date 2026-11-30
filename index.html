@@ -3506,7 +3506,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       ziel.innerHTML = '<div class="vp-leer">Noch keine Daten. Bitte den Kurzbefehl „Vertretungsplan“ einmal starten.</div>';
       return;
     }
-    var heute = iso(new Date()), html = "", abMittag = new Date().getHours() >= 12 || /[?&]mittag=1/.test(location.search);
+    var heute = iso(new Date()), html = "", abMittag = new Date().getHours() >= 13 || /[?&]mittag=1/.test(location.search);
     var mitSA = false;
     for (var q = 0; q < d.kinder.length; q++) if (d.kinder[q].schulaufgaben) mitSA = true;
     for (var i = 0; i < d.kinder.length; i++) {
