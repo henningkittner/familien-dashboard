@@ -2317,9 +2317,23 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var ok = null; if (sg) for (i = 0; i < sg.st.length; i++) if (sg.st[i].ok && !ok) ok = sg.st[i];
     info.geraete = ok ? "Jetzt " + ok.g.verb : "noch warten";
     info.home = "Übersicht";
+    if (ok) info.solar = "Jetzt " + ok.g.verb;
+    // Rote Zähler bei Ereignissen (Mina 30.11.)
+    var badge = {}, stoer = 0;
+    for (i = 0; i < L.length; i++) for (var q = 0; q < (L[i] || []).length; q++) {
+      var b = L[i][q], tb = b.echt || b.plan;
+      if (tb >= jetzt - 30000 && tb - jetzt <= 3600000 && (b.ausfall || versp(b) >= 3)) stoer++;
+    }
+    if (stoer) badge.bus = stoer;
+    if (n) badge.schule = n;
+    var kh = 0; if (kd && kd.termine) for (i = 0; i < kd.termine.length; i++) { var th = kd.termine[i]; if (th.ende > jetzt && th.start < heute + 864e5) kh++; }
+    if (kh) badge.kal = kh;
+    if (txt($("aod-hinweise"))) badge.wetter = "!";
+    if (ok) badge.solar = "!";
     for (i = 0; i < N.liste.length; i++) {
       var e = N.liste[i];
-      h += '<div class="sp-ik' + (e[0] === "geraete" && ok ? " sp-ik-ok" : "") + '" data-ziel="' + e[2] + '">' + N.svg(e[0], 50) + '<div class="sp-ik-t">' + esc(e[1]) + '</div><div class="sp-ik-u">' + esc(info[e[0]] || "") + "</div></div>";
+      h += '<div class="sp-ik' + ((e[0] === "geraete" || e[0] === "solar") && ok ? " sp-ik-ok" : "") + '" data-ziel="' + e[2] + '">' + (badge[e[0]] ? '<span class="sp-badge">' + badge[e[0]] + "</span>" : "") +
+        N.svg(e[0], 50) + '<div class="sp-ik-t">' + esc(e[1]) + '</div><div class="sp-ik-u">' + esc(info[e[0]] || "") + "</div></div>";
     }
     return '<div id="sp-icons">' + h + "</div>";
   }
@@ -3110,7 +3124,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ni svg { display: block; margin: 0 auto; }
   .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
   #sp-icons { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
-  .sp-ik { width: 124px; border-radius: 16px; padding: 16px 4px 14px; text-align: center; background: -webkit-linear-gradient(top, rgba(255,255,255,.07), rgba(255,255,255,.025)); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.10); box-sizing: border-box; }
+  .sp-ik { position: relative; width: 124px; border-radius: 16px; padding: 16px 4px 14px; text-align: center; background: -webkit-linear-gradient(top, rgba(255,255,255,.07), rgba(255,255,255,.025)); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.10); box-sizing: border-box; }
   .sp-ik svg { display: block; margin: 0 auto 10px; }
   .sp-ik-t { font-size: 16px; font-weight: 500; color: #fff; }
   .sp-ik-u { font-size: 12.5px; color: #9aa6ba; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
