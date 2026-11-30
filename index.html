@@ -3104,7 +3104,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 <style>
   #nav-icons { display: none; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #nav-icons { display: -webkit-flex; display: flex; margin: 8px 18px 0 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #nav-icons { display: -webkit-flex; display: flex; margin: 8px 18px 0 0; position: relative; left: -14px; } /* Mina 30.11.: weiter nach links */ /* Mina 30.11.: weiter nach links */
   .ni { width: 66px; height: 62px; margin-left: 8px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .ni svg { display: block; margin: 0 auto; }
   .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
@@ -3124,7 +3124,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   document.body.appendChild(defs);
   function svg(name, g) { return '<svg width="' + g + '" height="' + g + '" viewBox="0 0 48 48"><use href="#i-' + name + '" xlink:href="#i-' + name + '"/></svg>'; }
   // [Symbol, Titel, Ziel für Fokus (null = Home)]
-  var LISTE = [["home", "Home", "home"], ["bus", "Bus & Bahn", "abf"], ["schule", "Schule", "vp"], ["kal", "Termine", "kal"], ["wetter", "Wetter", "wetter"], ["solar", "Solar", "solar"], ["geraete", "Geräte", "solar"]];
+  var LISTE = [["home", "Home", "home"], ["bus", "Bus & Bahn", "abf"], ["schule", "Schule", "vp"], ["kal", "Termine", "kal"], ["wetter", "Wetter", "wetter"], ["solar", "Solar", "solar"]];  // Mina 30.11.: Geräte raus
   window.NavIcons = { svg: svg, liste: LISTE };
   // Home: Reihe oben im Kopf (nur Übersicht sichtbar, per CSS)
   var nach = document.getElementById("solar") || document.getElementById("wetter");
