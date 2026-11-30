@@ -2207,7 +2207,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       for (var t = 0; t < tage.length && t < 2; t++) {
         var tn = txt(tage[t].querySelector(".vp-tagname")).split(" · ")[0].split(" ")[0];
         var heute = /^Heute/.test(tn), zeilen = tage[t].querySelectorAll(".vp-zeile:not(.vp-leer-zeile)");
-        if (heute) {
+        if (heute || t === 0) { // Mina 30.11.: erster gezeigter Tag immer ausführlich (ab 12:00 ist das morgen)
+          if (!heute) z.push('<span class="sp-gr">' + esc(tn) + "</span>");
           for (j = 0; j < zeilen.length && j < 5; j++) {
             var was = txt(zeilen[j].querySelector(".vp-was")).replace(txt(zeilen[j].querySelector(".vp-info")), "");
             var std = txt(zeilen[j].querySelector(".vp-std")).replace(/\s/g, "");
@@ -2215,7 +2216,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
             else z.push(esc(std + " " + was));
           }
           if (zeilen.length > 5) z.push('<span class="sp-gr">+ ' + (zeilen.length - 5) + " weitere</span>");
-          if (!zeilen.length) z.push('<span class="sp-gr">Heute alles normal</span>');
+          if (!zeilen.length) z.push('<span class="sp-gr">' + (heute ? "Heute alles normal" : "keine Änderungen") + "</span>");
         } else {
           z.push('<span class="sp-gr">' + esc(tn) + ": " + (zeilen.length ? zeilen.length + (zeilen.length === 1 ? " Änderung" : " Änderungen") : "keine Änderungen") + "</span>");
         }
@@ -3447,7 +3448,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var heute0 = new Date(h.getFullYear(), h.getMonth(), h.getDate()).getTime();
     for (var i = 0; i < k.schulaufgaben.length && n < SA_ANZAHL; i++) {
       var s = k.schulaufgaben[i];
-      if (s.datum < heute) continue;
+      if (s.datum < heute || (s.datum === heute && (h.getHours() >= 12 || /[?&]mittag=1/.test(location.search)))) continue; // Mina 30.11.: ab 12:00 heutige SA raus
       var p = s.datum.split("-"), tag = new Date(+p[0], +p[1] - 1, +p[2]);
       var diff = Math.round((tag.getTime() - heute0) / 86400000);
       var wann = diff === 0 ? "heute" : diff === 1 ? "morgen" : "in " + diff + " Tagen";
