@@ -2262,7 +2262,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     for (i = 0; i < kd.length; i++) grenze = Math.max(grenze, kd[i].aen.length);
     setze("sp-schule", bauen(grenze));
     var zw = $("sp-schule").querySelector(".sp-zw");
-    while (zw && grenze > 1 && zw.scrollHeight > zw.clientHeight + 2) { grenze--; setze("sp-schule", bauen(grenze)); zw = $("sp-schule").querySelector(".sp-zw"); }
+    function angleichen() { // Mina 30.11.: Schulaufgaben von Anna und Felix auf einer Linie
+      var sa = $("sp-schule").querySelectorAll(".sp-sa"), max = 0, k;
+      for (k = 0; k < sa.length; k++) sa[k].style.marginTop = "";
+      for (k = 0; k < sa.length; k++) max = Math.max(max, sa[k].getBoundingClientRect().top);
+      for (k = 0; k < sa.length; k++) { var d = max - sa[k].getBoundingClientRect().top; if (d > 1) sa[k].style.marginTop = (12 + d) + "px"; }
+    }
+    angleichen();
+    while (zw && grenze > 1 && zw.scrollHeight > zw.clientHeight + 2) { grenze--; setze("sp-schule", bauen(grenze)); zw = $("sp-schule").querySelector(".sp-zw"); angleichen(); }
   }
 
   /* ---------- Termine ---------- */
