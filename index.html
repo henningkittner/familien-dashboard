@@ -1512,9 +1512,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     function live(text, w, farbe) { return '<div class="se-live" style="border-top-color:' + farbe + '"><div class="se-lt">' + text + '</div><div class="se-lw">' + w + "</div></div>"; }
     var akkuTxt = (d.soc == null ? "–" : d.soc + " %") + (d.laden > 0 ? " · lädt" : d.entladen > 0 ? " · entlädt" : "");
     var netzTxt = d.einspeisung > 0 ? "↑ " + watt(d.einspeisung) : d.bezug != null ? "↓ " + watt(d.bezug) : "–";
-    return '<div class="se-gross">' + (autark == null ? "–" : autark + " %") + '<span> selbst versorgt</span>' + zrText(d, "heute", t) + '</div>' +
-      '<div class="se-werte">' + wert("Sonne erzeugt", t.erzeugt, FARBE.pv) + wert("Haus verbraucht", t.verbrauch, FARBE.haus) + wert("Akku geliefert", t.ausAkku, FARBE.akku) + wert("Netz geliefert", t.ausNetz, FARBE.netz) + "</div>" +
-      '<div class="sd-box se-kurve">' + flaecheE(t) + "</div>" + liveE(d) + geraeteE(d);
+    // Mina 30.11.: Geräte immer sichtbar, rechts oben neben den Tageswerten
+    return '<div class="se-oben"><div class="se-links"><div class="se-gross">' + (autark == null ? "–" : autark + " %") + '<span> selbst versorgt</span>' + zrText(d, "heute", t) + '</div>' +
+      '<div class="se-werte">' + wert("Sonne erzeugt", t.erzeugt, FARBE.pv) + wert("Haus verbraucht", t.verbrauch, FARBE.haus) + wert("Akku geliefert", t.ausAkku, FARBE.akku) + wert("Netz geliefert", t.ausNetz, FARBE.netz) + "</div></div>" +
+      geraeteOben(d) + "</div>" +
+      '<div class="sd-box se-kurve">' + flaecheE(t) + "</div>" + liveE(d) + geraetOffen(d);
   }
   function liveE(d) {
     function live(text, w, farbe) { return '<div class="se-live" style="border-top-color:' + farbe + '"><div class="se-lt">' + text + '</div><div class="se-lw">' + w + "</div></div>"; }
@@ -1624,6 +1626,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (GERAET_OFFEN >= 0 && st[GERAET_OFFEN]) h += geraetInfo(st[GERAET_OFFEN]);
     return h;
   }
+  function geraeteListe(d) {
+    var st = geraeteStand(d); if (st) return st;
+    var leer = []; for (var g = 0; g < GERAETE.length; g++) leer.push({ g: GERAETE[g], fuell: 0, txt: "keine aktuellen Werte", ok: false, leer: true });
+    return leer;
+  }
+  function geraeteOben(d) {
+    var st = geraeteListe(d), h = '<div class="sg-oben">';
+    for (var i = 0; i < st.length; i++) h += '<div class="sg-o' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 70) + '<div class="sg-n">' + st[i].g.n + '</div><div class="sg-t">' + (st[i].leer ? "" : st[i].txt) + "</div></div>";
+    return h + "</div>";
+  }
+  function geraetOffen(d) { var st = geraeteStand(d); return GERAET_OFFEN >= 0 && st && st[GERAET_OFFEN] ? geraetInfo(st[GERAET_OFFEN]) : ""; }
   function kwhT(n) { return komma(n, n < 10 ? 2 : 1).replace(/0$/, "") + " kWh"; }
   function geraetInfo(s) {
     var G = s.g, h = '<div class="sg-info" data-g="zu"><div class="sg-karte">' +
@@ -1900,6 +1913,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     ".sg-prog { background: #243045; border-radius: 12px; padding: 10px 14px; margin-top: 10px; } .sg-pn { font-size: 18px; font-weight: 600; } .sg-pz { font-size: 16px; color: #dfe6f2; margin-top: 3px; } .sg-ps { font-size: 16px; color: #b9c4d6; margin-top: 3px; } .sg-gruen { color: #30d158; font-weight: 600; }" +
     ".sg-zeilen { margin-top: 12px; font-size: 16px; } .sg-zeilen div { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; padding: 5px 2px; border-bottom: 1px solid #2b3547; } .sg-zeilen span { color: #8f9bb0; } .sg-zeilen b { font-weight: 600; text-align: right; }" +
     ".sg-hinweis { font-size: 13px; color: #8f9bb0; margin-top: 10px; line-height: 1.4; } .sg-zu { margin-top: 14px; text-align: center; font-size: 18px; font-weight: 600; color: #6cc0ff; padding: 8px; }" +
+    ".se-oben { display: -webkit-flex; display: flex; -webkit-align-items: flex-start; align-items: flex-start; } .se-links { -webkit-flex: 1; flex: 1; min-width: 0; }" +
+    ".se-oben .se-gross { font-size: 56px; white-space: nowrap; } .se-oben .se-gross span { font-size: 22px; } .se-oben .se-wt { white-space: nowrap; }" +
+    ".sg-oben { display: -webkit-flex; display: flex; margin: 6px 0 0 10px; } .sg-o { width: 116px; text-align: center; margin-left: 6px; } .sg-o svg { display: block; margin: 0 auto 6px; } .sg-o .sg-n { font-size: 15px; font-weight: 600; } .sg-o .sg-t { font-size: 13px; color: #b9c4d6; margin-top: 2px; line-height: 1.25; } .sg-o.sg-ok .sg-n, .sg-o.sg-ok .sg-t { color: #30d158; }" +
     ".sg-reihe { display: -webkit-flex; display: flex; margin: 0 -6px 10px; } .sg-k { -webkit-flex: 1; flex: 1; margin: 0 6px; background: #1b2433; border-radius: 14px; padding: 8px 12px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; } .sg-k svg { margin-right: 10px; -webkit-flex-shrink: 0; flex-shrink: 0; } .sg-n { font-size: 17px; font-weight: 600; } .sg-t { font-size: 14px; color: #b9c4d6; margin-top: 2px; } .sg-ok .sg-t { color: #30d158; font-weight: 600; }" +
     ".se-lives { display: -webkit-flex; display: flex; margin: 0 -6px 10px; } .se-live { -webkit-flex: 1; flex: 1; margin: 0 6px; background: #1b2433; border-radius: 14px; border-top: 3px solid; padding: 9px 14px; }" +
     ".se-lt { font-size: 13px; color: #a8b3c5; } .se-lw { font-size: 24px; margin-top: 2px; }" +
