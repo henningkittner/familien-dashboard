@@ -2002,6 +2002,13 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .sp-k small { font-size: 13px; color: #8f9bb0; font-weight: 400; margin-left: 6px; }
   .sp-rot { color: #ff453a; }
   #sp .sp-gr { color: #8f9bb0; }
+  #sp-termine .sp-tt { display: block; font-size: 15px; font-weight: 600; color: #8f9bb0; margin-top: 8px; line-height: 1.5; }
+  #sp-termine .sp-tt:first-child { margin-top: 0; }
+  #sp-termine .sp-tt small { font-size: 15px; font-weight: 400; }
+  #sp-termine .sp-tt-heute { color: #30d158; }
+  #sp-termine .sp-tz { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sp-termine .sp-tz i { font-style: normal; display: inline-block; width: 62px; color: #8f9bb0; font-variant-numeric: tabular-nums; }
+  #sp-termine .sp-tz.sp-rot i { color: #ff8a80; }
   .sp-badge { position: absolute; right: -11px; top: -13px; min-width: 32px; height: 32px; line-height: 32px; text-align: center; background: #ff453a; color: #fff; font-size: 18px; font-weight: 600; border-radius: 16px; padding: 0 9px; box-sizing: border-box; box-shadow: 0 0 0 3px #000, 0 0 0 9px rgba(255,69,58,.25); -webkit-transition: box-shadow 1s, -webkit-transform 1s; transition: box-shadow 1s, transform 1s; }
   #sp-abf { text-align: left; -webkit-flex-shrink: 0; flex-shrink: 0; margin-top: 24px; }
   .sp-lin { display: inline-block; font-size: 15px; font-weight: 700; padding: 3px 9px; border-radius: 6px; background: #fff; color: #0d2a6b; line-height: 1.2; }
@@ -2252,24 +2259,32 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 
   /* ---------- Termine ---------- */
   function tagBeginn(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
-  function termine(jetzt) {
+  function termine(jetzt) { // Mina 30.11.: nach Tagen gruppiert wie auf Home, Uhrzeiten bündig
     var d = null; try { d = JSON.parse(localStorage.getItem("kalender_v1")); } catch (e) {}
-    var heute = tagBeginn(jetzt), z = [], rot = 0;
-    if (d && d.termine) for (var i = 0; i < d.termine.length && z.length < 8; i++) {
+    var heute = tagBeginn(jetzt), z = [], rot = 0, letzter = null, n = 0;
+    if (d && d.termine) for (var i = 0; i < d.termine.length && n < 10; i++) {
       var t = d.termine[i];
       if (t.ende <= jetzt) continue;
-      var tag = Math.max(tagBeginn(t.start), heute), diff = Math.round((tag - heute) / 864e5);
-      var zeit = t.ganz ? "" : hm(Math.max(t.start, tag)) + " ";
-      var titel = esc(t.titel || "(ohne Titel)");
-      if (diff === 0) { z.push('<span class="sp-rot">● ' + zeit + titel + "</span>"); rot++; }
-      else z.push('<span class="sp-gr">' + (diff === 1 ? "Morgen" : WTK[new Date(tag).getDay()]) + " " + zeit + titel + "</span>");
+      var tag = Math.max(tagBeginn(t.start), heute), diff = Math.round((tag - heute) / 864e5), dt = new Date(tag);
+      if (tag !== letzter) {
+        letzter = tag;
+        var name = diff === 0 ? "Heute" : diff === 1 ? "Morgen" : WTK[dt.getDay()];
+        z.push({ kopf: 1, h: '<span class="sp-tt' + (diff === 0 ? " sp-tt-heute" : "") + '">' + name + "<small> · " + dt.getDate() + "." + (dt.getMonth() + 1) + ".</small></span>" });
+      }
+      var zeit = t.ganz ? "ganztags" : hm(Math.max(t.start, tag));
+      if (diff === 0) rot++;
+      z.push({ h: '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i>' + zeit + "</i>" + esc(t.titel || "(ohne Titel)") + "</span>" });
+      n++;
     }
-    if (!z.length) z.push('<span class="sp-gr">' + (d ? "Keine Termine in den nächsten Tagen" : "Noch keine Termine geladen") + "</span>");
     var kopf = (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>";
-    setze("sp-termine", kopf + z.join("<br>") + "</p>");
-    // Mina 30.11.: keine halb abgeschnittene letzte Zeile – so lange Zeilen weglassen, bis alles passt
+    function html() { var h = ""; for (var k = 0; k < z.length; k++) h += z[k].h; return h || '<span class="sp-gr">' + (d ? "Keine Termine in den nächsten Tagen" : "Noch keine Termine geladen") + "</span>"; }
+    setze("sp-termine", kopf + html() + "</p>");
+    // keine halb abgeschnittene letzte Zeile – so lange Zeilen weglassen, bis alles passt (Tagesüberschrift nie allein)
     var p = $("sp-termine").querySelector("p");
-    while (p && z.length > 1 && p.scrollHeight > p.clientHeight + 2) { z.pop(); setze("sp-termine", kopf + z.join("<br>") + "</p>"); p = $("sp-termine").querySelector("p"); }
+    while (p && z.length > 2 && p.scrollHeight > p.clientHeight + 2) {
+      z.pop(); while (z.length && z[z.length - 1].kopf) z.pop();
+      setze("sp-termine", kopf + html() + "</p>"); p = $("sp-termine").querySelector("p");
+    }
   }
 
   /* ---------- Abfahrten ---------- */
