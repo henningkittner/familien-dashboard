@@ -2028,7 +2028,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .sp-m-rot { box-shadow: inset 0 0 0 2px #ff3b30; }
   #aod-schalter { padding: 6px 6px 6px 14px !important; }
   #aod-schalter .sd-knopf { display: inline-block; margin-left: 8px; padding: 6px 14px; border-radius: 20px; background: rgba(255,255,255,.14); }
-  #aod-schalter .sd-knopf.aktiv { background: rgba(255,201,51,.85); color: #1b2433; }
+  #aod-schalter .sd-knopf.aktiv { background: rgba(255,255,255,.4); color: #fff; }
+  #aod-schalter.sd-ist-an { background: rgba(48,209,88,.22) !important; border-color: #30d158 !important; opacity: 1 !important; }
+  #aod-schalter.sd-ist-an .aod-power { border-color: #30d158; border-top-color: transparent; }
+  #aod-schalter.sd-ist-an .aod-power:after { background: #30d158; }
+  #aod-schalter.sd-ist-an .sd-knopf.aktiv { background: #30d158; color: #fff; } /* Mina 30.11.: an = grün */
   #aod-schalter .sd-knopf.gedrueckt { background: rgba(255,255,255,.4); }
 </style>
 <div id="ruhe" class="h-wolken"><div id="aod-himmel"><div class="hs-sonne"></div><div class="hs-sterne"></div><div class="hw hw1"></div><div class="hw hw2"></div><div class="hw hw3"></div><div class="hw hw4"></div><div class="hw hw5"></div><div class="hn hn1"></div><div class="hn hn2"></div><canvas id="aod-schnee"></canvas><div class="hs-blitz"></div></div><div id="aod"><div id="aod-zeit"></div><div id="aod-datum"></div><div id="aod-ort">Unterhaching</div><div id="aod-wtemp"></div><div id="aod-wtext"></div><div id="aod-whl"></div><div id="aod-hinweise"></div><div id="aod-geraete"></div><div id="aod-packen"></div><div id="aod-entfall"></div></div><div id="aod-schalter"><span class="aod-power"></span>Schlafzimmer<span class="sd-knopf" data-an="1">An</span><span class="sd-knopf" data-an="0">Aus</span></div></div>
@@ -2659,6 +2663,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var sdZeigen = function () { // zuletzt gewählten Zustand hervorheben (die Steckdose meldet ihn nicht von selbst)
       var d = window.Meross.laden();
       for (var k = 0; k < sdKnoepfe.length; k++) sdKnoepfe[k].className = "sd-knopf" + (String(d.zuletzt) === sdKnoepfe[k].getAttribute("data-an") ? " aktiv" : "");
+      var istAn = String(d.zuletzt) === "1"; // Mina 30.11.: an → Schalter grün
+      schalter.className = schalter.className.replace(/\s*sd-ist-an/g, "") + (istAn ? " sd-ist-an" : "");
+      kopfSchalter.className = kopfSchalter.className.replace(/\s*sd-ist-an/g, "") + (istAn ? " sd-ist-an" : "");
     };
     sdZeigen();
     // Befehle vorab verschlüsseln, damit der Kurzbefehl direkt im Antippen startet
@@ -2962,7 +2969,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter { display: block; float: right; margin: 18px 14px 0 0; padding: 5px 5px 5px 12px; border-radius: 14px; background: rgba(255,255,255,.07); color: #dfe6f2; font-size: 17px; line-height: 30px; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter .aod-power { display: none; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter .sd-knopf { display: inline-block; margin-left: 8px; padding: 2px 14px; border-radius: 11px; background: rgba(255,255,255,.1); }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter .sd-knopf.aktiv { background: rgba(255,201,51,.85); color: #1b2433; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter .sd-knopf.aktiv { background: rgba(255,255,255,.3); color: #fff; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter.sd-ist-an { background: rgba(48,209,88,.2); box-shadow: inset 0 0 0 1px #30d158; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter.sd-ist-an .sd-knopf.aktiv { background: #30d158; color: #fff; } /* Mina 30.11.: an = grün */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-schalter .sd-knopf.gedrueckt { background: rgba(255,255,255,.4); }
 </style>
 <script>
