@@ -2006,6 +2006,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .sp-k small { font-size: 13px; color: #8f9bb0; font-weight: 400; margin-left: 6px; }
   .sp-rot { color: #ff453a; }
   #sp .sp-gr { color: #8f9bb0; }
+  #sp-schule .sp-sa { display: inline-block; margin-top: 12px; } /* Mina 30.11.: Schulaufgabe etwas vom Entfall absetzen */
   #sp-termine .sp-tt { display: block; font-size: 15px; font-weight: 600; color: #8f9bb0; margin-top: 8px; line-height: 1.5; }
   #sp-termine .sp-tt:first-child { margin-top: 0; }
   #sp-termine .sp-tt small { font-size: 15px; font-weight: 400; }
@@ -2243,8 +2244,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       for (var q = 0; q < sas.length && q < 1; q++) {
         var sa = sas[q];
         var wann = txt(sa.querySelector(".vp-sa-wann")), titel = window.SaKurz ? window.SaKurz(txt(sa.querySelector(".vp-sa-titel"))) : txt(sa.querySelector(".vp-sa-titel"));
-        if (/^(heute|morgen)$/.test(wann)) { nach.push('<span class="sp-rot">● ' + (wann === "heute" ? "Heute " : "Morgen ") + esc(titel) + "</span>"); rot++; }
-        else nach.push('<span class="sp-gr">' + esc(txt(sa.querySelector(".vp-sa-dat"))) + " " + esc(titel) + "</span>");
+        if (/^(heute|morgen)$/.test(wann)) { nach.push('<span class="sp-rot sp-sa">● ' + (wann === "heute" ? "Heute " : "Morgen ") + esc(titel) + "</span>"); rot++; }
+        else nach.push('<span class="sp-gr sp-sa">' + esc(txt(sa.querySelector(".vp-sa-dat"))) + " " + esc(titel) + "</span>");
       }
       kd.push({ kopf: '<div class="sp-k">' + esc(name) + (kl ? "<small>" + esc(kl) + "</small>" : "") + "</div>", vor: vor, aen: aen, nach: nach });
     }
