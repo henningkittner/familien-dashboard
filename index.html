@@ -1653,7 +1653,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (el2.innerHTML !== h) el2.innerHTML = h;
   }
   // Sperrbildschirm (sperr.js, Mina 29.11.): Geräte-Ringe und Akku
-  window.SolarGeraete = function () { var d = laden(), st = geraeteStand(d); return st ? { st: st, ring: ring, soc: d.soc, pv: d.pv } : null; };
+  window.SolarGeraete = function (immer) {
+    var d = laden(), st = geraeteStand(d);
+    if (st) return { st: st, ring: ring, soc: d.soc, pv: d.pv };
+    if (!immer) return null;
+    // Mina 30.11.: Geräte immer auf dem Sperrbildschirm – ohne frische Solardaten leere Ringe
+    var leer = []; for (var g = 0; g < GERAETE.length; g++) leer.push({ g: GERAETE[g], fuell: 0, txt: "", ok: false });
+    return { st: leer, ring: ring, soc: null, pv: null, alt: true };
+  };
   /* ---------- Zeiträume: Woche, Monat, Jahr, Gesamt ---------- */
   var ANSICHT = "heute", TABS = [["heute", "Heute"], ["woche", "Woche"], ["monat", "Monat"], ["jahr", "Jahr"], ["gesamt", "Gesamt"]];
   var WTK = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], MOK = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -2190,7 +2197,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 
   /* ---------- Geräte + Banner ---------- */
   function geraete() {
-    var s = window.SolarGeraete ? window.SolarGeraete() : null, h = "", ok = [];
+    var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
       h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div>" + esc(s.st[i].g.n) + "</div></div>";
       if (s.st[i].ok) ok.push(s.st[i]);
