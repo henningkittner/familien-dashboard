@@ -1296,10 +1296,6 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     for (i = 0; i < p.zr.length; i++) {
       var r = p.zr[i]; if (!r || r.code || !r.data) continue;
       var d = r.data, pw = d.power || [], t0 = pw[0] && pw[0].time || "", reihe = [];
-      if (t0.indexOf(":") > 0) { // Tagesabfrage für gestern (Mina 1.12.): ganze Antwort aufheben
-        var so = d.solar_total != null && d.solar_total !== "" && (d.home_usage_total == null || d.home_usage_total === "");
-        z.gestern = z.gestern || {}; z.gestern[so ? "solar" : "haus"] = r; continue;
-      }
       for (var k = 0; k < pw.length; k++) reihe.push([pw[k].time, zahl(pw[k].value) || 0]);
       var istSolar = d.solar_total != null && d.solar_total !== "" && (d.home_usage_total == null || d.home_usage_total === "");
       var w = istSolar ? { erzeugt: zahl(d.solar_total), inAkku: zahl(d.solar_to_battery_total), insHaus: zahl(d.solar_to_home_total), insNetz: zahl(d.solar_to_grid_total), reihe: reihe }
@@ -1326,57 +1322,6 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var a = {}, j; try { a = JSON.parse(lies(JAHRE)) || {}; } catch (e) {}
     if (d.zr) for (j in d.zr.jahre) if (d.zr.jahre[j].haus && d.zr.jahre[j].solar) a[j] = d.zr.jahre[j];
     return a;
-  }
-  /* ---------- Vergangene Tage (Mina 1.12.): jeden Tag die Tageswerte merken, dazu Tagessummen aus Woche/Monat ---------- */
-  var TAGE = "solar_tage_v1", TAG = null; // TAG = angezeigtes Datum (null = heute)
-  function tageLaden() { try { return JSON.parse(lies(TAGE)) || {}; } catch (e) { return {}; } }
-  function merkeTage(d) {
-    if (!d) return;
-    var a = tageLaden(), k, i, x;
-    if (d.tag && d.tag.datum) { x = {}; for (k in d.tag) x[k] = d.tag[k]; x.stand = d.zeit; a[d.tag.datum] = x; }
-    var z = d.zr || {};
-    if (z.gestern && z.gestern.haus && z.gestern.solar && d.zeit) { // ganzer gestriger Tag aus dem Kurzbefehl
-      var g = tageswerte(z.gestern), gd = new Date(d.zeit); gd.setDate(gd.getDate() - 1);
-      if (g) { g.datum = gd.getFullYear() + "-" + zwei(gd.getMonth() + 1) + "-" + zwei(gd.getDate()); g.stand = d.zeit; a[g.datum] = g; }
-    }
-    ["woche", "monat"].forEach(function (art) { // nur Summen erzeugt/verbraucht, falls kein voller Tag gespeichert ist
-      var w = z[art]; if (!w || !w.haus || !w.solar) return;
-      var hm = {}; for (i = 0; i < w.haus.reihe.length; i++) hm[w.haus.reihe[i][0]] = w.haus.reihe[i][1];
-      for (i = 0; i < w.solar.reihe.length; i++) { var t = w.solar.reihe[i][0], e = w.solar.reihe[i][1], v = hm[t] || 0;
-        if (t.length !== 10 || (!e && !v)) continue;
-        var alt = a[t]; if (alt && alt.kSolar) { alt.summeE = e; alt.summeV = v; continue; }
-        a[t] = { datum: t, erzeugt: e, verbrauch: v, nurSumme: true }; }
-    });
-    var tage = []; for (k in a) tage.push(k); tage.sort();
-    while (tage.length > 400) delete a[tage.shift()]; // gut ein Jahr
-    schreib(TAGE, JSON.stringify(a));
-  }
-  function tagListe() { var a = tageLaden(), l = [], k, h = heuteISO(); for (k in a) if (k < h) l.push(k); l.sort(); return l; }
-  function tagPfeile(datum) { // ‹ Datum › zum Blättern
-    var l = tagListe(), h = heuteISO(), i = datum === h ? l.length : l.indexOf(datum);
-    var vor = i > 0 ? l[i - 1] : null, nach = datum === h ? null : i + 1 < l.length ? l[i + 1] : h;
-    return '<span class="se-pf' + (vor ? "" : " aus") + '"' + (vor ? ' data-t="' + vor + '"' : "") + ">‹</span>" +
-      '<span class="se-pf' + (nach ? "" : " aus") + '"' + (nach ? ' data-t="' + nach + '"' : "") + ">›</span>";
-  }
-  function tageBalken(datum) { // Mina 1.12.: ohne Verlauf wenigstens die Tage drumherum als Balken; Antippen springt zum Tag
-    var a = tageLaden(), l = tagListe(), i = l.indexOf(datum), von = Math.max(0, Math.min(i - 3, l.length - 7)), b = [];
-    for (var k = von; k < Math.min(l.length, von + 7); k++) { var x = a[l[k]], dt = iso(l[k]);
-      b.push([WTK[dt.getDay()] + " " + dt.getDate() + ".", x.summeE != null ? x.summeE : x.erzeugt || 0, x.summeV != null ? x.summeV : x.verbrauch || 0, l[k] === datum, l[k]]); }
-    return '<div class="sd-box se-kurve"><div class="se-bleg"><span><i style="background:' + FARBE.pv + '"></i>erzeugt</span><span><i style="background:' + FARBE.haus + '"></i>verbraucht</span></div>' + balkenE(b, "tage") + "</div>";
-  }
-  function vergangenE(d, datum) {
-    var t = tageLaden()[datum];
-    if (!t) return '<div class="sd-box sd-leer">Für diesen Tag ist nichts gespeichert.</div>';
-    var autark = !t.nurSumme && t.verbrauch > 0 ? Math.max(0, Math.min(100, Math.round((t.verbrauch - (t.ausNetz || 0)) / t.verbrauch * 100))) : null;
-    function wert(text, n, farbe) { return '<div class="se-wert"><div class="se-wt"><i style="background:' + farbe + '"></i>' + text + '</div><div class="se-wz">' + (n == null ? "–" : komma(n, n < 10 ? 2 : 1)) + "<small> kWh</small></div></div>"; }
-    var st = t.stand ? new Date(t.stand) : null, ende = st && st.toDateString() === iso(datum).toDateString() && (st.getHours() < 23 || st.getMinutes() < 30) ? hhmm(t.stand) : null;
-    var kopf = '<div class="se-gross">' + (autark == null ? "" : autark + " %" + '<span> selbst versorgt</span>') + zrText(d, "tag", t) + "</div>";
-    var hin = t.nurSumme ? "Von diesem Tag gibt es nur die Tagessummen, deshalb Balken statt Verlauf. Balken antippen springt zu dem Tag."
-      : ende ? "Letzter Abruf an diesem Tag um " + ende + " Uhr. Danach ist der Verlauf leer." + (t.summeV != null ? " Ganzer Tag laut Anker: " + komma(t.summeE, 2) + " kWh erzeugt, " + komma(t.summeV, 2) + " kWh verbraucht." : "") : "";
-    return kopf + '<div class="se-werte">' + wert("Sonne erzeugt", t.erzeugt, FARBE.pv) + wert("Haus verbraucht", t.verbrauch, FARBE.haus) +
-      (t.nurSumme ? "" : wert("Akku geliefert", t.ausAkku, FARBE.akku) + wert("Netz geliefert", t.ausNetz, FARBE.netz)) + "</div>" +
-      (t.kSolar ? '<div class="sd-box se-kurve">' + flaecheE(t, t.stand) + "</div>" : tageBalken(datum)) +
-      (hin ? '<div class="se-hin">' + esc(hin) + "</div>" : "");
   }
   var letzte = null; // falls der Speicher nicht geht, wenigstens bis zum Neuladen zeigen
   function laden() { try { var d = JSON.parse(lies(SPEICHER)); if (d) return d; } catch (e) {} return letzte; }
@@ -1499,7 +1444,6 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         (d.kiGespart != null ? '<div class="sd-b-zeile"><span>Davon durch KI-Steuerung</span><b>' + tausend(d.kiGespart, 2) + " " + esc(d.waehrung || "€") + (d.kiProzent != null ? " <small>(" + komma(d.kiProzent, 1) + " %)</small>" : "") + "</b></div>" : "") +
       "</div></div>";
   }
-  function gesternISO() { var n = new Date(); n.setDate(n.getDate() - 1); return n.getFullYear() + "-" + zwei(n.getMonth() + 1) + "-" + zwei(n.getDate()); }
   function heuteISO() { var n = new Date(); return n.getFullYear() + "-" + zwei(n.getMonth() + 1) + "-" + zwei(n.getDate()); }
   function kwh(n) { return n == null ? "–" : komma(n, n < 10 ? 2 : 1) + " kWh"; }
   function tagDiagramm(t) {
@@ -1542,14 +1486,13 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return balken("Erzeugt", t.erzeugt, [["ins Haus", t.insHaus, FARBE.pv], ["in den Akku", t.inAkku, FARBE.akku], ["ins Netz", t.insNetz, FARBE.netz]]) +
       balken("Verbraucht", t.verbrauch, [["Sonne", t.ausSolar, FARBE.pv], ["Akku", t.ausAkku, FARBE.akku], ["Netz", t.ausNetz, FARBE.netz]]);
   }
-  function flaecheE(t, stand) {
+  function flaecheE(t) {
     var W = 1000, Hh = 300, L = 52, R = 8, O = 22, U = 24, n = Math.max(t.kSolar.length, t.kHaus.length), max = 100, i;
     if (n < 2) return "";
     for (i = 0; i < n; i++) max = Math.max(max, t.kSolar[i] || 0, t.kHaus[i] || 0);
     var stufe = max > 2000 ? 1000 : max > 800 ? 500 : max > 300 ? 200 : 100;
     max = Math.ceil(max / stufe) * stufe;
-    var jetzt = stand ? new Date(stand) : new Date(), bis = Math.min(n - 1, Math.floor((jetzt.getHours() * 60 + jetzt.getMinutes()) / 20));
-    if (stand && jetzt.toDateString() !== iso(t.datum).toDateString()) bis = n - 1; // am nächsten Tag abgerufen = ganzer Tag
+    var jetzt = new Date(), bis = Math.min(n - 1, Math.floor((jetzt.getHours() * 60 + jetzt.getMinutes()) / 20));
     function x(k) { return L + k / (n - 1) * (W - L - R); }
     function y(w) { return O + (1 - w / max) * (Hh - O - U); }
     var s = '<svg viewBox="0 0 ' + W + " " + Hh + '" width="100%" class="se-svg">';
@@ -1560,7 +1503,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       return '<path d="' + p + "L" + x(e).toFixed(1) + "," + y(0) + "L" + x(0) + "," + y(0) + 'Z" fill="' + farbe + '" opacity="' + deck + '"/><path d="' + p + '" fill="none" stroke="' + farbe + '" stroke-width="2" stroke-linejoin="round"/>'; }
     s += flaeche(t.kHaus, FARBE.haus, ".28") + flaeche(t.kSolar, FARBE.pv, ".45");
     s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#3a4557" stroke-width="1"/>';
-    if (bis < n - 1 && !stand) { var nx = x(bis); s += '<line x1="' + nx + '" x2="' + nx + '" y1="' + (O - 8) + '" y2="' + y(0) + '" stroke="#fff" stroke-dasharray="3 4" opacity=".5"/><text x="' + (nx + 6) + '" y="' + (O + 2) + '" fill="#fff" font-size="13" opacity=".8">jetzt</text>'; }
+    if (bis < n - 1) { var nx = x(bis); s += '<line x1="' + nx + '" x2="' + nx + '" y1="' + (O - 8) + '" y2="' + y(0) + '" stroke="#fff" stroke-dasharray="3 4" opacity=".5"/><text x="' + (nx + 6) + '" y="' + (O + 2) + '" fill="#fff" font-size="13" opacity=".8">jetzt</text>'; }
     return s + "</svg>";
   }
   function teslaE(d, t) {
@@ -1784,12 +1727,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     s += '<text x="' + (L - 8) + '" y="' + (y(0) + 4) + '" text-anchor="end" class="sd-achse">kWh</text>';
     var jede = n > 20 ? (art === "monat" ? 5 : 3) : 1;
     for (i = 0; i < n; i++) {
-      var mx = L + breit * (i + 0.5), dim = b[i].length > 3 && !b[i][3];
-      if (dim) s += '<g opacity=".35">';
+      var mx = L + breit * (i + 0.5);
       s += '<rect x="' + (mx - bw - 1).toFixed(1) + '" y="' + y(b[i][1]).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (y(0) - y(b[i][1])).toFixed(1) + '" rx="3" fill="' + FARBE.pv + '"/>';
       s += '<rect x="' + (mx + 1).toFixed(1) + '" y="' + y(b[i][2]).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (y(0) - y(b[i][2])).toFixed(1) + '" rx="3" fill="' + FARBE.haus + '" opacity=".85"/>';
-      if (dim) s += "</g>";
-      if (b[i][4]) s += '<rect x="' + (mx - breit / 2).toFixed(1) + '" y="0" width="' + breit.toFixed(1) + '" height="' + Hh + '" fill="#000" opacity="0" data-t="' + b[i][4] + '"/>';
       if (i % jede === 0 || art === "monat" && i === n - 1) s += '<text x="' + mx.toFixed(1) + '" y="' + (Hh - 5) + '" text-anchor="middle" class="sd-achse">' + esc(b[i][0]) + "</text>";
     }
     s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#3a4557"/>';
@@ -1802,7 +1742,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function zrText(d, art, P) {
     var txt = "", z = d.zr || {}, r, a, b;
     try {
-      if (art === "heute" || art === "tag") { a = iso(P && P.datum || heuteISO()); txt = (art === "tag" && P.datum === gesternISO() ? "gestern, " : WTL[a.getDay()] + ", ") + a.getDate() + ". " + MOL[a.getMonth()]; }
+      if (art === "heute") { a = iso(P && P.datum || heuteISO()); txt = WTL[a.getDay()] + ", " + a.getDate() + ". " + MOL[a.getMonth()]; }
       else if (art === "woche" && z.woche && z.woche.solar && (r = z.woche.solar.reihe).length) {
         a = iso(r[0][0]); b = iso(r[r.length - 1][0]);
         txt = a.getDate() + "." + (a.getMonth() !== b.getMonth() ? " " + MOL[a.getMonth()] + " " : "") + "–" + b.getDate() + ". " + MOL[b.getMonth()];
@@ -1814,7 +1754,6 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         if (erst) txt = "seit " + MOL[parseInt(erst.slice(5, 7), 10) - 1] + " " + erst.slice(0, 4);
       }
     } catch (e) { txt = ""; }
-    if (art === "heute" || art === "tag") return '<span class="se-zr">' + (art === "tag" && P.nurSumme ? "" : " · ") + esc(txt) + "</span>" + tagPfeile(P && P.datum || heuteISO());
     return txt ? '<span class="se-zr"> · ' + esc(txt) + "</span>" : "";
   }
   function zeitraumE(d, art) {
@@ -1846,9 +1785,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         var t = e.target;
         while (t && t !== el) {
           var a = t.getAttribute && t.getAttribute("data-a");
-          if (a) { e.stopPropagation(); ANSICHT = a; TAG = null; detail(); return; }
-          var tg = t.getAttribute && t.getAttribute("data-t");
-          if (tg) { e.stopPropagation(); TAG = tg < heuteISO() ? tg : null; GERAET_OFFEN = -1; detail(); return; }
+          if (a) { e.stopPropagation(); ANSICHT = a; detail(); return; }
           var gi = t.getAttribute && t.getAttribute("data-g");
           if (gi != null) { e.stopPropagation(); GERAET_OFFEN = gi === "zu" || String(GERAET_OFFEN) === gi ? -1 : parseInt(gi, 10); detail(); return; }
           t = t.parentNode;
@@ -1863,8 +1800,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var rest = d.soc != null && d.kwh ? d.kwh * d.soc / 100 : null, i, pvKl = [];
     for (i = 0; i < (d.pvs || []).length; i++) if (d.pvs[i] > 0) pvKl.push("PV" + (i + 1) + " " + watt(d.pvs[i]));
     if (!pvKl.length && d.pvs && d.pvs.length) pvKl.push("alle Eingänge ohne Leistung");
-    var html = '<div class="sd-kopf"><span class="sd-name">Balkonkraftwerk</span><span class="sd-alter">Werte ' + alterText(d) + '</span>' + tabs() + '</div>' + (ANSICHT !== "heute" ? zeitraumE(d, ANSICHT) + liveE(d) : TAG && TAG < heuteISO() ? vergangenE(d, TAG) : t ? teslaE(d, t) :
-      (tagListe().length ? '<div class="se-navi">Heute noch keine Tageswerte · frühere Tage ' + tagPfeile(heuteISO()) + "</div>" : "") +
+    var html = '<div class="sd-kopf"><span class="sd-name">Balkonkraftwerk</span><span class="sd-alter">Werte ' + alterText(d) + '</span>' + tabs() + '</div>' + (ANSICHT !== "heute" ? zeitraumE(d, ANSICHT) + liveE(d) : t ? teslaE(d, t) :
       '<div class="sd-oben"><div class="sd-box sd-fluss-box"><div class="sd-titel">Energiefluss</div>' + fluss(d) + "</div>" +
       '<div class="sd-rechts">' +
         '<div class="sd-box sd-akku"><div class="sd-titel">Akku</div><div class="sd-akku-zeile"><div class="sd-akku-gross">' + (d.soc == null ? "–" : d.soc + "<small> %</small>") + "</div>" +
@@ -1880,7 +1816,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var ger = [];
     for (i = 0; i < (d.geraete || []).length; i++) ger.push('<span class="' + (d.geraete[i].an ? "sd-an" : "sd-aus") + '">●</span> ' + esc(d.geraete[i].name) + (d.geraete[i].an ? "" : " (offline)"));
     if (t && d.erzeugt != null) ger.push("Gesamt " + tausend(d.erzeugt, 0) + " kWh erzeugt, " + (d.gespart != null ? tausend(d.gespart, 2) + " " + esc(d.waehrung || "€") + " gespart" : ""));
-    html += '<div class="sd-fuss">' + ger.join(" &nbsp; ") + (ger.length ? " &nbsp;·&nbsp; " : "") + "Abgerufen " + hhmm(d.zeit) + (d.anker ? " · Anker-Stand " + esc(d.anker.slice(11, 16)) : "") + (d.fehler ? ' · <span class="sd-aus">Anker: ' + esc(d.fehler) + "</span>" : "") + (tagInfo && !TAG ? ' · <span class="sd-aus">' + esc(tagInfo) + "</span>" : "") + "</div>";
+    html += '<div class="sd-fuss">' + ger.join(" &nbsp; ") + (ger.length ? " &nbsp;·&nbsp; " : "") + "Abgerufen " + hhmm(d.zeit) + (d.anker ? " · Anker-Stand " + esc(d.anker.slice(11, 16)) : "") + (d.fehler ? ' · <span class="sd-aus">Anker: ' + esc(d.fehler) + "</span>" : "") + (tagInfo ? ' · <span class="sd-aus">' + esc(tagInfo) + "</span>" : "") + "</div>";
     el.innerHTML = html;
   }
 
@@ -1898,7 +1834,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   var versatz = 0, warOffen = false;
   setInterval(function () {
     var offen = /\bfokus-solar\b/.test(document.body.className);
-    if (offen && !warOffen) { ANSICHT = "heute"; TAG = null; GERAET_OFFEN = -1; detail(); } // Alter-Anzeige auffrischen
+    if (offen && !warOffen) { ANSICHT = "heute"; GERAET_OFFEN = -1; detail(); } // Alter-Anzeige auffrischen
     warOffen = offen;
     if (!offen) return;
     versatz = (versatz - 1.5) % 18;
@@ -1915,12 +1851,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (neu) {
         schreib(KENNUNG, kennung);
         if (neu.fehler) { var a = laden(); if (a) { a.fehler = neu.fehler; neu = a; } }
-        if (!neu.zr) { var vorher = laden(); if (vorher && vorher.zr) { neu.zr = vorher.zr; delete neu.zr.gestern; } }
+        if (!neu.zr) { var vorher = laden(); if (vorher && vorher.zr) neu.zr = vorher.zr; }
         merkeJahre(neu.zr);
-        speichern(neu); merkeVerlauf(neu); merkeTage(neu);
+        speichern(neu); merkeVerlauf(neu);
       }
     } catch (e) { if (/[#&]pv=/.test(location.hash)) speichern({ zeit: Date.now(), fehler: "Daten unlesbar (" + location.hash.length + " Zeichen): " + e.message }); }
-    if (!neu) { try { if (!lies(TAGE)) merkeTage(laden()); } catch (e) {} } // erster Start mit gespeicherten Daten
     zeichnen();
     var auf = parseInt(lies(WIEDER_AUF), 10);
     if (neu && auf && Date.now() - auf < 3 * 60000) {
@@ -1970,9 +1905,6 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     ".sd-b-zeile:nth-child(2) { border-top: 0; } .sd-b-zeile b { font-size: 22px; color: #fff; font-weight: 600; } .sd-b-zeile small { font-size: 13px; color: #8f9bb0; font-weight: 500; }" +
     ".sd-b-zeile.sd-klein { padding: 4px 0 4px 16px; font-size: 14px; } .sd-b-zeile.sd-klein b { font-size: 17px; } .sd-punkt { display: inline-block; width: 9px; height: 9px; border-radius: 5px; margin-right: 7px; }" +
     ".se-gross { font-size: 64px; font-weight: 200; line-height: 1; margin: 2px 2px 14px; letter-spacing: -1px; } .se-gross span { font-size: 26px; color: #8f9bb0; font-weight: 300; letter-spacing: 0; } .se-gross .se-zr { color: #dfe6f2; }" +
-    ".se-pf { display: inline-block; font-size: 30px; color: #dfe6f2; background: rgba(255,255,255,.09); border-radius: 50%; width: 40px; height: 40px; line-height: 36px; text-align: center; margin-left: 10px; vertical-align: 4px; cursor: pointer; letter-spacing: 0; } .se-pf.aus { opacity: .2; }" +
-    ".se-navi { font-size: 18px; color: #a8b3c5; text-align: right; margin: -4px 0 10px; } .se-navi .se-pf { width: 34px; height: 34px; line-height: 30px; font-size: 26px; vertical-align: 0; }" +
-    ".se-hin { font-size: 13px; color: #8f9bb0; padding: 0 4px 10px; }" +
     ".se-werte { display: -webkit-flex; display: flex; margin: 0 2px 14px; } .se-wert { margin-right: 40px; } .se-wt { font-size: 14px; color: #a8b3c5; } .se-wt i { display: inline-block; width: 10px; height: 10px; border-radius: 5px; margin-right: 6px; }" +
     ".se-wz { font-size: 30px; font-weight: 300; margin-top: 2px; } .se-wz small { font-size: 15px; color: #8f9bb0; }" +
     ".se-kurve { padding: 10px 10px 4px; margin-bottom: 12px; } .se-svg { display: block; }" +
