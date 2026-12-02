@@ -3456,7 +3456,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     // Henning 2.12.: Erinnerung – weggeklickt, aber nach 60 Min immer noch nicht geöffnet → wieder zeigen (bis die Tür aufgeht)
     if (m.spuelWeg && TEST !== "spuel" && Date.now() - (m.spuelWegZeit || 0) < ERINNERN) return null;
     if (!m.spuelSeit) { m.spuelSeit = Date.now(); schreib(m); }
-    var erinnerung = m.spuelWeg || TEST === "spuelerinnerung";
+    var erinnerung = m.spuelWeg || Date.now() - m.spuelSeit >= ERINNERN || TEST === "spuelerinnerung"; // Henning 2.12.: offenes Fertig-Popup wird nach 60 Min zur Erinnerung
     return { id: "spuel", icon: "spuel", farbe: "#30d158", titel: erinnerung ? "Erinnerung" : "Spülmaschine", haupt: erinnerung ? "Spülmaschine ist noch nicht ausgeräumt" : "Fertig – kann ausgeräumt werden",
       zusatz: (S.programm ? S.programm + " · " : "") + "fertig seit " + hhmm(m.spuelSeit) };
   }
