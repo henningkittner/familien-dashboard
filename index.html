@@ -1964,10 +1964,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   window.addEventListener("hashchange", start);
   setInterval(zeichnen, 60000);
   prognoseHolen(); setInterval(prognoseHolen, 5 * 60000);
-  // Pulsieren der laufenden Spülmaschine per JS (CSS-Animationen stehen auf Minas iPad still). Henning 2.12.: nur der Ring, langsamer (6 s)
+  // Pulsieren der laufenden Spülmaschine per JS (CSS-Animationen stehen auf Minas iPad still). Henning 2.12.: nur der Ring, langsamer (5 s)
   setInterval(function () {
     var l = document.querySelectorAll(".sg-puls"); if (!l.length) return;
-    var w = (1 - Math.cos(Date.now() / 6000 * 2 * Math.PI)) / 2, op = (1 - 0.65 * w).toFixed(2), sw = (10 + 3 * w).toFixed(1);
+    var w = (1 - Math.cos(Date.now() / 5000 * 2 * Math.PI)) / 2, op = (1 - 0.88 * w).toFixed(2), sw = (10 + 8 * w).toFixed(1); // Henning 2.12. 20:18: kräftiger
     for (var i = 0; i < l.length; i++) { l[i].style.opacity = op; l[i].setAttribute("stroke-width", sw); }
   }, 100);
   setTimeout(geraeteUhr, 300); setInterval(geraeteUhr, 30000); // Uhr-Ansicht steht erst nach solar.js im HTML
@@ -3377,8 +3377,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   window.SpuelGeaendert = spuelHome; spuelHome(); setInterval(spuelHome, 20000);
   setInterval(function () { // Pulsieren per JS (CSS-Animationen stehen auf dem iPad still), langsam wie der Ring
     var k = reihe.querySelector(".ni-spuel"); if (!k) return;
-    var w = k.className.indexOf("fertig") >= 0 ? 0 : (1 - Math.cos(Date.now() / 6000 * 2 * Math.PI)) / 2;
-    k.style.boxShadow = "0 0 0 " + (4 * w).toFixed(1) + "px rgba(100,181,246," + (0.45 * w).toFixed(2) + ")";
+    var w = k.className.indexOf("fertig") >= 0 ? 0 : (1 - Math.cos(Date.now() / 5000 * 2 * Math.PI)) / 2;
+    k.style.boxShadow = "0 0 0 " + (6 * w).toFixed(1) + "px rgba(100,181,246," + (0.7 * w).toFixed(2) + ")";
   }, 100);
 })();
 
