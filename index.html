@@ -3420,10 +3420,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
    3) Solarbank voll (Akku 100 %): einmal am Tag.
    2) Genug Sonne für ein Gerät (window.SolarGeraete, ok = genug Akku/Sonne): je Gerät einmal am Tag.
    4) Geburtstag heute (Kalender, window.Kalender.geburtstage): einmal am Tag, steht vorne.
-   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =sonne, =akku oder =geburtstag */
+   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =spuelerinnerung, =sonne, =akku oder =geburtstag */
 (function () {
   var KEY = "popups_v1", TEST = (location.search.match(/[?&]popup=(\w+)/) || [])[1];
-  var el = null, offen = null;
+  var el = null, offen = null, ERINNERN = 60 * 60000; // Spülmaschine: Erinnerung nach 60 Min
   function lies() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   function schreib(m) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {} }
   function tag() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
@@ -3442,12 +3442,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   function spuelPopup(m) {
     var S = window.Spuel ? window.Spuel() : null;
-    if (TEST === "spuel") S = { fertig: true, programm: "Eco 50°", zeit: Date.now() };
+    if (TEST === "spuel" || TEST === "spuelerinnerung") S = { fertig: true, programm: "Eco 50°", zeit: Date.now() };
     if (!S) return null;
     if (!S.fertig) { if (m.spuelWeg || m.spuelSeit) { m.spuelWeg = false; m.spuelSeit = 0; schreib(m); } return null; } // neue Runde: wieder zeigen dürfen
-    if (m.spuelWeg && TEST !== "spuel") return null;
+    // Henning 2.12.: Erinnerung – weggeklickt, aber nach 60 Min immer noch nicht geöffnet → wieder zeigen (bis die Tür aufgeht)
+    if (m.spuelWeg && TEST !== "spuel" && Date.now() - (m.spuelWegZeit || 0) < ERINNERN) return null;
     if (!m.spuelSeit) { m.spuelSeit = Date.now(); schreib(m); }
-    return { id: "spuel", icon: "spuel", farbe: "#30d158", titel: "Spülmaschine", haupt: "Fertig – kann ausgeräumt werden",
+    var erinnerung = m.spuelWeg || TEST === "spuelerinnerung";
+    return { id: "spuel", icon: "spuel", farbe: "#30d158", titel: erinnerung ? "Erinnerung" : "Spülmaschine", haupt: erinnerung ? "Spülmaschine ist noch nicht ausgeräumt" : "Fertig – kann ausgeräumt werden",
       zusatz: (S.programm ? S.programm + " · " : "") + "fertig seit " + hhmm(m.spuelSeit) };
   }
   function sonnePopup(m) {
@@ -3488,7 +3490,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function zu(ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
     var m = lies();
-    if (offen && offen.id === "spuel") m.spuelWeg = true;
+    if (offen && offen.id === "spuel") { m.spuelWeg = true; m.spuelWegZeit = Date.now(); }
     if (offen && offen.id === "akku") m.akkuTag = tag();
     if (offen && offen.id === "geb") m.gebTag = tag();
     if (offen && offen.id === "sonne") { if (m.sonneTag !== tag()) { m.sonneTag = tag(); m.sonneWeg = []; } m.sonneWeg = (m.sonneWeg || []).concat(offen.ks); }
