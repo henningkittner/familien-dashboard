@@ -1604,6 +1604,22 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var r = progs[G.ring];
       out.push({ g: G, fuell: r.fuell, txt: r.txt, ok: r.ok, progs: progs, akku: akku, jetztUeber: jetztUeber, sonneRest: sonneRest });
     }
+    return mitSpuel(out);
+  }
+  // Spülmaschine live aus Home Connect (homeconnect.js, Mina 2.12.): läuft → blauer Ring mit Fortschritt und „Fertig um HH:MM“
+  function mitSpuel(out) {
+    var S = window.Spuel ? window.Spuel() : null; if (!S) return out;
+    for (var i = 0; i < out.length; i++) if (out[i].g.k === "spuel") {
+      var o = out[i];
+      o.hc = S;
+      if (S.laeuft) {
+        o.laeuft = true; o.ok = false;
+        o.fuell = S.prozent != null ? Math.max(0.03, S.prozent / 100) : 0.5;
+        o.txt = S.zustand === "DelayedStart" ? (S.start ? "Start um " + hhmm(S.start) : "Startet später") :
+          S.zustand === "Pause" ? "Pausiert" : S.zustand === "ActionRequired" ? "Bitte nachsehen" :
+          S.ende ? (S.ende - Date.now() < 60000 ? "Gleich fertig" : "Fertig um " + hhmm(S.ende)) : "Läuft";
+      } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig ✓"; }
+    }
     return out;
   }
   function geraetForm(k) {
@@ -1613,10 +1629,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return r + '<line x1="10" y1="26" x2="90" y2="26"/><circle cx="24" cy="16" r="3"/><circle cx="50" cy="62" r="24"/><path d="M42 54c4 4-4 8 0 12M50 52c4 4-4 8 0 12M58 54c4 4-4 8 0 12"/>';
   }
   function ring(s, gr) {
-    var u = 2 * Math.PI * 58, dd = u * s.fuell, gruen = FARBE.akku;
+    var u = 2 * Math.PI * 58, dd = u * s.fuell, gruen = s.laeuft || s.fertig ? FARBE.haus : FARBE.akku;
     return '<svg width="' + gr + '" height="' + gr + '" viewBox="0 0 140 140"><circle cx="70" cy="70" r="58" fill="none" stroke="#2b3547" stroke-width="10"/>' +
       (s.fuell > 0.01 ? '<circle cx="70" cy="70" r="58" fill="none" stroke="' + gruen + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + dd.toFixed(1) + " " + u.toFixed(1) + '" transform="rotate(-90 70 70)"/>' : "") +
-      '<g transform="translate(36 34) scale(.68)" fill="none" stroke="' + (s.ok ? gruen : "#fff") + '" stroke-width="5" stroke-linecap="round">' + geraetForm(s.g.k) + "</g></svg>";
+      '<g transform="translate(36 34) scale(.68)" fill="none" stroke="' + (s.ok || s.laeuft || s.fertig ? gruen : "#fff") + '" stroke-width="5" stroke-linecap="round">' + geraetForm(s.g.k) + "</g></svg>";
   }
   function geraeteE(d) {
     var st = geraeteStand(d); if (!st) return "";
@@ -1629,11 +1645,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraeteListe(d) {
     var st = geraeteStand(d); if (st) return st;
     var leer = []; for (var g = 0; g < GERAETE.length; g++) leer.push({ g: GERAETE[g], fuell: 0, txt: "keine aktuellen Werte", ok: false, leer: true });
-    return leer;
+    return mitSpuel(leer);
   }
   function geraeteOben(d) {
     var st = geraeteListe(d), h = '<div class="sg-oben">';
-    for (var i = 0; i < st.length; i++) h += '<div class="sg-o' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 70) + '<div class="sg-n">' + st[i].g.n + '</div><div class="sg-t">' + (st[i].leer ? "" : st[i].txt) + "</div></div>";
+    for (var i = 0; i < st.length; i++) h += '<div class="sg-o' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 70) + '<div class="sg-n">' + st[i].g.n + '</div><div class="sg-t">' + (st[i].leer && !st[i].hc ? "" : st[i].txt) + "</div></div>";
     return h + "</div>";
   }
   function geraetOffen(d) { var st = geraeteStand(d); return GERAET_OFFEN >= 0 && st && st[GERAET_OFFEN] ? geraetInfo(st[GERAET_OFFEN]) : ""; }
@@ -1645,6 +1661,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var P = G.prog[p], S = s.progs[p];
       h += '<div class="sg-prog"><div class="sg-pn">' + esc(P.p) + '</div><div class="sg-pz"><b>ca. ' + kwhT(P.kwh) + "</b> pro Durchgang · " + P.dauer + '</div><div class="sg-pz">davon aus der Solaranlage möglich: <b>ca. ' + kwhT(deckbar(P)) + " (" + Math.round(deckbar(P) / P.kwh * 100) + " %)</b></div>" + '<div class="sg-ps' + (S.ok ? " sg-gruen" : "") + '">' + S.txt + "</div></div>";
     }
+    if (s.hc && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Home Connect)</div><div class="sg-pz"><b>' + esc(s.hc.programm || "Programm") + "</b> · " + esc(s.txt) + (s.hc.prozent != null && s.laeuft ? " · " + s.hc.prozent + " %" : "") + (s.hc.tuer ? " · Tür offen" : "") + "</div></div>";
     h += '<div class="sg-zeilen"><div><span>Im Akku nutzbar</span><b>ca. ' + kwhT(s.akku) + "</b></div>" +
       (s.jetztUeber > 0 ? "<div><span>Sonnenüberschuss jetzt (2 Std.)</span><b>ca. " + kwhT(s.jetztUeber) + "</b></div>" : "") +
       "<div><span>Sonne bis 19 Uhr erwartet</span><b>ca. " + kwhT(s.sonneRest) + "</b></div>" +
@@ -1657,7 +1674,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraeteUhr() {
     var el2 = document.getElementById("aod-geraete"); if (!el2) return;
     var d = laden(), st = geraeteStand(d), h = "", i, sonne = d && d.pv > 30, eins = false;
-    if (st) for (i = 0; i < st.length; i++) if (st[i].ok) eins = true;
+    if (!st) { st = geraeteListe(d); var hc = false; for (i = 0; i < st.length; i++) if (st[i].laeuft || st[i].fertig) hc = true; if (!hc) st = null; }
+    if (st) for (i = 0; i < st.length; i++) if (st[i].ok || st[i].laeuft || st[i].fertig) eins = true;
     if (st && (sonne || eins)) {
       h = '<div class="aod-ger-reihe">';
       for (i = 0; i < st.length; i++) h += '<div class="aod-ger' + (st[i].ok ? " aod-ger-ok" : "") + '">' + ring(st[i], 46) + '<div><div class="aod-ger-n">' + st[i].g.n + '</div><div class="aod-ger-t">' + (st[i].ok ? "Jetzt " + st[i].g.verb : st[i].txt) + "</div></div></div>";
@@ -1672,7 +1690,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (!immer) return null;
     // Mina 30.11.: Geräte immer auf dem Sperrbildschirm – ohne frische Solardaten leere Ringe
     var leer = []; for (var g = 0; g < GERAETE.length; g++) leer.push({ g: GERAETE[g], fuell: 0, txt: "", ok: false });
-    return { st: leer, ring: ring, soc: null, pv: null, alt: true };
+    return { st: mitSpuel(leer), ring: ring, soc: null, pv: null, alt: true };
   };
   /* ---------- Zeiträume: Woche, Monat, Jahr, Gesamt ---------- */
   var ANSICHT = "heute", TABS = [["heute", "Heute"], ["woche", "Woche"], ["monat", "Monat"], ["jahr", "Jahr"], ["gesamt", "Gesamt"]];
@@ -1929,6 +1947,87 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   setInterval(zeichnen, 60000);
   prognoseHolen(); setInterval(prognoseHolen, 5 * 60000);
   setTimeout(geraeteUhr, 300); setInterval(geraeteUhr, 30000); // Uhr-Ansicht steht erst nach solar.js im HTML
+})();
+
+/* Home Connect: Spülmaschine (Bosch SMI6ZCS16E) live aus Safari (Mina 2.12.).
+   Anmeldung einmalig über homeconnect-einrichten.html (localStorage homeconnect_v1). api.home-connect.com erlaubt CORS.
+   Sparsam abfragen (Limit ca. 1000 Anfragen/Tag): alle 5 Min, wenn sie läuft alle 2 Min.
+   Liefert window.Spuel() → null oder { zustand, laeuft, fertig, ende (ms), prozent, programm, tuer, fehler, zeit }. */
+(function () {
+  var CLIENT_ID = "2D881734D11932CE4CBF1C3A057EBAFD14A0958DA5BAF4F5CBAF82930BF2E561";
+  var API = "https://api.home-connect.com", KEY = "homeconnect_v1", STAND = "homeconnect_stand_v1";
+  var stand = null, pause = 0, timer = null;
+  function lies(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function schreib(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function form(o) { var a = []; for (var k in o) a.push(encodeURIComponent(k) + "=" + encodeURIComponent(o[k])); return a.join("&"); }
+  function anfrage(methode, pfad, kopf, body, fertig) {
+    var x = new XMLHttpRequest();
+    x.open(methode, API + pfad, true);
+    for (var k in kopf) x.setRequestHeader(k, kopf[k]);
+    x.timeout = 20000;
+    x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) {} fertig(x.status, j); };
+    x.onerror = x.ontimeout = function () { fertig(0, null); };
+    x.send(body || null);
+  }
+  function token(weiter) {
+    var h = lies(KEY);
+    if (!h || !h.refresh) return weiter(null, "nicht eingerichtet");
+    if (h.access && h.ablauf - Date.now() > 5 * 60000) return weiter(h.access);
+    anfrage("POST", "/security/oauth/token", { "Content-Type": "application/x-www-form-urlencoded" },
+      form({ grant_type: "refresh_token", refresh_token: h.refresh, client_id: CLIENT_ID }), function (st, j) {
+        if (!j || !j.access_token) return weiter(null, st === 0 ? "keine Verbindung" : "Anmeldung abgelaufen (" + (j && (j.error_description || j.error) || st) + ")");
+        h.access = j.access_token; h.ablauf = Date.now() + (j.expires_in || 86400) * 1000;
+        if (j.refresh_token) h.refresh = j.refresh_token;
+        schreib(KEY, h); weiter(h.access);
+      });
+  }
+  function holen(pfad, weiter) {
+    token(function (t, fehler) {
+      if (!t) return weiter(-1, null, fehler);
+      anfrage("GET", pfad, { Authorization: "Bearer " + t, Accept: "application/vnd.bsh.sdk.v1+json", "Accept-Language": "de-DE" }, null, weiter);
+    });
+  }
+  function wert(liste, key) { for (var i = 0; liste && i < liste.length; i++) if (liste[i].key === key) return liste[i]; return null; }
+  function kurz(s) { return s ? String(s).split(".").pop() : ""; }
+  var PROGRAMME = { Eco50: "Eco 50°", Auto1: "Auto 35–45°", Auto2: "Auto 45–65°", Auto3: "Auto 65–75°", Intensiv70: "Intensiv 70°", Quick45: "Schnell 45°", Glas40: "Glas 40°", NightWash: "Leise", PreRinse: "Vorspülen", Kurz60: "Kurz 60°", Machine_Care: "Maschinenpflege" };
+  function spuelmaschine() { var h = lies(KEY), g = h && h.geraete || []; for (var i = 0; i < g.length; i++) if (g[i].typ === "Dishwasher") return g[i]; return g[0] || null; }
+  function abfragen() {
+    clearTimeout(timer);
+    var g = spuelmaschine();
+    if (!g) { stand = null; return; }
+    if (Date.now() < pause) { timer = setTimeout(abfragen, pause - Date.now() + 1000); return; }
+    holen("/api/homeappliances/" + g.haId + "/status", function (st, j, fehler) {
+      var neu = { zeit: Date.now(), fehler: null };
+      if (st === 429) { pause = Date.now() + 30 * 60000; }
+      if (st !== 200 || !j || !j.data) {
+        neu.fehler = fehler || (j && j.error && (j.error.description || j.error.key)) || "Fehler " + st;
+        if (j && j.error && /offline|Disconnected/i.test(j.error.key || "")) { neu.fehler = null; neu.zustand = "Offline"; }
+        stand = neu; schreib(STAND, stand); naechste(); return;
+      }
+      var s = j.data.status || [], op = wert(s, "BSH.Common.Status.OperationState"), tuer = wert(s, "BSH.Common.Status.DoorState");
+      neu.zustand = kurz(op && op.value); neu.tuer = kurz(tuer && tuer.value) === "Open";
+      neu.laeuft = /^(Run|DelayedStart|Pause|ActionRequired)$/.test(neu.zustand); neu.fertig = neu.zustand === "Finished";
+      if (!neu.laeuft) { stand = neu; schreib(STAND, stand); naechste(); return; }
+      holen("/api/homeappliances/" + g.haId + "/programs/active", function (st2, j2) {
+        var o = j2 && j2.data && j2.data.options || [], rest = wert(o, "BSH.Common.Option.RemainingProgramTime"), pr = wert(o, "BSH.Common.Option.ProgramProgress"), start = wert(o, "BSH.Common.Option.StartInRelative");
+        if (rest && rest.value != null) neu.ende = Date.now() + rest.value * 1000;
+        if (start && start.value != null && neu.zustand === "DelayedStart") neu.start = Date.now() + start.value * 1000;
+        if (pr && pr.value != null) neu.prozent = pr.value;
+        var k = kurz(j2 && j2.data && j2.data.key); neu.programm = PROGRAMME[k] || (j2 && j2.data && j2.data.name) || k;
+        stand = neu; schreib(STAND, stand); naechste();
+      });
+    });
+  }
+  function naechste() { clearTimeout(timer); timer = setTimeout(abfragen, (stand && stand.laeuft ? 2 : 5) * 60000); }
+  window.Spuel = function () {
+    var s = stand || lies(STAND);
+    if (!s || !spuelmaschine() || Date.now() - s.zeit > 30 * 60000) return null; // zu alt: nichts behaupten
+    return s;
+  };
+  window.SpuelNeu = abfragen;
+  stand = lies(STAND);
+  setTimeout(abfragen, 1500);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && (!stand || Date.now() - stand.zeit > 2 * 60000)) abfragen(); });
 })();
 
 </script>
@@ -2215,7 +2314,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div>" + esc(s.st[i].g.n) + "</div></div>";
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div>" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig ? '<div style="font-size:13px;color:#64b5f6">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
