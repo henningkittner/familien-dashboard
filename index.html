@@ -1648,14 +1648,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   function ring(s, gr) {
     var u = 2 * Math.PI * 58, dd = u * s.fuell, gruen = s.laeuft || s.fertig ? FARBE.haus : FARBE.akku;
-    return '<svg' + (s.laeuft ? ' class="sg-puls"' : "") + ' width="' + gr + '" height="' + gr + '" viewBox="0 0 140 140"><circle cx="70" cy="70" r="58" fill="none" stroke="#2b3547" stroke-width="10"/>' +
-      (s.fuell > 0.01 ? '<circle cx="70" cy="70" r="58" fill="none" stroke="' + gruen + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + dd.toFixed(1) + " " + u.toFixed(1) + '" transform="rotate(-90 70 70)"/>' : "") +
+    return '<svg width="' + gr + '" height="' + gr + '" viewBox="0 0 140 140"><circle cx="70" cy="70" r="58" fill="none" stroke="#2b3547" stroke-width="10"/>' +
+      (s.fuell > 0.01 ? '<circle' + (s.laeuft ? ' class="sg-puls"' : "") + ' cx="70" cy="70" r="58" fill="none" stroke="' + gruen + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + dd.toFixed(1) + " " + u.toFixed(1) + '" transform="rotate(-90 70 70)"/>' : "") +
       '<g transform="translate(36 34) scale(.68)" fill="none" stroke="' + (s.ok || s.laeuft || s.fertig ? gruen : "#fff") + '" stroke-width="5" stroke-linecap="round">' + geraetForm(s.g.k) + "</g></svg>";
   }
   function geraeteE(d) {
     var st = geraeteStand(d); if (!st) return "";
     var h = '<div class="sg-reihe">';
-    for (var i = 0; i < st.length; i++) h += '<div class="sg-k' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 64) + '<div><div class="sg-n">' + st[i].g.n + '</div><div class="sg-t">' + st[i].txt + "</div></div></div>";
+    for (var i = 0; i < st.length; i++) h += '<div class="sg-k' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 64) + '<div><div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + st[i].txt + "</div></div></div>";
     h += "</div>";
     if (GERAET_OFFEN >= 0 && st[GERAET_OFFEN]) h += geraetInfo(st[GERAET_OFFEN]);
     return h;
@@ -1667,7 +1667,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   function geraeteOben(d) {
     var st = geraeteListe(d), h = '<div class="sg-oben">';
-    for (var i = 0; i < st.length; i++) h += '<div class="sg-o' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 70) + '<div class="sg-n">' + st[i].g.n + '</div><div class="sg-t">' + (st[i].leer && !st[i].hc ? "" : st[i].txt) + "</div></div>";
+    for (var i = 0; i < st.length; i++) h += '<div class="sg-o' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 70) + '<div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + (st[i].leer && !st[i].hc ? "" : st[i].txt) + "</div></div>";
     return h + "</div>";
   }
   function geraetOffen(d) { var st = geraeteStand(d); return GERAET_OFFEN >= 0 && st && st[GERAET_OFFEN] ? geraetInfo(st[GERAET_OFFEN]) : ""; }
@@ -1696,7 +1696,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (st) for (i = 0; i < st.length; i++) if (st[i].ok || st[i].laeuft || st[i].fertig) eins = true;
     if (st && (sonne || eins)) {
       h = '<div class="aod-ger-reihe">';
-      for (i = 0; i < st.length; i++) h += '<div class="aod-ger' + (st[i].ok ? " aod-ger-ok" : "") + '">' + ring(st[i], 46) + '<div><div class="aod-ger-n">' + st[i].g.n + '</div><div class="aod-ger-t">' + (st[i].ok ? "Jetzt " + st[i].g.verb : st[i].txt) + "</div></div></div>";
+      for (i = 0; i < st.length; i++) h += '<div class="aod-ger' + (st[i].ok ? " aod-ger-ok" : "") + '">' + ring(st[i], 46) + '<div><div class="aod-ger-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="aod-ger-t">' + (st[i].ok ? "Jetzt " + st[i].g.verb : st[i].txt) + "</div></div></div>";
       h += "</div>";
     }
     if (el2.innerHTML !== h) el2.innerHTML = h;
@@ -1954,7 +1954,6 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     ".sg-oben { display: -webkit-flex; display: flex; margin: 6px 0 0 10px; } .sg-o { width: 116px; text-align: center; margin-left: 6px; } .sg-o svg { display: block; margin: 0 auto 6px; } .sg-o .sg-n { font-size: 15px; font-weight: 600; } .sg-o .sg-t { font-size: 13px; color: #b9c4d6; margin-top: 2px; line-height: 1.25; } .sg-o.sg-ok .sg-n, .sg-o.sg-ok .sg-t { color: #30d158; }" +
     ".sg-reihe { display: -webkit-flex; display: flex; margin: 0 -6px 10px; } .sg-k { -webkit-flex: 1; flex: 1; margin: 0 6px; background: #1b2433; border-radius: 14px; padding: 8px 12px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; } .sg-k svg { margin-right: 10px; -webkit-flex-shrink: 0; flex-shrink: 0; } .sg-n { font-size: 17px; font-weight: 600; } .sg-t { font-size: 14px; color: #b9c4d6; margin-top: 2px; } .sg-ok .sg-t { color: #30d158; font-weight: 600; }" +
     ".se-lives { display: -webkit-flex; display: flex; margin: 0 -6px 10px; } .se-live { -webkit-flex: 1; flex: 1; margin: 0 6px; background: #1b2433; border-radius: 14px; border-top: 3px solid; padding: 9px 14px; }" +
-    ".sg-puls { -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; }" +
     ".se-lt { font-size: 13px; color: #a8b3c5; } .se-lw { font-size: 24px; margin-top: 2px; }" +
     ".sd-tabs { display: -webkit-flex; display: flex; background: rgba(255,255,255,.07); border-radius: 12px; padding: 3px; } .sd-tabs span { font-size: 16px; font-weight: 600; color: #b9c4d6; padding: 7px 14px; border-radius: 9px; cursor: pointer; }" +
     ".sd-tabs span.an { background: #2c3a50; color: #fff; }" +
@@ -1965,12 +1964,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   window.addEventListener("hashchange", start);
   setInterval(zeichnen, 60000);
   prognoseHolen(); setInterval(prognoseHolen, 5 * 60000);
-  // Pulsieren der laufenden Spülmaschine per JS (CSS-Animationen stehen auf Minas iPad still)
+  // Pulsieren der laufenden Spülmaschine per JS (CSS-Animationen stehen auf Minas iPad still). Henning 2.12.: nur der Ring, langsamer (6 s)
   setInterval(function () {
     var l = document.querySelectorAll(".sg-puls"); if (!l.length) return;
-    var w = (1 - Math.cos(Date.now() / 2000 * 2 * Math.PI)) / 2, sk = (1 + 0.08 * w).toFixed(3), op = (1 - 0.45 * w).toFixed(2);
-    for (var i = 0; i < l.length; i++) { l[i].style.webkitTransform = l[i].style.transform = "scale(" + sk + ")"; l[i].style.opacity = op; }
-  }, 80);
+    var w = (1 - Math.cos(Date.now() / 6000 * 2 * Math.PI)) / 2, op = (1 - 0.65 * w).toFixed(2), sw = (10 + 3 * w).toFixed(1);
+    for (var i = 0; i < l.length; i++) { l[i].style.opacity = op; l[i].setAttribute("stroke-width", sw); }
+  }, 100);
   setTimeout(geraeteUhr, 300); setInterval(geraeteUhr, 30000); // Uhr-Ansicht steht erst nach solar.js im HTML
 })();
 
@@ -2339,7 +2338,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div>" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
@@ -3326,10 +3325,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ni { width: 66px; height: 62px; margin-left: 8px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .ni svg { display: block; margin: 0 auto; }
   .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
-  .ni-spuel { border-color: #64b5f6 !important; -webkit-animation: niPuls 2.4s ease-in-out infinite; animation: niPuls 2.4s ease-in-out infinite; } .ni-spuel span { color: #64b5f6; font-weight: 600; } /* Henning 2.12.: Spülmaschine läuft */
-  .ni-spuel-fertig { -webkit-animation: none; animation: none; }
-  @-webkit-keyframes niPuls { 0%, 100% { box-shadow: 0 0 0 0 rgba(100,181,246,.0); } 50% { box-shadow: 0 0 0 4px rgba(100,181,246,.45); } }
-  @keyframes niPuls { 0%, 100% { box-shadow: 0 0 0 0 rgba(100,181,246,.0); } 50% { box-shadow: 0 0 0 4px rgba(100,181,246,.45); } }
+  .ni-spuel { border-color: #64b5f6 !important; } .ni-spuel span { color: #64b5f6; font-weight: 600; } /* Henning 2.12.: Spülmaschine läuft */
   #sp-icons { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
   .sp-ik { position: relative; width: 124px; border-radius: 16px; padding: 16px 4px 14px; text-align: center; background: -webkit-linear-gradient(top, rgba(255,255,255,.07), rgba(255,255,255,.025)); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.10); box-sizing: border-box; }
   .sp-ik svg { display: block; margin: 0 auto 10px; }
@@ -3375,10 +3371,15 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       t = S.zustand === "DelayedStart" ? "Spült später" : S.zustand === "Pause" ? "Pausiert" : e ? "bis " + e.getHours() + ":" + ("0" + e.getMinutes()).slice(-2) : "Spült";
       c = "ni ni-spuel";
     } else if (S && S.fertig) { t = "Fertig ✓"; c = "ni ni-spuel ni-spuel-fertig"; }
-    if (k.className !== c) k.className = c;
+    if (k.className !== c) { k.className = c; k.style.boxShadow = ""; }
     var sp = k.querySelector("span"); if (sp && sp.textContent !== t) sp.textContent = t;
   }
   window.SpuelGeaendert = spuelHome; spuelHome(); setInterval(spuelHome, 20000);
+  setInterval(function () { // Pulsieren per JS (CSS-Animationen stehen auf dem iPad still), langsam wie der Ring
+    var k = reihe.querySelector(".ni-spuel"); if (!k) return;
+    var w = k.className.indexOf("fertig") >= 0 ? 0 : (1 - Math.cos(Date.now() / 6000 * 2 * Math.PI)) / 2;
+    k.style.boxShadow = "0 0 0 " + (4 * w).toFixed(1) + "px rgba(100,181,246," + (0.45 * w).toFixed(2) + ")";
+  }, 100);
 })();
 
 </script>
