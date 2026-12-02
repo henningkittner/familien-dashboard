@@ -1522,9 +1522,66 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     function linie(a) { var p = ""; for (var k = 0; k <= bis && k < a.length; k++) p += (k ? "L" : "M") + x(k).toFixed(1) + "," + y(a[k] || 0).toFixed(1); return p; }
     function flaeche(a, farbe, deck) { var p = linie(a); if (!p) return ""; var e = Math.min(bis, a.length - 1);
       return '<path d="' + p + "L" + x(e).toFixed(1) + "," + y(0) + "L" + x(0) + "," + y(0) + 'Z" fill="' + farbe + '" opacity="' + deck + '"/><path d="' + p + '" fill="none" stroke="' + farbe + '" stroke-width="2" stroke-linejoin="round"/>'; }
+    var laeufe = geraeteLaeufe(t);
+    for (i = 0; i < laeufe.length; i++) { var La = laeufe[i]; s += '<rect x="' + x(La.a).toFixed(1) + '" y="' + O + '" width="' + Math.max(2, x(La.b) - x(La.a)).toFixed(1) + '" height="' + (y(0) - O) + '" fill="' + La.farbe + '" opacity=".12"/>' +
+      '<line x1="' + x(La.a).toFixed(1) + '" x2="' + x(La.a).toFixed(1) + '" y1="' + O + '" y2="' + y(0) + '" stroke="' + La.farbe + '" stroke-dasharray="3 3" opacity=".7"/>' + (La.laeuft ? "" : '<line x1="' + x(La.b).toFixed(1) + '" x2="' + x(La.b).toFixed(1) + '" y1="' + O + '" y2="' + y(0) + '" stroke="' + La.farbe + '" stroke-dasharray="3 3" opacity=".7"/>'); }
     s += flaeche(t.kHaus, FARBE.haus, ".28") + flaeche(t.kSolar, FARBE.pv, ".45");
     s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#3a4557" stroke-width="1"/>';
     if (bis < n - 1) { var nx = x(bis); s += '<line x1="' + nx + '" x2="' + nx + '" y1="' + (O - 8) + '" y2="' + y(0) + '" stroke="#fff" stroke-dasharray="3 4" opacity=".5"/><text x="' + (nx + 6) + '" y="' + (O + 2) + '" fill="#fff" font-size="13" opacity=".8">jetzt</text>'; }
+    return s + "</svg>" + geraeteSpur(laeufe, x, W, L, R);
+  }
+  /* ---------- Geräteverbrauch in der Tageskurve (Henning 2.12., Entwurf B) ----------
+     Spülmaschine: Laufzeiten von Home Connect (homeconnect.js merkt sie), kWh = Bosch-Programmwert
+     (Kurzanleitung Serie 6 …6ZC…16E, Laborwerte EN 60436; Eco 50° = 0,645 kWh wie in der App).
+     Unbekanntes Programm: Hausverbrauch über der Grundlast während der Laufzeit (geschätzt).
+     Waschmaschine und Trockner: Platzhalter, bis die Shelly-Stecker da sind. */
+  var GER_FARBE = { spuel: "#ff9f43", wasch: "#ff6b9a", trock: "#5ee0c8" };
+  var SPUEL_KWH = [[/eco/i, 0.645], [/intensiv/i, 1.2], [/intelligent|learning/i, 0.775], [/leise|night/i, 0.8], [/glas/i, 0.775],
+    [/express|super60|kurz60|quick|speed/i, 1.05], [/pflege|machinecare/i, 1.35]];
+  function kIndex(ms, mitternacht) { return (ms - mitternacht) / 1200000; }
+  function geraeteLaeufe(t) {
+    var a = window.SpuelLaeufe ? window.SpuelLaeufe() : [], out = [], n = Math.max(t.kSolar.length, t.kHaus.length);
+    if (!t.datum || n < 2) return out;
+    var m = new Date(t.datum + "T00:00:00").getTime(), i, k;
+    for (i = 0; i < a.length; i++) {
+      var A = Math.max(0, kIndex(a[i].start, m)), B = Math.min(n - 1, kIndex(a[i].ende, m));
+      if (!(B > A) || B <= 0 || A >= n - 1) continue;
+      // Grundlast = Median der 2 Stunden vor dem Start (sonst 200 W)
+      var vor = []; for (k = Math.max(0, Math.floor(A) - 6); k < Math.floor(A); k++) vor.push(t.kHaus[k] || 0);
+      vor.sort(function (p, q) { return p - q; });
+      var grund = vor.length ? vor[Math.floor(vor.length / 2)] : 200, mehr = 0, hausS = 0, sonneS = 0;
+      for (k = Math.floor(A); k <= Math.ceil(B) && k < n; k++) {
+        var h = t.kHaus[k] || 0; mehr += Math.max(0, h - grund) / 3000; hausS += h; sonneS += Math.min(h, t.kSolar[k] || 0);
+      }
+      var kwhW = null, txt = (a[i].key || "") + " " + (a[i].prog || "");
+      for (k = 0; k < SPUEL_KWH.length; k++) if (SPUEL_KWH[k][0].test(txt)) { kwhW = SPUEL_KWH[k][1]; break; }
+      out.push({ g: "spuel", a: A, b: B, start: a[i].start, ende: a[i].ende, laeuft: a[i].laeuft, prog: a[i].prog, farbe: GER_FARBE.spuel,
+        kwh: a[i].laeuft ? null : kwhW != null ? kwhW : Math.round(mehr * 100) / 100, geschaetzt: kwhW == null, sonne: hausS > 0 ? Math.round(sonneS / hausS * 100) : null });
+    }
+    return out;
+  }
+  function geraeteSpur(laeufe, x, W, L, R) {
+    var reihen = [["Spülmaschine", "spuel"], ["Waschmaschine", "wasch"], ["Trockner", "trock"]], ZH = 22, AB = 30;
+    var s = '<svg viewBox="0 0 ' + W + " " + (reihen.length * AB + 4) + '" width="100%" class="se-svg se-spur">', r, i;
+    for (r = 0; r < reihen.length; r++) {
+      var yy = 4 + r * AB, g = reihen[r][1], meine = [];
+      for (i = 0; i < laeufe.length; i++) if (laeufe[i].g === g) meine.push(laeufe[i]);
+      s += '<rect x="' + L + '" y="' + yy + '" width="' + (W - L - R) + '" height="' + ZH + '" rx="6" fill="#1f2838"/>';
+      if (g !== "spuel") { s += '<text x="' + (L + 12) + '" y="' + (yy + 16) + '" font-size="14" fill="#5a667a">' + reihen[r][0] + " – kommt mit Shelly-Stecker</text>"; continue; }
+      if (!meine.length) { s += '<text x="' + (L + 12) + '" y="' + (yy + 16) + '" font-size="14" fill="#5a667a">' + reihen[r][0] + " – heute nicht gelaufen" + (window.SpuelLaeufe ? "" : " (Home Connect fehlt)") + "</text>"; continue; }
+      for (i = 0; i < meine.length; i++) {
+        var M = meine[i], xa = x(M.a), xb = Math.max(xa + 6, x(M.b));
+        s += '<rect x="' + xa.toFixed(1) + '" y="' + yy + '" width="' + (xb - xa).toFixed(1) + '" height="' + ZH + '" rx="6" fill="' + M.farbe + '"/>';
+        if (i !== meine.length - 1) continue; // Text nur beim letzten Lauf des Tages
+        // Text dort, wo mehr Platz ist; reicht er nicht, fallen Teile weg (erst Sonne, dann Programm, dann Name)
+        var zeit = hhmm(M.start) + "–" + (M.laeuft ? "läuft" : hhmm(M.ende)), kw = M.kwh != null ? " · " + (M.geschaetzt ? "ca. " : "") + kwhT(M.kwh) : "",
+          so = M.sonne != null ? " · " + M.sonne + " % Sonne" : "", pr = M.prog ? M.prog + " · " : "", nm = reihen[r][0];
+        var platzR = W - R - (xb + 10), platzL = xa - 10 - L, rechts = platzR >= platzL, platz = Math.max(platzR, platzL);
+        var wahl = [[nm, pr + zeit + kw + so], [nm, zeit + kw + so], [nm, pr + zeit + kw], [nm, zeit + kw], ["", zeit + kw], ["", zeit]], w0;
+        for (w0 = 0; w0 < wahl.length - 1; w0++) if (7.8 * (wahl[w0][0].length + 1 + wahl[w0][1].length) <= platz) break;
+        s += '<text x="' + (rechts ? xb + 10 : xa - 10).toFixed(1) + '" y="' + (yy + 16) + '" font-size="15" fill="#e8edf5" text-anchor="' + (rechts ? "start" : "end") + '">' + (wahl[w0][0] ? '<tspan font-weight="600" fill="' + M.farbe + '">' + wahl[w0][0] + "</tspan> " : "") + esc(wahl[w0][1]) + "</text>";
+      }
+    }
     return s + "</svg>";
   }
   function teslaE(d, t) {
@@ -2045,22 +2102,55 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (st !== 200 || !j || !j.data) {
         neu.fehler = fehler || (j && j.error && (j.error.description || j.error.key)) || "Fehler " + st;
         if (j && j.error && /offline|Disconnected/i.test(j.error.key || "")) { neu.fehler = null; neu.zustand = "Offline"; }
-        stand = neu; schreib(STAND, stand); naechste(); return;
+        stand = neu; schreib(STAND, stand); if (neu.zustand === "Offline") merkeLauf(neu); naechste(); return;
       }
       var s = j.data.status || [], op = wert(s, "BSH.Common.Status.OperationState"), tuer = wert(s, "BSH.Common.Status.DoorState");
       neu.zustand = kurz(op && op.value); neu.tuer = kurz(tuer && tuer.value) === "Open";
       neu.laeuft = /^(Run|DelayedStart|Pause|ActionRequired)$/.test(neu.zustand); neu.fertig = neu.zustand === "Finished";
-      if (!neu.laeuft) { stand = neu; schreib(STAND, stand); naechste(); return; }
+      if (!neu.laeuft) { stand = neu; schreib(STAND, stand); merkeLauf(neu); naechste(); return; }
       holen("/api/homeappliances/" + g.haId + "/programs/active", function (st2, j2) {
         var o = j2 && j2.data && j2.data.options || [], rest = wert(o, "BSH.Common.Option.RemainingProgramTime"), pr = wert(o, "BSH.Common.Option.ProgramProgress"), start = wert(o, "BSH.Common.Option.StartInRelative");
         if (rest && rest.value != null) neu.ende = Date.now() + rest.value * 1000;
         if (start && start.value != null && neu.zustand === "DelayedStart") neu.start = Date.now() + start.value * 1000;
         if (pr && pr.value != null) neu.prozent = pr.value;
         var k = kurz(j2 && j2.data && j2.data.key); neu.programm = PROGRAMME[k] || (j2 && j2.data && j2.data.name) || k;
-        stand = neu; schreib(STAND, stand); naechste();
+        neu.key = k + " " + (j2 && j2.data && j2.data.name || "");
+        stand = neu; schreib(STAND, stand); merkeLauf(neu); naechste();
       });
     });
   }
+  /* Spülgänge merken (Henning 2.12., Solar-Tageskurve Entwurf B): Start, Ende, Programm.
+     Start: erstes Mal „läuft“ gesehen, mit Fortschritt + Restzeit zurückgerechnet (Abfrage nur alle 5 Min). */
+  var LAUF = "spuel_lauf_v1", LAEUFE = "spuel_laeufe_v1";
+  function merkeLauf(neu) {
+    var l = lies(LAUF), jetzt = Date.now();
+    if (neu.laeuft) {
+      if (neu.zustand === "DelayedStart") return;
+      if (!l) {
+        var start = jetzt;
+        if (neu.ende && neu.prozent > 0 && neu.prozent < 100) start = jetzt - (neu.ende - jetzt) * neu.prozent / (100 - neu.prozent);
+        l = { start: Math.round(Math.max(start, jetzt - 6 * 3600000)) };
+      }
+      if (neu.programm) l.prog = neu.programm;
+      if (neu.key) l.key = neu.key;
+      if (neu.ende) l.endeSoll = Math.round(neu.ende);
+      schreib(LAUF, l);
+      return;
+    }
+    if (!l) return;
+    var ende = l.endeSoll && l.endeSoll <= jetzt && l.endeSoll > l.start ? l.endeSoll : jetzt;
+    var alle = lies(LAEUFE) || [];
+    alle.push({ start: l.start, ende: ende, prog: l.prog || "", key: l.key || "" });
+    while (alle.length > 60) alle.shift();
+    schreib(LAEUFE, alle);
+    try { localStorage.removeItem(LAUF); } catch (e) {}
+  }
+  // für die Solar-Tageskurve: abgeschlossene Spülgänge + der laufende (ende = jetzt, laeuft = true)
+  window.SpuelLaeufe = function () {
+    var a = (lies(LAEUFE) || []).slice(), l = lies(LAUF);
+    if (l && l.start) a.push({ start: l.start, ende: Date.now(), prog: l.prog || "", key: l.key || "", laeuft: true });
+    return a;
+  };
   function naechste() { if (window.SpuelGeaendert) try { window.SpuelGeaendert(); } catch (e) {} clearTimeout(timer); timer = setTimeout(abfragen, (stand && stand.laeuft ? 2 : 5) * 60000); }
   window.Spuel = function () {
     var s = stand || lies(STAND);
