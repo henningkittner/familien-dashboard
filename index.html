@@ -1634,11 +1634,18 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var o = out[i];
       o.hc = S;
       if (S.laeuft) {
+        var sonne = o.leer || o.akku == null ? null : o.fuell; // Anteil des ganzen Programms, den Akku + Sonne decken
         o.laeuft = true; o.ok = false;
         o.fuell = S.prozent != null ? Math.max(0.03, S.prozent / 100) : 0.5;
+        // Henning 2.12. (Entwurf A): Grün schließt an Blau an = so weit tragen Akku/Sonne den Rest, danach grau = Netz
+        o.gruen = sonne == null || S.zustand !== "Run" ? null : Math.min(1, o.fuell + sonne);
         o.txt = S.zustand === "DelayedStart" ? (S.start ? "Start um " + hhmm(S.start) : "Startet später") :
           S.zustand === "Pause" ? "Pausiert" : S.zustand === "ActionRequired" ? "Bitte nachsehen" :
           S.ende ? (S.ende - Date.now() < 60000 ? "Gleich fertig" : "Fertig um " + hhmm(S.ende)) : "Läuft";
+        if (o.gruen != null && S.ende && S.ende - Date.now() >= 60000 && o.fuell < 1) {
+          var anteil = (o.gruen - o.fuell) / (1 - o.fuell);
+          o.txt += anteil >= 0.99 ? " · ganz mit Sonne" : anteil <= 0.01 ? " · ab jetzt Netz" : " · Sonne bis " + hhmm(Date.now() + anteil * (S.ende - Date.now()));
+        }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig ✓"; }
       else if (S.fehler) { o.hcFehler = true; o.txt = "Home Connect: " + String(S.fehler).slice(0, 40); } // Henning 2.12.: Fehler sichtbar machen
     }
@@ -1654,6 +1661,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var u = 2 * Math.PI * 58, dd = u * s.fuell, gruen = s.laeuft || s.fertig ? FARBE.haus : FARBE.akku;
     return '<svg' + (s.laeuft ? ' class="sg-bpuls" style="overflow:visible"' : "") + ' width="' + gr + '" height="' + gr + '" viewBox="0 0 140 140">' + (s.laeuft ? '<circle class="sg-halo" cx="70" cy="70" r="66" fill="none" stroke="' + gruen + '" stroke-width="3" opacity=".4"/>' : "") + '<circle cx="70" cy="70" r="58" fill="none" stroke="' + (s.laeuft ? gruen : "#2b3547") + '" stroke-width="10"' + (s.laeuft ? ' opacity=".3"' : "") + '/>' + // Henning 2.12.: Ring normal dick, Leuchtrand pulsiert wie die roten Badges
 
+      (s.laeuft && s.gruen != null && s.gruen - s.fuell > 0.005 ? '<circle cx="70" cy="70" r="58" fill="none" stroke="#30d158" stroke-width="10" stroke-dasharray="' + (u * (s.gruen - s.fuell)).toFixed(1) + " " + u.toFixed(1) + '" transform="rotate(' + (-90 + 360 * s.fuell).toFixed(1) + ' 70 70)"/>' : "") +
       (s.fuell > 0.01 ? '<circle cx="70" cy="70" r="58" fill="none" stroke="' + gruen + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + dd.toFixed(1) + " " + u.toFixed(1) + '" transform="rotate(-90 70 70)"/>' : "") +
       '<g transform="translate(36 34) scale(.68)" fill="none" stroke="' + (s.ok || s.laeuft || s.fertig ? gruen : "#fff") + '" stroke-width="5" stroke-linecap="round">' + geraetForm(s.g.k) + "</g></svg>";
   }
