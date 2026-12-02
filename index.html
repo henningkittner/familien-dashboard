@@ -1636,6 +1636,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
           S.zustand === "Pause" ? "Pausiert" : S.zustand === "ActionRequired" ? "Bitte nachsehen" :
           S.ende ? (S.ende - Date.now() < 60000 ? "Gleich fertig" : "Fertig um " + hhmm(S.ende)) : "Läuft";
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig ✓"; }
+      else if (S.fehler) { o.hcFehler = true; o.txt = "Home Connect: " + String(S.fehler).slice(0, 40); } // Henning 2.12.: Fehler sichtbar machen
     }
     return out;
   }
@@ -2042,7 +2043,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       });
     });
   }
-  function naechste() { clearTimeout(timer); timer = setTimeout(abfragen, (stand && stand.laeuft ? 2 : 5) * 60000); }
+  function naechste() { if (window.SpuelGeaendert) try { window.SpuelGeaendert(); } catch (e) {} clearTimeout(timer); timer = setTimeout(abfragen, (stand && stand.laeuft ? 2 : 5) * 60000); }
   window.Spuel = function () {
     var s = stand || lies(STAND);
     if (!s || !spuelmaschine() || Date.now() - s.zeit > 30 * 60000) return null; // zu alt: nichts behaupten
@@ -2338,7 +2339,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div>" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig ? '<div style="font-size:13px;color:#64b5f6">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div>" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
@@ -3325,6 +3326,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ni { width: 66px; height: 62px; margin-left: 8px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .ni svg { display: block; margin: 0 auto; }
   .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
+  .ni-spuel { border-color: #64b5f6 !important; -webkit-animation: niPuls 2.4s ease-in-out infinite; animation: niPuls 2.4s ease-in-out infinite; } .ni-spuel span { color: #64b5f6; font-weight: 600; } /* Henning 2.12.: Spülmaschine läuft */
+  .ni-spuel-fertig { -webkit-animation: none; animation: none; }
+  @-webkit-keyframes niPuls { 0%, 100% { box-shadow: 0 0 0 0 rgba(100,181,246,.0); } 50% { box-shadow: 0 0 0 4px rgba(100,181,246,.45); } }
+  @keyframes niPuls { 0%, 100% { box-shadow: 0 0 0 0 rgba(100,181,246,.0); } 50% { box-shadow: 0 0 0 4px rgba(100,181,246,.45); } }
   #sp-icons { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
   .sp-ik { position: relative; width: 124px; border-radius: 16px; padding: 16px 4px 14px; text-align: center; background: -webkit-linear-gradient(top, rgba(255,255,255,.07), rgba(255,255,255,.025)); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.10); box-sizing: border-box; }
   .sp-ik svg { display: block; margin: 0 auto 10px; }
@@ -3361,6 +3366,19 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (window.Fokus) window.Fokus(z === "home" ? null : z);
     if (z === "solar" && window.SolarGeoeffnet) window.SolarGeoeffnet();
   }, false);
+  // Henning 2.12.: laufende Spülmaschine auch auf Home – Solar-Knopf wird blau und zeigt „bis HH:MM“
+  function spuelHome() {
+    var k = reihe.querySelector('.ni[data-ziel="solar"]'); if (!k) return;
+    var S = window.Spuel ? window.Spuel() : null, t = "Solar", c = "ni";
+    if (S && S.laeuft) {
+      var e = S.ende ? new Date(S.ende) : null;
+      t = S.zustand === "DelayedStart" ? "Spült später" : S.zustand === "Pause" ? "Pausiert" : e ? "bis " + e.getHours() + ":" + ("0" + e.getMinutes()).slice(-2) : "Spült";
+      c = "ni ni-spuel";
+    } else if (S && S.fertig) { t = "Fertig ✓"; c = "ni ni-spuel ni-spuel-fertig"; }
+    if (k.className !== c) k.className = c;
+    var sp = k.querySelector("span"); if (sp && sp.textContent !== t) sp.textContent = t;
+  }
+  window.SpuelGeaendert = spuelHome; spuelHome(); setInterval(spuelHome, 20000);
 })();
 
 </script>
