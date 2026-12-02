@@ -2167,8 +2167,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-termine .sp-tt small { font-size: 15px; font-weight: 400; }
   #sp-termine .sp-tt-heute { color: #30d158; }
   #sp-termine .sp-tz { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #sp-termine .sp-tz i { font-style: normal; display: inline-block; width: 62px; color: #8f9bb0; font-variant-numeric: tabular-nums; }
+  #sp-termine .sp-tz i { font-style: normal; display: inline-block; min-width: 62px; color: #8f9bb0; font-variant-numeric: tabular-nums; }
   #sp-termine .sp-tz.sp-rot i { color: #ff8a80; }
+  #sp-termine .sp-tz i.sp-ganz { margin-right: 10px; } /* Henning 2.12.: „ganztags“ schob sich über den Titel */
   .sp-badge { position: absolute; right: -11px; top: -13px; min-width: 32px; height: 32px; line-height: 32px; text-align: center; background: #ff453a; color: #fff; font-size: 18px; font-weight: 600; border-radius: 16px; padding: 0 9px; box-sizing: border-box; box-shadow: 0 0 0 3px #000, 0 0 0 9px rgba(255,69,58,.25); -webkit-transition: box-shadow 1s, -webkit-transform 1s; transition: box-shadow 1s, transform 1s; }
   #sp-abf { text-align: left; -webkit-flex-shrink: 0; flex-shrink: 0; margin-top: 24px; }
   .sp-lin { display: inline-block; font-size: 15px; font-weight: 700; padding: 3px 9px; border-radius: 6px; background: #fff; color: #0d2a6b; line-height: 1.2; }
@@ -2443,7 +2444,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       }
       var zeit = t.ganz ? "ganztags" : hm(Math.max(t.start, tag));
       if (diff === 0) rot++;
-      z.push({ h: '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i>' + zeit + "</i>" + esc(t.titel || "(ohne Titel)") + "</span>" });
+      z.push({ h: '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i' + (t.ganz ? ' class="sp-ganz"' : "") + '>' + zeit + "</i>" + esc(t.titel || "(ohne Titel)") + "</span>" });
       n++;
     }
     var kopf = (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>";
