@@ -759,11 +759,13 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var d = laden(), jetzt = Date.now(), heute = tagBeginn(jetzt), fokus = /fokus-kal/.test(document.body.className);
     if (!d) { var diag = ""; try { diag = localStorage.getItem("kalender_diag") || ""; } catch (e) {}
       el.innerHTML = '<div class="kal-leer">Noch keine Termine. Bitte den Kurzbefehl einmal starten.</div>' + (diag ? '<div class="kal-leer" style="font-size:12px">' + esc(diag) + "</div>" : ""); return; }
-    var max = fokus ? MAX_FOKUS : MAX_ZEILEN, zeilen = 0, html = "", letzterTag = null, rest = 0;
+    var max = fokus ? MAX_FOKUS : MAX_ZEILEN, zeilen = 0, html = "", letzterTag = null, rest = 0; var ganzZeile = null, ganzListe = [];
     for (var i = 0; i < d.termine.length; i++) {
       var t = d.termine[i];
       if (t.ende <= jetzt) continue;
       var tag = Math.max(tagBeginn(t.start), heute);
+      var text = istGeb(t) ? "\ud83c\udf82 " + esc(gebName(t.titel)) : esc(t.titel || "(ohne Titel)");
+      if (t.ganz && ganzZeile && ganzZeile.tag === tag) { ganzZeile.texte.push(text); continue; } // Henning 2.12.: ganztägige am selben Tag in einer Zeile mit „&“
       var braucht = tag !== letzterTag ? 2 : 1;
       if (zeilen + braucht > max) { rest++; continue; }
       if (tag !== letzterTag) {
@@ -773,10 +775,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       }
       var zeit = t.ganz ? "ganztägig" : (function (s) { var x = new Date(s); return zwei(x.getHours()) + ":" + zwei(x.getMinutes()); })(Math.max(t.start, tag));
       var laeuft = !t.ganz && t.start <= jetzt && t.ende > jetzt;
+      if (t.ganz) { ganzZeile = { tag: tag, texte: [text] }; ganzListe.push(ganzZeile); text = "@@G" + (ganzListe.length - 1) + "@@"; } else ganzZeile = null;
       html += '<div class="kal-termin' + (laeuft ? " laeuft" : "") + '"><span class="kal-punkt" style="background:' + farbe(t.kal) + '"></span>' +
-        '<span class="kal-zeit">' + zeit + '</span><span class="kal-text">' + (istGeb(t) ? "\ud83c\udf82 " + esc(gebName(t.titel)) : esc(t.titel || "(ohne Titel)")) + "</span></div>";
+        '<span class="kal-zeit">' + zeit + '</span><span class="kal-text">' + text + "</span></div>";
       zeilen++;
     }
+    html = html.replace(/@@G(\d+)@@/g, function (m, n) { return ganzListe[n].texte.join(" &amp; "); });
     if (html) html += "</div>";
     if (!html) html = '<div class="kal-leer">Keine Termine in den nächsten Tagen</div>';
     if (rest) html += '<div class="kal-mehr">+ ' + rest + " weitere" + (fokus ? "" : " · antippen") + "</div>";
@@ -2440,9 +2444,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         var name = diff === 0 ? "Heute" : diff === 1 ? "Morgen" : WTK[dt.getDay()];
         z.push({ kopf: 1, h: '<span class="sp-tt' + (diff === 0 ? " sp-tt-heute" : "") + '">' + name + "<small> · " + dt.getDate() + "." + (dt.getMonth() + 1) + ".</small></span>" });
       }
-      var zeit = t.ganz ? "ganztags" : hm(Math.max(t.start, tag));
+      var zeit = t.ganz ? "ganztags" : hm(Math.max(t.start, tag)), vor = z[z.length - 1];
+      if (t.ganz && vor && vor.ganz === tag) { // Henning 2.12.: mehrere ganztägige am selben Tag in einer Zeile mit „&“
+        vor.titel.push(t.titel || "(ohne Titel)");
+        vor.h = '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i class="sp-ganz">ganztags</i>' + esc(vor.titel.join(" & ")) + "</span>";
+        continue;
+      }
       if (diff === 0) rot++;
-      z.push({ h: '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i' + (t.ganz ? ' class="sp-ganz"' : "") + '>' + zeit + "</i>" + esc(t.titel || "(ohne Titel)") + "</span>" });
+      z.push({ ganz: t.ganz ? tag : 0, titel: [t.titel || "(ohne Titel)"], h: '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i' + (t.ganz ? ' class="sp-ganz"' : "") + '>' + zeit + "</i>" + esc(t.titel || "(ohne Titel)") + "</span>" });
       n++;
     }
     var kopf = (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>";
