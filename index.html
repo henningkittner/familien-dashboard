@@ -3347,6 +3347,102 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 })();
 
 </script>
+<style>
+  #popup { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 99999; background: rgba(5,8,14,.62); -webkit-tap-highlight-color: transparent; }
+  .pp-karte { position: absolute; left: 50%; top: 50%; width: 500px; margin-left: -250px; -webkit-transform: translateY(-50%); transform: translateY(-50%); box-sizing: border-box; padding: 30px 34px 22px; text-align: center; background: #1b2433; border-radius: 18px; border-top: 3px solid #30d158; box-shadow: 0 18px 50px rgba(0,0,0,.55); color: #f2f4f7; font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; }
+  .pp-karte svg { display: block; margin: 0 auto 12px; }
+  .pp-t { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .pp-h { font-size: 34px; font-weight: 300; margin: 8px 0 6px; line-height: 1.15; }
+  .pp-s { font-size: 17px; color: #9aa6b8; }
+  .pp-hint { margin-top: 22px; font-size: 13px; color: #6b7689; }
+</style><script>
+/* Popups mittig (Mina 2.12., Entwurf A): große Karte, Hintergrund abgedunkelt, Antippen schließt.
+   1) Spülmaschine fertig (Home Connect, window.Spuel): bleibt weggeklickt, bis die Spülmaschine
+      wieder etwas anderes meldet (Tür auf / neues Programm) – dann verschwindet das Popup auch von selbst.
+   3) Solarbank voll (Akku 100 %): einmal am Tag.
+   2) Genug Sonne für ein Gerät (window.SolarGeraete, ok = genug Akku/Sonne): je Gerät einmal am Tag.
+   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =sonne oder =akku */
+(function () {
+  var KEY = "popups_v1", TEST = (location.search.match(/[?&]popup=(\w+)/) || [])[1];
+  var el = null, offen = null;
+  function lies() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function schreib(m) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {} }
+  function tag() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function hhmm(t) { var d = new Date(t); return d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); }
+  var SVG = {
+    spuel: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="14" cy="9" r="1"/><path d="M15 22h18M15 28h18M15 34h18"/>',
+    wasch: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="24" cy="28" r="9"/><circle cx="24" cy="28" r="4"/>',
+    akku: '<rect x="5" y="14" width="34" height="20" rx="4"/><path d="M42 21v6"/><rect x="9" y="18" width="26" height="12" rx="1.5" fill="currentColor" stroke="none"/>',
+    trock: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="24" cy="28" r="9"/><path d="M21 24c2 2-2 4 0 6M27 24c2 2-2 4 0 6"/>'
+  };
+  function karte(p) {
+    return '<div class="pp-karte" style="border-top-color:' + p.farbe + '"><svg viewBox="0 0 48 48" width="76" height="76" fill="none" color="' + p.farbe + '" stroke="' + p.farbe +
+      '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + SVG[p.icon] + '</svg><div class="pp-t" style="color:' + p.farbe + '">' + p.titel +
+      '</div><div class="pp-h">' + p.haupt + '</div><div class="pp-s">' + p.zusatz + '</div><div class="pp-hint">Antippen zum Schließen</div></div>';
+  }
+  function spuelPopup(m) {
+    var S = window.Spuel ? window.Spuel() : null;
+    if (TEST === "spuel") S = { fertig: true, programm: "Eco 50°", zeit: Date.now() };
+    if (!S) return null;
+    if (!S.fertig) { if (m.spuelWeg || m.spuelSeit) { m.spuelWeg = false; m.spuelSeit = 0; schreib(m); } return null; } // neue Runde: wieder zeigen dürfen
+    if (m.spuelWeg && TEST !== "spuel") return null;
+    if (!m.spuelSeit) { m.spuelSeit = Date.now(); schreib(m); }
+    return { id: "spuel", icon: "spuel", farbe: "#30d158", titel: "Spülmaschine", haupt: "Fertig – kann ausgeräumt werden",
+      zusatz: (S.programm ? S.programm + " · " : "") + "fertig seit " + hhmm(m.spuelSeit) };
+  }
+  function sonnePopup(m) {
+    var sg = window.SolarGeraete ? window.SolarGeraete() : null, ok = [], i;
+    if (sg && sg.st) for (i = 0; i < sg.st.length; i++) if (sg.st[i].ok) ok.push(sg.st[i]);
+    if (TEST === "sonne") { ok = [{ g: { k: "wasch", verb: "waschen", n: "Waschmaschine" } }]; sg = { soc: 78, pv: 1150 }; }
+    var weg = m.sonneTag === tag() ? m.sonneWeg || [] : [], neu = [];
+    for (i = 0; i < ok.length; i++) if (weg.indexOf(ok[i].g.k) < 0 || TEST === "sonne") neu.push(ok[i]);
+    if (!neu.length) return null;
+    var verben = [], ks = [];
+    for (i = 0; i < neu.length; i++) { verben.push(neu[i].g.verb); ks.push(neu[i].g.k); }
+    var haupt = "Jetzt " + (verben.length > 1 ? verben.slice(0, -1).join(", ") + " oder " + verben[verben.length - 1] : verben[0]);
+    var z = [];
+    if (sg.soc != null) z.push("Akku " + Math.round(sg.soc) + " %");
+    if (sg.pv != null && sg.pv > 30) z.push("Sonne " + (Math.round(sg.pv / 10) * 10).toLocaleString("de-DE") + " W");
+    return { id: "sonne", ks: ks, icon: neu[0].g.k, farbe: "#ffd60a", titel: "Genug Sonne", haupt: haupt, zusatz: z.join(" · ") || "Akku und Sonne reichen" };
+  }
+  function akkuPopup(m) {
+    var sg = window.SolarGeraete ? window.SolarGeraete() : null, soc = sg && sg.soc;
+    if (TEST === "akku") soc = 100;
+    else if (m.akkuTag === tag() || soc == null || soc < 99.5) return null;
+    var ok = [], i; if (sg && sg.st) for (i = 0; i < sg.st.length; i++) if (sg.st[i].ok) ok.push(sg.st[i].g.n);
+    return { id: "akku", icon: "akku", farbe: "#30d158", titel: "Solarbank voll", haupt: "Akku 100 %",
+      zusatz: ok.length ? "Jetzt lohnt sich " + ok.join(" oder ") : "Strom jetzt verbrauchen statt verschenken" };
+  }
+  function zu(ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    var m = lies();
+    if (offen && offen.id === "spuel") m.spuelWeg = true;
+    if (offen && offen.id === "akku") m.akkuTag = tag();
+    if (offen && offen.id === "sonne") { if (m.sonneTag !== tag()) { m.sonneTag = tag(); m.sonneWeg = []; } m.sonneWeg = (m.sonneWeg || []).concat(offen.ks); }
+    schreib(m);
+    if (TEST) TEST = "x";
+    offen = null; if (el) el.style.display = "none";
+    setTimeout(pruefen, 400);
+  }
+  function pruefen() {
+    var m = lies(), p = spuelPopup(m) || sonnePopup(m) || akkuPopup(m);
+    if (!el) {
+      el = document.createElement("div"); el.id = "popup";
+      el.addEventListener("touchend", zu, false); el.addEventListener("click", zu, false);
+      el.addEventListener("touchstart", function (e) { e.stopPropagation(); }, false);
+      document.body.appendChild(el);
+    }
+    if (!p) { offen = null; el.style.display = "none"; return; }
+    var h = karte(p);
+    if (el.innerHTML !== h) el.innerHTML = h;
+    offen = p; el.style.display = "block";
+  }
+  setTimeout(pruefen, 3000);
+  setInterval(pruefen, 30000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(pruefen, 1500); });
+})();
+
+</script>
 <script>
 /*
  * Vertretungsplan-Baustein fürs iPad-Dashboard (ohne Server).
