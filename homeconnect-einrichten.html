@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Connect einrichten</title>
+<style>
+  :root { --bg: #11151c; --karte: #1b2433; --text: #fff; --leise: #a8b3c5; --akzent: #ffc933; --gut: #4cd07d; --schlecht: #ff5d6c; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 0 0 4px; }
+  p { color: var(--leise); margin: 6px 0; }
+  .karte { background: var(--karte); border-radius: 16px; padding: 16px; margin: 16px 0; }
+  button, a.knopf { display: block; box-sizing: border-box; text-align: center; text-decoration: none; margin-top: 14px; width: 100%; font-size: 18px; font-weight: 600; padding: 12px; border: 0; border-radius: 12px; background: var(--akzent); color: #1b1b1b; }
+  .code { font-size: 40px; font-weight: 300; letter-spacing: 3px; text-align: center; margin: 10px 0; color: #fff; }
+  .meldung { font-weight: 600; margin-top: 10px; }
+  .gut { color: var(--gut); } .schlecht { color: var(--schlecht); }
+  .geraet { border-top: 1px solid #2c3a50; padding: 10px 0; } .geraet b { color: #fff; }
+  #schritt2 { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Home Connect einrichten</h1>
+  <p>Damit das Dashboard sieht, ob Spülmaschine (und andere Bosch/Siemens-Geräte) laufen und wann sie fertig sind. Einmalig, danach merkt sich das iPad die Anmeldung.</p>
+
+  <div class="karte">
+    <h2>1. Anmeldung starten</h2>
+    <button id="start">Anmeldung starten</button>
+    <p class="meldung" id="m-start"></p>
+  </div>
+
+  <div class="karte" id="schritt2">
+    <h2>2. Bei Home Connect bestätigen</h2>
+    <p>Auf den Knopf tippen. Es öffnet sich ein neuer Tab. Dort mit dem Home-Connect-Konto anmelden (das Konto aus der App) und den Zugriff erlauben. Der Code steht dort schon drin:</p>
+    <div class="code" id="code"></div>
+    <a class="knopf" id="link" target="_blank" rel="noopener">Bei Home Connect anmelden</a>
+    <p>Danach diesen Tab wieder öffnen. Er merkt es von selbst.</p>
+    <p class="meldung" id="m-warte"></p>
+  </div>
+
+  <div class="karte">
+    <h2>3. Geräte</h2>
+    <p class="meldung" id="m-geraete">Noch nicht angemeldet.</p>
+    <div id="geraete"></div>
+    <button id="pruefen">Geräte neu abfragen</button>
+  </div>
+</main>
+<script>
+var CLIENT_ID = "2D881734D11932CE4CBF1C3A057EBAFD14A0958DA5BAF4F5CBAF82930BF2E561";
+var API = "https://api.home-connect.com";
+var SCHLUESSEL = "homeconnect_v1";
+function lies() { try { return JSON.parse(localStorage.getItem(SCHLUESSEL)) || null; } catch (e) { return null; } }
+function schreib(x) { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(x)); } catch (e) {} }
+function $(id) { return document.getElementById(id); }
+function meld(id, text, gut) { var e = $(id); e.textContent = text; e.className = "meldung " + (gut === true ? "gut" : gut === false ? "schlecht" : ""); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function form(o) { var a = []; for (var k in o) a.push(encodeURIComponent(k) + "=" + encodeURIComponent(o[k])); return a.join("&"); }
+function post(pfad, daten) {
+  return fetch(API + pfad, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form(daten) })
+    .then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
+}
+function merkeToken(j) {
+  var alt = lies() || {};
+  alt.access = j.access_token; alt.ablauf = Date.now() + (j.expires_in || 86400) * 1000;
+  if (j.refresh_token) alt.refresh = j.refresh_token;
+  schreib(alt);
+}
+function token() { // gültigen Zugangsschlüssel liefern, notfalls erneuern
+  var h = lies();
+  if (!h || !h.refresh) return Promise.reject(new Error("Noch nicht angemeldet."));
+  if (h.access && h.ablauf - Date.now() > 5 * 60000) return Promise.resolve(h.access);
+  return post("/security/oauth/token", { grant_type: "refresh_token", refresh_token: h.refresh, client_id: CLIENT_ID }).then(function (j) {
+    if (!j.access_token) throw new Error("Erneuern ging nicht: " + (j.error_description || j.error || j._status));
+    merkeToken(j); return j.access_token;
+  });
+}
+function holen(pfad) {
+  return token().then(function (t) {
+    return fetch(API + pfad, { headers: { Authorization: "Bearer " + t, Accept: "application/vnd.bsh.sdk.v1+json", "Accept-Language": "de-DE" } })
+      .then(function (r) { return r.json(); });
+  });
+}
+var geraetCode = null, warteTimer = null;
+$("start").onclick = function () {
+  meld("m-start", "Einen Moment …");
+  post("/security/oauth/device_authorization", { client_id: CLIENT_ID }).then(function (j) {
+    if (!j.device_code) { meld("m-start", "Fehler: " + (j.error_description || j.error || j._status), false); return; }
+    geraetCode = j.device_code;
+    $("code").textContent = j.user_code;
+    $("link").href = j.verification_uri_complete;
+    $("schritt2").style.display = "block";
+    meld("m-start", "Gestartet. Weiter bei Schritt 2.", true);
+    meld("m-warte", "Warte auf die Bestätigung …");
+    clearInterval(warteTimer);
+    warteTimer = setInterval(fragen, Math.max(5, j.interval || 5) * 1000);
+  }).catch(function (e) { meld("m-start", "Keine Verbindung: " + e.message, false); });
+};
+function fragen() {
+  if (!geraetCode) return;
+  post("/security/oauth/token", { grant_type: "device_code", device_code: geraetCode, client_id: CLIENT_ID }).then(function (j) {
+    if (j.access_token) {
+      clearInterval(warteTimer); geraetCode = null;
+      merkeToken(j);
+      meld("m-warte", "Angemeldet ✓", true);
+      geraete();
+    } else if (j.error && j.error !== "authorization_pending" && j.error !== "slow_down") {
+      clearInterval(warteTimer);
+      meld("m-warte", "Fehler: " + (j.error_description || j.error), false);
+    }
+  }).catch(function () {});
+}
+document.addEventListener("visibilitychange", function () { if (!document.hidden) fragen(); });
+function geraete() {
+  meld("m-geraete", "Frage Geräte ab …");
+  holen("/api/homeappliances").then(function (j) {
+    var l = j && j.data && j.data.homeappliances;
+    if (!l) { meld("m-geraete", "Fehler: " + JSON.stringify(j.error || j).slice(0, 200), false); return; }
+    var h = lies() || {}; h.geraete = l.map(function (g) { return { haId: g.haId, name: g.name, typ: g.type, marke: g.brand, vib: g.vib }; }); schreib(h);
+    meld("m-geraete", l.length + " Gerät(e) gefunden. Das Dashboard kann sie jetzt abfragen.", true);
+    $("geraete").innerHTML = l.map(function (g) {
+      return '<div class="geraet"><b>' + esc(g.name) + "</b> · " + esc(g.type) + " · " + esc(g.brand) + " " + esc(g.vib) + " · " + (g.connected ? '<span class="gut">online</span>' : '<span class="schlecht">offline</span>') + '<div id="st-' + esc(g.haId) + '"></div></div>';
+    }).join("");
+    l.forEach(function (g) {
+      holen("/api/homeappliances/" + g.haId + "/status").then(function (s) {
+        var st = (s.data && s.data.status || []).map(function (x) { return esc((x.displayvalue || x.value) + ""); }).join(" · ");
+        var e = document.getElementById("st-" + g.haId); if (e) e.innerHTML = '<p>' + (st || esc(JSON.stringify(s.error || "").slice(0, 120))) + "</p>";
+      });
+    });
+  }).catch(function (e) { meld("m-geraete", e.message, false); });
+}
+$("pruefen").onclick = geraete;
+if (lies() && lies().refresh) geraete();
+</script>
+</body>
+</html>
