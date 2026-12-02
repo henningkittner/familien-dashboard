@@ -3665,6 +3665,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return liste;
   }
 
+  // Henning 2.12.: Schulaufgaben/Kurzarbeiten in Ethik und kath. Religion nirgends zeigen (wie NUR_EV_WEG bei Vertretungen)
+  var SA_WEG = /\bethik\b|\beth\b|kath(\.|olisch)|_(k|eth)(?![a-z0-9])|_(k|eth)_|\b(k|eth)_\d/i;
+  function saOhneKEth(liste) {
+    var rest = [];
+    for (var i = 0; i < liste.length; i++) if (!SA_WEG.test(liste[i].titel)) rest.push(liste[i]);
+    return rest;
+  }
+
   /* Stundenplan: Tabelle der Seite /service/stundenplan. Kopfzeile mit Wochentagen,
      danach pro Stunde: erste Zelle "Nr<br>Uhrzeit", dann je Tag "Fach<br>Raum".
      Liefert {tage:["Mo",…], stunden:[{nr, zeit, zellen:[[zeile,…],…]}]} oder null. */
@@ -3778,7 +3786,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var rest = nl > 0 ? b.slice(nl + 1) : b, teile = rest.split(/@@(S[AP])@@/);
       var plan = parsen(teile[0]);
       for (var t = 1; t + 1 < teile.length; t += 2) {
-        if (teile[t] === "SA") plan.schulaufgaben = saParsen(teile[t + 1]);
+        if (teile[t] === "SA") plan.schulaufgaben = saOhneKEth(saParsen(teile[t + 1]));
         else {
           var sp = spParsen(teile[t + 1]);
           if (sp) plan.stundenplan = sp;
