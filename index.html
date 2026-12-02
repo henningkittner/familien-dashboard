@@ -1648,7 +1648,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   function ring(s, gr) {
     var u = 2 * Math.PI * 58, dd = u * s.fuell, gruen = s.laeuft || s.fertig ? FARBE.haus : FARBE.akku;
-    return '<svg width="' + gr + '" height="' + gr + '" viewBox="0 0 140 140">' + (s.laeuft ? '<circle class="sg-halo" cx="70" cy="70" r="64" fill="none" stroke="' + gruen + '" stroke-width="2" opacity=".35"/>' : "") + '<circle cx="70" cy="70" r="58" fill="none" stroke="' + (s.laeuft ? gruen : "#2b3547") + '" stroke-width="10"' + (s.laeuft ? ' opacity=".35"' : "") + '/>' + // Henning 2.12.: Ring normal dick, Leuchtrand pulsiert wie die roten Badges
+    return '<svg' + (s.laeuft ? ' class="sg-bpuls" style="overflow:visible"' : "") + ' width="' + gr + '" height="' + gr + '" viewBox="0 0 140 140">' + (s.laeuft ? '<circle class="sg-halo" cx="70" cy="70" r="66" fill="none" stroke="' + gruen + '" stroke-width="3" opacity=".4"/>' : "") + '<circle cx="70" cy="70" r="58" fill="none" stroke="' + (s.laeuft ? gruen : "#2b3547") + '" stroke-width="10"' + (s.laeuft ? ' opacity=".3"' : "") + '/>' + // Henning 2.12.: Ring normal dick, Leuchtrand pulsiert wie die roten Badges
 
       (s.fuell > 0.01 ? '<circle cx="70" cy="70" r="58" fill="none" stroke="' + gruen + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + dd.toFixed(1) + " " + u.toFixed(1) + '" transform="rotate(-90 70 70)"/>' : "") +
       '<g transform="translate(36 34) scale(.68)" fill="none" stroke="' + (s.ok || s.laeuft || s.fertig ? gruen : "#fff") + '" stroke-width="5" stroke-linecap="round">' + geraetForm(s.g.k) + "</g></svg>";
@@ -1967,12 +1967,16 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   setInterval(zeichnen, 60000);
   prognoseHolen(); setInterval(prognoseHolen, 5 * 60000);
   // Pulsieren der laufenden Spülmaschine per JS (CSS-Animationen stehen auf dem iPad still).
-  // Henning 2.12. 20:29: Ring normal dick, nur ein Leuchtrand außen pulsiert wie die roten Badges (Takt 2 s)
+  // Henning 2.12. 21:24: wie die roten Badges (Sekundentakt, etwas größer), Schimmer reicht weiter nach außen
   setInterval(function () {
-    var l = document.querySelectorAll(".sg-halo"); if (!l.length) return;
+    var l = document.querySelectorAll(".sg-bpuls"); if (!l.length) return;
     var w = (1 - Math.cos(Date.now() / 2000 * 2 * Math.PI)) / 2;
-    for (var i = 0; i < l.length; i++) { l[i].setAttribute("stroke-width", (2 + 8 * w).toFixed(1)); l[i].setAttribute("opacity", (0.4 - 0.22 * w).toFixed(2)); }
-  }, 80);
+    for (var i = 0; i < l.length; i++) {
+      l[i].style.webkitTransform = l[i].style.transform = "scale(" + (1 + 0.1 * w).toFixed(3) + ")";
+      var h = l[i].querySelector(".sg-halo");
+      if (h) { h.setAttribute("r", (66 + 14 * w).toFixed(1)); h.setAttribute("stroke-width", (3 + 13 * w).toFixed(1)); h.setAttribute("opacity", (0.4 - 0.28 * w).toFixed(2)); }
+    }
+  }, 60);
   setTimeout(geraeteUhr, 300); setInterval(geraeteUhr, 30000); // Uhr-Ansicht steht erst nach solar.js im HTML
 })();
 
@@ -2161,8 +2165,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-termine .sp-tt small { font-size: 15px; font-weight: 400; }
   #sp-termine .sp-tt-heute { color: #30d158; }
   #sp-termine .sp-tz { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #sp-termine .sp-tz i { font-style: normal; display: inline-block; width: 62px; color: #8f9bb0; font-variant-numeric: tabular-nums; }
+  #sp-termine .sp-tz i { font-style: normal; display: inline-block; min-width: 62px; color: #8f9bb0; font-variant-numeric: tabular-nums; }
   #sp-termine .sp-tz.sp-rot i { color: #ff8a80; }
+  #sp-termine .sp-tz i.sp-ganz { margin-right: 10px; } /* Henning 2.12.: „ganztags“ schob sich über den Titel */
   .sp-badge { position: absolute; right: -11px; top: -13px; min-width: 32px; height: 32px; line-height: 32px; text-align: center; background: #ff453a; color: #fff; font-size: 18px; font-weight: 600; border-radius: 16px; padding: 0 9px; box-sizing: border-box; box-shadow: 0 0 0 3px #000, 0 0 0 9px rgba(255,69,58,.25); -webkit-transition: box-shadow 1s, -webkit-transform 1s; transition: box-shadow 1s, transform 1s; }
   #sp-abf { text-align: left; -webkit-flex-shrink: 0; flex-shrink: 0; margin-top: 24px; }
   .sp-lin { display: inline-block; font-size: 15px; font-weight: 700; padding: 3px 9px; border-radius: 6px; background: #fff; color: #0d2a6b; line-height: 1.2; }
@@ -2437,7 +2442,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       }
       var zeit = t.ganz ? "ganztags" : hm(Math.max(t.start, tag));
       if (diff === 0) rot++;
-      z.push({ h: '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i>' + zeit + "</i>" + esc(t.titel || "(ohne Titel)") + "</span>" });
+      z.push({ h: '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i' + (t.ganz ? ' class="sp-ganz"' : "") + '>' + zeit + "</i>" + esc(t.titel || "(ohne Titel)") + "</span>" });
       n++;
     }
     var kopf = (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>";
