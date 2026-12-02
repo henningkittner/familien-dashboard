@@ -728,6 +728,23 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     termine.sort(function (a, b) { return a.start - b.start || (b.ganz ? 1 : 0) - (a.ganz ? 1 : 0); });
     return { zeit: Date.now(), termine: termine };
   }
+  // Geburtstage (Mina 2.12.): aus dem iPad-Kalender „Geburtstage“ oder Titel mit „Geburtstag“/🎂
+  function istGeb(t) { return /geburtstag/i.test(t.kal || "") || /geburtstag|\ud83c\udf82/i.test(t.titel || ""); }
+  function gebName(titel) {
+    var s = String(titel || "").replace(/\ud83c\udf82/g, "").replace(/^\s+|\s+$/g, ""), m;
+    if ((m = /geburtstag\s+(?:von\s+)?(.+)$/i.exec(s))) return m[1].replace(/^\s+|\s+$/g, "");
+    if ((m = /^(.+?)(?:['’]s|s)?\s+geburtstag/i.exec(s))) return m[1];
+    return s;
+  }
+  function geburtstage(tagOffset) { // Namen der Geburtstage heute (0) bzw. morgen (1)
+    var d = laden(), heute = tagBeginn(Date.now()) + (tagOffset || 0) * 86400000, raus = [];
+    if (!d || !d.termine) return raus;
+    for (var i = 0; i < d.termine.length; i++) {
+      var t = d.termine[i];
+      if (istGeb(t) && tagBeginn(t.start) === heute) raus.push(gebName(t.titel));
+    }
+    return raus;
+  }
   function laden() { try { return JSON.parse(localStorage.getItem(SPEICHER)); } catch (e) { return null; } }
   function speichern(d) { try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch (e) {} }
   function tagBeginn(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
@@ -757,7 +774,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var zeit = t.ganz ? "ganztägig" : (function (s) { var x = new Date(s); return zwei(x.getHours()) + ":" + zwei(x.getMinutes()); })(Math.max(t.start, tag));
       var laeuft = !t.ganz && t.start <= jetzt && t.ende > jetzt;
       html += '<div class="kal-termin' + (laeuft ? " laeuft" : "") + '"><span class="kal-punkt" style="background:' + farbe(t.kal) + '"></span>' +
-        '<span class="kal-zeit">' + zeit + '</span><span class="kal-text">' + esc(t.titel || "(ohne Titel)") + "</span></div>";
+        '<span class="kal-zeit">' + zeit + '</span><span class="kal-text">' + (istGeb(t) ? "\ud83c\udf82 " + esc(gebName(t.titel)) : esc(t.titel || "(ohne Titel)")) + "</span></div>";
       zeilen++;
     }
     if (html) html += "</div>";
@@ -774,7 +791,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   uebernehmen();
   // Safari lädt die Seite nicht neu, wenn der Kurzbefehl nur eine neue #-Adresse schickt (vor dem Vertretungsplan registriert, der die Adresse leert)
   window.addEventListener("hashchange", function () { uebernehmen(); zeichnen(); });
-  window.Kalender = { zeichnen: zeichnen };
+  window.Kalender = { zeichnen: zeichnen, geburtstage: geburtstage };
   zeichnen();
   setInterval(zeichnen, 60000);
 })();
@@ -3365,7 +3382,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       wieder etwas anderes meldet (Tür auf / neues Programm) – dann verschwindet das Popup auch von selbst.
    3) Solarbank voll (Akku 100 %): einmal am Tag.
    2) Genug Sonne für ein Gerät (window.SolarGeraete, ok = genug Akku/Sonne): je Gerät einmal am Tag.
-   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =sonne oder =akku */
+   4) Geburtstag heute (Kalender, window.Kalender.geburtstage): einmal am Tag, steht vorne.
+   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =sonne, =akku oder =geburtstag */
 (function () {
   var KEY = "popups_v1", TEST = (location.search.match(/[?&]popup=(\w+)/) || [])[1];
   var el = null, offen = null;
@@ -3377,6 +3395,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     spuel: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="14" cy="9" r="1"/><path d="M15 22h18M15 28h18M15 34h18"/>',
     wasch: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="24" cy="28" r="9"/><circle cx="24" cy="28" r="4"/>',
     akku: '<rect x="5" y="14" width="34" height="20" rx="4"/><path d="M42 21v6"/><rect x="9" y="18" width="26" height="12" rx="1.5" fill="currentColor" stroke="none"/>',
+    torte: '<path d="M8 42h32V27a3 3 0 0 0-3-3H11a3 3 0 0 0-3 3z"/><path d="M8 33c3 0 3 2 6 2s3-2 6-2 3 2 6 2 3-2 6-2 3 2 6 2"/><path d="M17 24v-6M24 24v-6M31 24v-6"/><path d="M17 13c-1.5 1.6-1.5 2.8 0 3.4 1.5-.6 1.5-1.8 0-3.4zM24 13c-1.5 1.6-1.5 2.8 0 3.4 1.5-.6 1.5-1.8 0-3.4zM31 13c-1.5 1.6-1.5 2.8 0 3.4 1.5-.6 1.5-1.8 0-3.4z"/>',
     trock: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="24" cy="28" r="9"/><path d="M21 24c2 2-2 4 0 6M27 24c2 2-2 4 0 6"/>'
   };
   function karte(p) {
@@ -3417,11 +3436,24 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return { id: "akku", icon: "akku", farbe: "#30d158", titel: "Solarbank voll", haupt: "Akku 100 %",
       zusatz: ok.length ? "Jetzt lohnt sich " + ok.join(" oder ") : "Strom jetzt verbrauchen statt verschenken" };
   }
+  function und(n) { return n.length > 1 ? n.slice(0, -1).join(", ") + " und " + n[n.length - 1] : n[0]; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function gebPopup(m) {
+    var K = window.Kalender, heute = K && K.geburtstage ? K.geburtstage(0) : [], morgen = K && K.geburtstage ? K.geburtstage(1) : [];
+    if (TEST === "geburtstag") { heute = ["Oma Lisa"]; morgen = ["Felix"]; }
+    else if (!heute.length || m.gebTag === tag()) return null;
+    for (var i = 0; i < heute.length; i++) heute[i] = esc(heute[i]);
+    for (i = 0; i < morgen.length; i++) morgen[i] = esc(morgen[i]);
+    return { id: "geb", icon: "torte", farbe: "#ff375f", titel: "Geburtstag",
+      haupt: und(heute) + (heute.length > 1 ? " haben" : " hat") + " heute Geburtstag",
+      zusatz: morgen.length ? "Morgen: " + und(morgen) : "Gratulieren nicht vergessen \ud83c\udf89" };
+  }
   function zu(ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
     var m = lies();
     if (offen && offen.id === "spuel") m.spuelWeg = true;
     if (offen && offen.id === "akku") m.akkuTag = tag();
+    if (offen && offen.id === "geb") m.gebTag = tag();
     if (offen && offen.id === "sonne") { if (m.sonneTag !== tag()) { m.sonneTag = tag(); m.sonneWeg = []; } m.sonneWeg = (m.sonneWeg || []).concat(offen.ks); }
     schreib(m);
     if (TEST) TEST = "x";
@@ -3429,7 +3461,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     setTimeout(pruefen, 400);
   }
   function pruefen() {
-    var m = lies(), p = spuelPopup(m) || sonnePopup(m) || akkuPopup(m);
+    var m = lies(), p = gebPopup(m) || spuelPopup(m) || sonnePopup(m) || akkuPopup(m);
     if (!el) {
       el = document.createElement("div"); el.id = "popup";
       el.addEventListener("touchend", zu, false); el.addEventListener("click", zu, false);
