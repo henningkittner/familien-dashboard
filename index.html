@@ -1892,7 +1892,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         merkeJahre(neu.zr);
         speichern(neu); merkeVerlauf(neu);
       }
-    } catch (e) { if (/[#&]pv=/.test(location.hash)) speichern({ zeit: Date.now(), fehler: "Daten unlesbar (" + location.hash.length + " Zeichen): " + e.message }); }
+    } catch (e) { if (/[#&]pv=/.test(location.hash)) { var f = "Daten unlesbar (" + location.hash.length + " Zeichen): " + e.message, va = laden(); // Henning 2.12.: alte Werte behalten
+      if (va && va.pv !== undefined) { va.fehler = f; speichern(va); } else speichern({ zeit: Date.now(), fehler: f }); } }
     zeichnen();
     var auf = parseInt(lies(WIEDER_AUF), 10);
     if (neu && auf && Date.now() - auf < 3 * 60000) {
