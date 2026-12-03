@@ -3474,12 +3474,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ag-kreis { position: absolute; border: 1.5px dashed rgba(95,208,208,.45); border-radius: 50%; box-sizing: border-box; } .ag-kreis-t { position: absolute; font-size: 11px; color: #5fd0d0; }
   .ag-pt { position: absolute; width: 0; height: 0; z-index: 2; }
   .ag-pt i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #8a96a8; }
-  .ag-pt.ag-mit i { left: -6px; top: -6px; width: 12px; height: 12px; background: #ff9f0a; box-shadow: 0 0 0 3px rgba(255,159,10,.25); }
+  .ag-pt i { opacity: .6; } .ag-pt.ag-mit i { left: -7px; top: -7px; width: 14px; height: 14px; opacity: 1; border: 2px solid rgba(255,255,255,.85); box-sizing: border-box; }
   .ag-pt b { position: absolute; top: -9px; white-space: nowrap; font-size: 12px; font-weight: 500; color: #b9c4d6; background: rgba(16,21,29,.8); border-radius: 6px; padding: 1px 6px; }
   .ag-pt.ag-mit b { color: #f2f4f7; } .ag-pt b.ag-r { left: 10px; } .ag-pt b.ag-l { right: 10px; }
-  .ag-pt.ag-an { z-index: 4; } .ag-pt.ag-an i { background: #fff; box-shadow: 0 0 0 4px #ff9f0a; } .ag-pt.ag-an b { background: #ff9f0a; color: #fff; }
+  .ag-pt.ag-an { z-index: 4; } .ag-pt.ag-an i { background: #fff; } .ag-pt.ag-an b { color: #10151d; font-weight: 600; }
   .ag-pin { position: absolute; left: -23px; top: -58px; width: 46px; height: 46px; box-sizing: border-box; border: 2px solid #ff9f0a; border-radius: 12px; background: rgba(27,36,51,.97); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
-  .ag-pin:after { content: ""; position: absolute; left: 15px; bottom: -8px; border: 6px solid transparent; border-top-color: #ff9f0a; border-bottom: 0; }
+  .ag-pin-s { position: absolute; left: 15px; bottom: -8px; border: 6px solid transparent; border-bottom: 0; }
   .ag-pt.ag-blass { opacity: .45; }
   .ag-alle { position: absolute; left: 12px; top: 10px; z-index: 5; font-size: 13px; color: #f2f4f7; background: rgba(16,21,29,.85); border: 1px solid rgba(255,255,255,.15); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
   .ag-haus { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: rgba(27,36,51,.95); border: 2px solid #5fd0d0; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; box-sizing: border-box; z-index: 3; }
@@ -3509,6 +3509,10 @@ window.MIT_ANGEBOTE = true;
     ["metro", "METRO", "Zusestraße 6, 85649 Brunnthal", 48.03875, 11.65813, /^metro/i],
     ["getraenke", "Getränke City", "Säbener Straße 173, 81545 München", 48.09512, 11.57352, /hofmeier|getr(ä|ae)nke ?city/i]
   ];
+  // Henning 3.12.: jeder Markt eine eigene Farbe (Punkt auf der Karte + Oberkante der Angebotskarte)
+  var FARBE = { "EDEKA": "#ffd60a", "Lidl": "#0a84ff", "ALDI SÜD": "#64d2ff", "Orterer": "#30d158", "Norma": "#ff453a", "Penny": "#ff8fa3",
+    "Netto": "#a8e063", "REWE": "#e0533d", "HIT": "#7d7aff", "METRO": "#b8a07e", "Getränke City": "#40c8e0" };
+  function farbe(name) { return FARBE[name] || "#ff9f0a"; }
   var TAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   var gewaehlt = null, el = null;
 
@@ -3622,10 +3626,11 @@ window.MIT_ANGEBOTE = true;
   }
   function karte(a, beste) {
     var m = a.markt, g = gueltig(a);
-    var h = '<div class="ag-karte' + (beste ? " ag-beste" : "") + (gewaehlt === a.id ? " ag-gew" : "") + '" data-id="' + esc(a.id) + '">';
+    var fb = farbe(m ? m.name : "");
+    var h = '<div class="ag-karte' + (beste ? " ag-beste" : "") + '" data-id="' + esc(a.id) + '" style="border-top-color:' + fb + (gewaehlt === a.id ? ";box-shadow:inset 0 0 0 2px " + fb : "") + '">';
     if (beste) h += '<span class="ag-chip">günstigster Literpreis</span>';
     h += '<div class="ag-kopf"><span class="ag-logo">' + svgMarkt(m ? m.icon : "markt", 40) + '</span><span class="ag-laden"><span class="ag-ln">' + esc(m ? m.name : a.haendler) +
-      (m ? '<span class="ag-km">' + kmText(m.km) + "</span>" : "") + '</span><span class="ag-weg">' + (m ? esc(m.strasse).replace(", ", "<br>") : "Filiale unbekannt") + "</span></span></div>"; // Henning 3.12.: volle Adresse
+      (m ? '<span class="ag-km" style="color:' + fb + '">' + kmText(m.km) + "</span>" : "") + '</span><span class="ag-weg">' + (m ? esc(m.strasse).replace(", ", "<br>") : "Filiale unbekannt") + "</span></span></div>"; // Henning 3.12.: volle Adresse
     h += '<div class="ag-preis"><span class="ag-zahl">' + euro(a.preis) + '</span><span class="ag-eur">€</span>' + (a.statt ? '<span class="ag-statt">statt ' + euro(a.statt) + " €</span>" : "") + "</div>";
     h += '<div class="ag-info">' + (a.anzahl ? a.anzahl + " × " + String(a.liter).replace(".", ",") + " l" : "Kasten") + " · Kasten</div>";
     h += '<div class="ag-pfand">' + (a.pfand ? "zzgl. " + euro(a.pfand) + " € Pfand" : "zzgl. Pfand") + (a.lp ? " · <b>" + euro(a.lp) + " € / l</b>" : "") + "</div>";
@@ -3679,13 +3684,15 @@ window.MIT_ANGEBOTE = true;
     for (i = 0; i < punkte.length; i++) {
       var q = punkte[i], p = px(q.lat, q.lon, Z), x = p.x - x0, y = p.y - y0;
       if (x < -20 || y < -20 || x > b + 20 || y > hoehe + 20) continue;
-      var links = x < hx - 4, an = q === sel, bw = (an ? q.name.length * 7 + 22 : 0) + 58;
+      var links = x < hx - 4, an = q === sel, bw = q.name.length * 7 + 22 + 58;
       var box = links ? [x - 10 - bw, y - 10, x + 6, y + 10] : [x - 6, y - 10, x + 10 + bw, y + 10];
       var zahl = an || (!sel && (q.a || frei(box)));
       if (zahl) belegt.push(box);
-      h += '<div class="ag-pt' + (q.a ? " ag-mit" : "") + (an ? " ag-an" : "") + (sel && !an ? " ag-blass" : "") + '" style="left:' + Math.round(x) + "px;top:" + Math.round(y) + 'px"' + (q.a ? ' data-id="' + esc(q.a.id) + '"' : "") + '><i></i>' +
-        (zahl ? '<b class="' + (links ? "ag-l" : "ag-r") + '">' + (an ? esc(q.name) + " · " : "") + kmText(q.km) + "</b>" : "") +
-        (an ? '<span class="ag-pin">' + svgMarkt(q.icon, 34) + "</span>" : "") + "</div>";
+      var fq = farbe(q.name);
+      h += '<div class="ag-pt' + (q.a ? " ag-mit" : "") + (an ? " ag-an" : "") + (sel && !an ? " ag-blass" : "") + '" style="left:' + Math.round(x) + "px;top:" + Math.round(y) + 'px"' + (q.a ? ' data-id="' + esc(q.a.id) + '"' : "") + '><i style="' +
+        (an ? "box-shadow:0 0 0 4px " + fq : "background:" + fq) + '"></i>' +
+        (zahl ? '<b class="' + (links ? "ag-l" : "ag-r") + '"' + (an ? ' style="background:' + fq + '"' : "") + ">" + esc(q.name) + " · " + kmText(q.km) + "</b>" : "") +
+        (an ? '<span class="ag-pin" style="border-color:' + fq + '">' + svgMarkt(q.icon, 34) + '<span class="ag-pin-s" style="border-top-color:' + fq + '"></span></span>' : "") + "</div>";
     }
     h += '<div class="ag-haus" style="left:' + Math.round(hx - 15) + "px;top:" + Math.round(hy - 15) + 'px"><svg width="18" height="18" viewBox="0 0 48 48"><use href="#i-home" xlink:href="#i-home"/></svg></div>';
     if (sel) h += '<div class="ag-alle" data-id="' + esc(sel.a.id) + '">Übersicht</div>';
