@@ -3684,14 +3684,14 @@ window.MIT_ANGEBOTE = true;
     for (i = 0; i < punkte.length; i++) {
       var q = punkte[i], p = px(q.lat, q.lon, Z), x = p.x - x0, y = p.y - y0;
       if (x < -20 || y < -20 || x > b + 20 || y > hoehe + 20) continue;
-      var links = x < hx - 4, an = q === sel, bw = q.name.length * 7 + 22 + 58;
+      var links = x < hx - 4, an = q === sel, bw = (q.a ? q.name.length * 7 + 22 : 0) + 58; // Henning 3.12.: Name nur bei Märkten mit Angebot
       var box = links ? [x - 10 - bw, y - 10, x + 6, y + 10] : [x - 6, y - 10, x + 10 + bw, y + 10];
       var zahl = an || (!sel && (q.a || frei(box)));
       if (zahl) belegt.push(box);
       var fq = farbe(q.name);
       h += '<div class="ag-pt' + (q.a ? " ag-mit" : "") + (an ? " ag-an" : "") + (sel && !an ? " ag-blass" : "") + '" style="left:' + Math.round(x) + "px;top:" + Math.round(y) + 'px"' + (q.a ? ' data-id="' + esc(q.a.id) + '"' : "") + '><i style="' +
         (an ? "box-shadow:0 0 0 4px " + fq : "background:" + fq) + '"></i>' +
-        (zahl ? '<b class="' + (links ? "ag-l" : "ag-r") + '"' + (an ? ' style="background:' + fq + '"' : "") + ">" + esc(q.name) + " · " + kmText(q.km) + "</b>" : "") +
+        (zahl ? '<b class="' + (links ? "ag-l" : "ag-r") + '"' + (an ? ' style="background:' + fq + '"' : "") + ">" + (q.a ? esc(q.name) + " · " : "") + kmText(q.km) + "</b>" : "") +
         (an ? '<span class="ag-pin" style="border-color:' + fq + '">' + svgMarkt(q.icon, 34) + '<span class="ag-pin-s" style="border-top-color:' + fq + '"></span></span>' : "") + "</div>";
     }
     h += '<div class="ag-haus" style="left:' + Math.round(hx - 15) + "px;top:" + Math.round(hy - 15) + 'px"><svg width="18" height="18" viewBox="0 0 48 48"><use href="#i-home" xlink:href="#i-home"/></svg></div>';
