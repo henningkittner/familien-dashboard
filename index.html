@@ -2648,6 +2648,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (tb >= jetzt - 30000 && tb - jetzt <= 3600000 && (b.ausfall || versp(b) >= 3)) stoer++;
     }
     if (stoer) badge.bus = stoer;
+    var nAng = window.AngeboteZahl ? window.AngeboteZahl() : 0; if (nAng) badge.angebot = nAng; // Henning 3.12.
     // Mina 30.11.: kein Badge an Schule und Termine (stehen schon an den Kacheln)
     var kh = 0; if (kd && kd.termine) for (i = 0; i < kd.termine.length; i++) { var th = kd.termine[i]; if (th.ende > jetzt && th.start < heute + 864e5) kh++; }
 
@@ -3453,6 +3454,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ag-chip { position: absolute; top: -13px; right: 16px; background: #1b2433; font-size: 11.5px; color: #30d158; border: 1px solid #30d158; border-radius: 20px; padding: 2px 9px; }
   .ag-kopf { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .ag-logo { width: 56px; height: 56px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; -webkit-flex: none; flex: none; box-sizing: border-box; }
+  .ag-logo-o { background: none; border: 0; overflow: hidden; } .ag-orig { display: block; width: 100%; height: 100%; border-radius: 13px; }
+  .ag-pin .ag-orig { border-radius: 9px; }
+  .ag-mitte { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; } .ag-links { -webkit-flex: 1; flex: 1; min-width: 0; }
+  .ag-bild { -webkit-flex: none; flex: none; width: 104px; height: 104px; object-fit: contain; background: #fff; border-radius: 12px; margin-left: 12px; padding: 4px; box-sizing: border-box; }
+  .ag-viele .ag-bild { width: 84px; height: 84px; }
+  .ag-mit-bild .ag-statt { display: block; margin: -6px 0 2px 2px; } .ag-mit-bild .ag-pfand { white-space: nowrap; }
   .ag-laden { margin-left: 14px; min-width: 0; }
   .ag-ln { display: block; font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ag-weg { display: block; font-size: 13.5px; color: #8a96a8; margin-top: 3px; line-height: 1.3; }
@@ -3550,6 +3557,9 @@ window.MIT_ANGEBOTE = true;
   }
   function zahlFeld(z, k) { var m = new RegExp('[,{]"' + k + '":(-?[\\d.]+)').exec(z); return m ? parseFloat(m[1]) : null; }
 
+  // Henning 3.12.: Lidl „Paulaner Spezi 12er“ (12 × 0,33 l) sind Dosen, auch wenn „Dose“ nicht im Text steht.
+  // Glas-Kästen gibt es nur als 24 × 0,33 l bzw. 20 × 0,5 l.
+  function istDosenpack(anzahl, liter) { return anzahl > 0 && liter > 0 && liter <= 0.33 && anzahl < 24; }
   // Ein kaufDA-Angebot prüfen und in unser Format bringen (null = nicht Paulaner Spezi im Kasten)
   function umwandeln(z) {
     if (z.indexOf('"type":"OFFER"') < 0) return null;
@@ -3562,16 +3572,19 @@ window.MIT_ANGEBOTE = true;
     var g = /(\d+)\s*[x×]\s*(0[,.]\d+)/i.exec(beschr);
     var anzahl = g ? +g[1] : 0, liter = g ? parseFloat(g[2].replace(",", ".")) : 0;
     if (!(/kasten/i.test(text) || anzahl >= 10)) return null; // Sixpacks und Einzelflaschen weg
+    if (istDosenpack(anzahl, liter)) return null;
     var preis = zahlFeld(z, "mainPrice"), statt = zahlFeld(z, "secondaryPrice");
     if (preis == null) return null;
     var pf = /(?:zzgl\.?|\+)\s*(\d+[.,]\d\d)\s*(?:€\s*)?Pfand/i.exec(beschr);
     var idm = /\}\},"id":"([^"]+)"/.exec(z);
+    var bm = /"offerImages":\{"url":\{[^}]*?"normal":"(https:\/\/[^"]+)"/.exec(z); // Henning 3.12.: Bild aus dem Prospekt
     return {
       id: idm ? idm[1] : haendler + "|" + preis + "|" + feld(z, "validFrom"), haendler: haendler, preis: preis,
       statt: statt != null && statt > preis ? statt : null,
       anzahl: anzahl, liter: liter, pfand: pf ? parseFloat(pf[1].replace(",", ".")) : null,
       lp: anzahl && liter ? preis / (anzahl * liter) : null,
-      von: zeitKaufda(feld(z, "validFrom")), bis: zeitKaufda(feld(z, "validUntil")), bed: bed
+      von: zeitKaufda(feld(z, "validFrom")), bis: zeitKaufda(feld(z, "validUntil")), bed: bed,
+      bild: bm && /^https:\/\/[a-z0-9.-]+\.bonial\.biz\//.test(bm[1]) ? bm[1] : null
     };
   }
 
@@ -3598,6 +3611,7 @@ window.MIT_ANGEBOTE = true;
     var l = d && d.angebote || [];
     for (var i = 0; i < l.length; i++) {
       var a = l[i]; if (a.bis && a.bis < jetzt) continue;
+      if (istDosenpack(a.anzahl, a.liter)) continue; // auch schon gespeicherte Daten
       a.markt = markt(a.haendler);
       if (a.markt && a.markt.km > GRENZE_KM) continue;
       a.laeuft = !a.von || a.von <= jetzt;
@@ -3611,6 +3625,12 @@ window.MIT_ANGEBOTE = true;
   }
 
   // ---- Zeichnen ----
+  // Henning 3.12.: Original-Logos (von kaufDA, quadratisch zugeschnitten in logos/); sonst eigenes Symbol
+  var LOGOS = { lidl: 1, edeka: 1, aldi: 1, orterer: 1, norma: 1, penny: 1, netto: 1, rewe: 1, hit: 1, metro: 1 };
+  function logoMarkt(k, g) {
+    if (LOGOS[k]) return '<img class="ag-orig" src="logos/' + k + '.png" width="' + g + '" height="' + g + '" alt="">';
+    return svgMarkt(k, Math.round(g * .72));
+  }
   function svgMarkt(k, g) { return '<svg width="' + g + '" height="' + g + '" viewBox="0 0 48 48"><use href="#m-' + k + '" xlink:href="#m-' + k + '"/></svg>'; }
   function gueltig(a) {
     var jetzt = Date.now(), heute = tagBeginn(jetzt);
@@ -3629,11 +3649,13 @@ window.MIT_ANGEBOTE = true;
     var fb = farbe(m ? m.name : "");
     var h = '<div class="ag-karte' + (beste ? " ag-beste" : "") + '" data-id="' + esc(a.id) + '" style="border-top-color:' + fb + (gewaehlt === a.id ? ";box-shadow:inset 0 0 0 2px " + fb : "") + '">';
     if (beste) h += '<span class="ag-chip">günstigster Literpreis</span>';
-    h += '<div class="ag-kopf"><span class="ag-logo">' + svgMarkt(m ? m.icon : "markt", 40) + '</span><span class="ag-laden"><span class="ag-ln">' + esc(m ? m.name : a.haendler) +
+    h += '<div class="ag-kopf"><span class="ag-logo' + (m && LOGOS[m.icon] ? " ag-logo-o" : "") + '">' + logoMarkt(m ? m.icon : "markt", 56) + '</span><span class="ag-laden"><span class="ag-ln">' + esc(m ? m.name : a.haendler) +
       (m ? '<span class="ag-km" style="color:' + fb + '">' + kmText(m.km) + "</span>" : "") + '</span><span class="ag-weg">' + (m ? esc(m.strasse).replace(", ", "<br>") : "Filiale unbekannt") + "</span></span></div>"; // Henning 3.12.: volle Adresse
+    h += '<div class="ag-mitte' + (a.bild ? " ag-mit-bild" : "") + '"><div class="ag-links">';
     h += '<div class="ag-preis"><span class="ag-zahl">' + euro(a.preis) + '</span><span class="ag-eur">€</span>' + (a.statt ? '<span class="ag-statt">statt ' + euro(a.statt) + " €</span>" : "") + "</div>";
     h += '<div class="ag-info">' + (a.anzahl ? a.anzahl + " × " + String(a.liter).replace(".", ",") + " l" : "Kasten") + " · Kasten</div>";
     h += '<div class="ag-pfand">' + (a.pfand ? "zzgl. " + euro(a.pfand) + " € Pfand" : "zzgl. Pfand") + (a.lp ? " · <b>" + euro(a.lp) + " € / l</b>" : "") + "</div>";
+    h += "</div>" + (a.bild ? '<img class="ag-bild" src="' + esc(a.bild) + '" alt="">' : "") + "</div>";
     h += '<div class="ag-fuss">' + g[0] + '<span class="ag-tage">' + g[1] + "</span></div>";
     for (var i = 0; i < a.bed.length; i++) h += '<div class="ag-bed">' + esc(a.bed[i]) + "</div>";
     return h + "</div>";
@@ -3692,7 +3714,7 @@ window.MIT_ANGEBOTE = true;
       h += '<div class="ag-pt' + (q.a ? " ag-mit" : "") + (an ? " ag-an" : "") + (sel && !an ? " ag-blass" : "") + '" style="left:' + Math.round(x) + "px;top:" + Math.round(y) + 'px"' + (q.a ? ' data-id="' + esc(q.a.id) + '"' : "") + '><i style="' +
         (an ? "box-shadow:0 0 0 4px " + fq : "background:" + fq) + '"></i>' +
         (zahl ? '<b class="' + (links ? "ag-l" : "ag-r") + '"' + (an ? ' style="background:' + fq + '"' : "") + ">" + (q.a ? esc(q.name) + " · " : "") + kmText(q.km) + "</b>" : "") +
-        (an ? '<span class="ag-pin" style="border-color:' + fq + '">' + svgMarkt(q.icon, 34) + '<span class="ag-pin-s" style="border-top-color:' + fq + '"></span></span>' : "") + "</div>";
+        (an ? '<span class="ag-pin" style="border-color:' + fq + '">' + logoMarkt(q.icon, 42) + '<span class="ag-pin-s" style="border-top-color:' + fq + '"></span></span>' : "") + "</div>";
     }
     h += '<div class="ag-haus" style="left:' + Math.round(hx - 15) + "px;top:" + Math.round(hy - 15) + 'px"><svg width="18" height="18" viewBox="0 0 48 48"><use href="#i-home" xlink:href="#i-home"/></svg></div>';
     if (sel) h += '<div class="ag-alle" data-id="' + esc(sel.a.id) + '">Übersicht</div>';
@@ -3737,7 +3759,7 @@ window.MIT_ANGEBOTE = true;
   function TEST() { // Beispieldaten für ?angtest=1
     var t = Date.now(), tag = 864e5;
     return { zeit: t - 3 * 3600e3, angebote: [
-      { id: "t1", haendler: "Lidl", preis: 7.49, statt: 11.39, anzahl: 12, liter: 0.33, pfand: 3, lp: 7.49 / 3.96, von: t - 4 * tag, bis: t + 2 * tag, bed: ["Mit Lidl Plus"] },
+      { id: "t1", haendler: "Lidl", preis: 12.99, statt: 17.99, anzahl: 24, liter: 0.33, pfand: 3.42, lp: 12.99 / 7.92, von: t - 4 * tag, bis: t + 2 * tag, bed: ["Mit Lidl Plus"], bild: "https://content-media.bonial.biz/3b350c7a-7527-4761-be8a-c6902b48e2eb/2e30219a-b886-4030-bddf-1409ebf2f293.jpg?impolicy=SEO-offer-normal" },
       { id: "t2", haendler: "EDEKA", preis: 9.99, statt: 16.49, anzahl: 20, liter: 0.5, pfand: 3.1, lp: 0.999, von: t + 3 * tag, bis: t + 9 * tag, bed: ["Nur mit der EDEKA App"] },
       { id: "t3", haendler: "Norma", preis: 12.49, statt: null, anzahl: 20, liter: 0.5, pfand: 3.1, lp: 1.249, von: t - tag, bis: t + 12 * tag, bed: [] }
     ] };
@@ -3775,6 +3797,12 @@ window.MIT_ANGEBOTE = true;
   }, false);
 
   // Kurzinfo für die Sperrbildschirm-Kachel
+  // Henning 3.12.: Badge am Icon = Zahl der Angebote, die gerade laufen
+  window.AngeboteZahl = function () {
+    var l = aktuelle(laden()), n = 0;
+    for (var i = 0; i < l.length; i++) if (l[i].laeuft) n++;
+    return n;
+  };
   window.AngeboteKurz = function () {
     var l = aktuelle(laden()), b = null;
     for (var i = 0; i < l.length; i++) if (l[i].laeuft && (!b || l[i].preis < b.preis)) b = l[i];
@@ -3801,6 +3829,8 @@ window.MIT_ANGEBOTE = true;
   body.fokus-abf #nav-icons, body.fokus-vp #nav-icons, body.fokus-kal #nav-icons, body.fokus-wetter #nav-icons, body.fokus-solar #nav-icons, body.fokus-ang #nav-icons { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin: 8px 0 0 0; } /* Mina 30.11.: Icons auf jeder Detailseite */
   body.fokus-abf #uhr, body.fokus-vp #uhr, body.fokus-kal #uhr, body.fokus-wetter #uhr, body.fokus-solar #uhr, body.fokus-ang #uhr { margin-left: 36px; }
   body.fokus-abf .ni[data-ziel="abf"], body.fokus-vp .ni[data-ziel="vp"], body.fokus-kal .ni[data-ziel="kal"], body.fokus-wetter .ni[data-ziel="wetter"], body.fokus-solar .ni[data-ziel="solar"], body.fokus-ang .ni[data-ziel="ang"] { background: rgba(94,231,255,.16); border-color: rgba(94,231,255,.55); }
+  .ni { position: relative; }
+  .ni-badge { position: absolute; right: -7px; top: -8px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; background: #ff453a; color: #fff; font-size: 12px; font-weight: 600; font-style: normal; text-align: center; padding: 0 6px; box-sizing: border-box; box-shadow: 0 0 0 2px #10151d; } /* Henning 3.12.: Angebote-Badge */
   .ni { width: 66px; height: 62px; margin-left: 8px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .ni svg { display: block; margin: 0 auto; }
   .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
@@ -3853,6 +3883,17 @@ window.MIT_ANGEBOTE = true;
     if (k.className !== c) { k.className = c; k.style.boxShadow = ""; }
     var sp = k.querySelector("span"); if (sp && sp.textContent !== t) sp.textContent = t;
   }
+  // Henning 3.12.: rotes Badge am Angebote-Icon, wenn es ein Angebot gibt
+  function angBadge() {
+    var k = reihe.querySelector('.ni[data-ziel="ang"]'); if (!k || !window.AngeboteZahl) return;
+    var n = 0; try { n = window.AngeboteZahl(); } catch (e) {}
+    var b = k.querySelector(".ni-badge");
+    if (!n) { if (b) k.removeChild(b); return; }
+    if (!b) { b = document.createElement("i"); b.className = "ni-badge"; k.appendChild(b); }
+    if (b.textContent !== String(n)) b.textContent = n;
+  }
+  setTimeout(angBadge, 0); setInterval(angBadge, 30000);
+  window.addEventListener("hashchange", function () { setTimeout(angBadge, 300); }, false);
   var MIT_SPUEL_HOME = false; // Henning 2.12. 20:19: Solar-Icon wieder wie früher
   if (MIT_SPUEL_HOME) { window.SpuelGeaendert = spuelHome; spuelHome(); setInterval(spuelHome, 20000); }
   setInterval(function () { // Pulsieren per JS (CSS-Animationen stehen auf dem iPad still), langsam wie der Ring
