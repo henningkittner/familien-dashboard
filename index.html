@@ -1701,7 +1701,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
           S.ende ? (S.ende - Date.now() < 60000 ? "Gleich fertig" : "Fertig um " + hhmm(S.ende)) : "Läuft";
         if (o.gruen != null && S.ende && S.ende - Date.now() >= 60000 && o.fuell < 1) {
           var anteil = (o.gruen - o.fuell) / (1 - o.fuell);
-          o.txt += anteil >= 0.99 ? " · ganz mit Solarstrom" : anteil <= 0.01 ? " · ab jetzt Netz" : " · Solarstrom bis " + hhmm(Date.now() + anteil * (S.ende - Date.now()));
+          o.txt += anteil >= 0.99 ? " · ganz mit Solarstrom" : anteil <= 0.01 ? " · Strom aus Netz" : " · Solarstrom bis " + hhmm(Date.now() + anteil * (S.ende - Date.now()));
         }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig ✓"; }
       else if (S.fehler) { o.hcFehler = true; o.txt = "Home Connect: " + String(S.fehler).slice(0, 40); } // Henning 2.12.: Fehler sichtbar machen
