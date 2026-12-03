@@ -3541,14 +3541,20 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function spuelPopup(m) {
     var S = window.Spuel ? window.Spuel() : null;
     if (TEST === "spuel" || TEST === "spuelerinnerung") S = { fertig: true, programm: "Eco 50°", zeit: Date.now() };
-    if (!S) return null;
-    if (!S.fertig) { if (m.spuelWeg || m.spuelSeit) { m.spuelWeg = false; m.spuelSeit = 0; schreib(m); } return null; } // neue Runde: wieder zeigen dürfen
+    // Henning 3.12.: Nach „Fertig“ schaltet sich die Spülmaschine von selbst aus (Offline/Inactive) – das heißt nicht,
+    // dass sie ausgeräumt wurde. Erledigt ist sie erst bei Tür auf, „Ready“ (Tür war offen) oder neuem Programm.
+    if (S && S.fertig) { if (!m.spuelOffen || (S.programm && m.spuelProg !== S.programm)) { m.spuelOffen = true; m.spuelProg = S.programm || ""; schreib(m); } }
+    else if (S && (S.laeuft || S.tuer || S.zustand === "Ready")) {
+      if (m.spuelWeg || m.spuelSeit || m.spuelOffen) { m.spuelWeg = false; m.spuelSeit = 0; m.spuelOffen = false; schreib(m); } return null; // neue Runde: wieder zeigen dürfen
+    }
+    if (!m.spuelOffen && !(S && S.fertig)) return null;
+    if (!S) S = {};
     // Henning 2.12.: Erinnerung – weggeklickt, aber nach 60 Min immer noch nicht geöffnet → wieder zeigen (bis die Tür aufgeht)
     if (m.spuelWeg && TEST !== "spuel" && Date.now() - (m.spuelWegZeit || 0) < ERINNERN) return null;
     if (!m.spuelSeit) { m.spuelSeit = Date.now(); schreib(m); }
     var erinnerung = m.spuelWeg || Date.now() - m.spuelSeit >= ERINNERN || TEST === "spuelerinnerung"; // Henning 2.12.: offenes Fertig-Popup wird nach 60 Min zur Erinnerung
     return { id: "spuel", icon: "spuel", farbe: "#30d158", titel: erinnerung ? "Erinnerung" : "Spülmaschine", haupt: erinnerung ? "Spülmaschine ist noch nicht ausgeräumt" : "Fertig – kann ausgeräumt werden",
-      zusatz: (S.programm ? S.programm + " · " : "") + "fertig seit " + hhmm(m.spuelSeit) };
+      zusatz: (S.programm || m.spuelProg ? (S.programm || m.spuelProg) + " · " : "") + "fertig seit " + hhmm(m.spuelSeit) };
   }
   function sonnePopup(m) {
     var sg = window.SolarGeraete ? window.SolarGeraete() : null, ok = [], i;
