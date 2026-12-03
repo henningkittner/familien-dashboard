@@ -2056,7 +2056,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 (function () {
   var CLIENT_ID = "2D881734D11932CE4CBF1C3A057EBAFD14A0958DA5BAF4F5CBAF82930BF2E561";
   var API = "https://api.home-connect.com", KEY = "homeconnect_v1", STAND = "homeconnect_stand_v1";
-  var stand = null, pause = 0, timer = null;
+  var stand = null, pause = 0, timer = null, letzteWartezeit = 0, PAUSE = "homeconnect_pause_v1";
   function lies(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function schreib(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function form(o) { var a = []; for (var k in o) a.push(encodeURIComponent(k) + "=" + encodeURIComponent(o[k])); return a.join("&"); }
@@ -2065,7 +2065,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     x.open(methode, API + pfad, true);
     for (var k in kopf) x.setRequestHeader(k, kopf[k]);
     x.timeout = 20000;
-    x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) {} fertig(x.status, j); };
+    x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) {} if (x.status === 429) { var ra = parseInt(x.getResponseHeader("Retry-After"), 10); letzteWartezeit = ra > 0 ? ra : 0; } fertig(x.status, j); };
     x.onerror = x.ontimeout = function () { fertig(0, null); };
     x.send(body || null);
   }
@@ -2095,10 +2095,20 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     clearTimeout(timer);
     var g = spuelmaschine();
     if (!g) { stand = null; return; }
+    pause = Math.max(pause, lies(PAUSE) || 0); // Pause gilt für alle offenen Safari-Tabs
     if (Date.now() < pause) { timer = setTimeout(abfragen, pause - Date.now() + 1000); return; }
+    // Henning 3.12.: Tageslimit (1000) war erreicht – jeder offene Safari-Tab fragte selbst ab. Jetzt teilen sich alle Tabs
+    // die Abfrage: Hat ein anderer Tab gerade frisch gefragt, nur dessen Ergebnis übernehmen.
+    var s0 = lies(STAND), takt = (s0 && s0.laeuft ? 2 : 5) * 60000;
+    if (s0 && !s0.fehler && Date.now() - s0.zeit < takt - 20000) { stand = s0; naechste(); return; }
     holen("/api/homeappliances/" + g.haId + "/status", function (st, j, fehler) {
       var neu = { zeit: Date.now(), fehler: null };
-      if (st === 429) { pause = Date.now() + 30 * 60000; }
+      if (st === 429) { // Limit: Pause so lange, wie Home Connect sagt (sonst 1 Std), alter Stand bleibt
+        pause = Date.now() + Math.max(letzteWartezeit * 1000, 60 * 60000); schreib(PAUSE, pause);
+        var p = new Date(pause), alt = lies(STAND) || {};
+        alt.fehler = "Tageslimit, wieder ab " + p.getHours() + ":" + ("0" + p.getMinutes()).slice(-2); alt.zeit = alt.zeit || Date.now();
+        stand = alt; schreib(STAND, stand); naechste(); return;
+      }
       if (st !== 200 || !j || !j.data) {
         neu.fehler = fehler || (j && j.error && (j.error.description || j.error.key)) || "Fehler " + st;
         if (j && j.error && /offline|Disconnected/i.test(j.error.key || "")) { neu.fehler = null; neu.zustand = "Offline"; }
@@ -2448,7 +2458,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:170px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
