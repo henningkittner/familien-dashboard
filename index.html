@@ -1981,7 +1981,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     "#solar .so-ein { color: #30d158; font-weight: 600; } #solar .so-bez { color: #ffc933; font-weight: 600; }" +
     "#solar.alt { opacity: .55; }" +
     "body.fokus-solar #kopf-datum { display: none !important; }" +
-    "body.fokus-abf #solar, body.fokus-vp #solar, body.fokus-wetter #solar, body.fokus-kal #solar, body.fokus-solar #solar { display: none !important; }" +
+    "body.fokus-abf #solar, body.fokus-vp #solar, body.fokus-wetter #solar, body.fokus-kal #solar, body.fokus-solar #solar, body.fokus-ang #solar { display: none !important; }" +
     "#solar-detail { display: none; margin: 2px 12px 8px; color: #fff; }" +
     "body.fokus-solar #solar-detail { display: block; }" +
     "body.fokus-solar .abf-titel, body.fokus-solar #raster, body.fokus-solar .vp-bereich, body.fokus-solar .fuss, body.fokus-solar .kal-bereich, body.fokus-solar #wetter-detail," +
@@ -2056,7 +2056,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 (function () {
   var CLIENT_ID = "2D881734D11932CE4CBF1C3A057EBAFD14A0958DA5BAF4F5CBAF82930BF2E561";
   var API = "https://api.home-connect.com", KEY = "homeconnect_v1", STAND = "homeconnect_stand_v1";
-  var stand = null, pause = 0, timer = null;
+  var stand = null, pause = 0, timer = null, letzteWartezeit = 0, PAUSE = "homeconnect_pause_v1";
   function lies(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function schreib(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function form(o) { var a = []; for (var k in o) a.push(encodeURIComponent(k) + "=" + encodeURIComponent(o[k])); return a.join("&"); }
@@ -2065,7 +2065,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     x.open(methode, API + pfad, true);
     for (var k in kopf) x.setRequestHeader(k, kopf[k]);
     x.timeout = 20000;
-    x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) {} fertig(x.status, j); };
+    x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) {} if (x.status === 429) { var ra = parseInt(x.getResponseHeader("Retry-After"), 10); letzteWartezeit = ra > 0 ? ra : 0; } fertig(x.status, j); };
     x.onerror = x.ontimeout = function () { fertig(0, null); };
     x.send(body || null);
   }
@@ -2095,10 +2095,20 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     clearTimeout(timer);
     var g = spuelmaschine();
     if (!g) { stand = null; return; }
+    pause = Math.max(pause, lies(PAUSE) || 0); // Pause gilt für alle offenen Safari-Tabs
     if (Date.now() < pause) { timer = setTimeout(abfragen, pause - Date.now() + 1000); return; }
+    // Henning 3.12.: Tageslimit (1000) war erreicht – jeder offene Safari-Tab fragte selbst ab. Jetzt teilen sich alle Tabs
+    // die Abfrage: Hat ein anderer Tab gerade frisch gefragt, nur dessen Ergebnis übernehmen.
+    var s0 = lies(STAND), takt = (s0 && s0.laeuft ? 2 : 5) * 60000;
+    if (s0 && !s0.fehler && Date.now() - s0.zeit < takt - 20000) { stand = s0; naechste(); return; }
     holen("/api/homeappliances/" + g.haId + "/status", function (st, j, fehler) {
       var neu = { zeit: Date.now(), fehler: null };
-      if (st === 429) { pause = Date.now() + 30 * 60000; }
+      if (st === 429) { // Limit: Pause so lange, wie Home Connect sagt (sonst 1 Std), alter Stand bleibt
+        pause = Date.now() + Math.max(letzteWartezeit * 1000, 60 * 60000); schreib(PAUSE, pause);
+        var p = new Date(pause), alt = lies(STAND) || {};
+        alt.fehler = "Tageslimit, wieder ab " + p.getHours() + ":" + ("0" + p.getMinutes()).slice(-2); alt.zeit = alt.zeit || Date.now();
+        stand = alt; schreib(STAND, stand); naechste(); return;
+      }
       if (st !== 200 || !j || !j.data) {
         neu.fehler = fehler || (j && j.error && (j.error.description || j.error.key)) || "Fehler " + st;
         if (j && j.error && /offline|Disconnected/i.test(j.error.key || "")) { neu.fehler = null; neu.zustand = "Offline"; }
@@ -2448,7 +2458,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:170px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
@@ -2629,6 +2639,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var ok = null; if (sg) for (i = 0; i < sg.st.length; i++) if (sg.st[i].ok && !ok) ok = sg.st[i];
     info.geraete = ok ? "Jetzt " + ok.g.verb : "noch warten";
     info.home = "Übersicht";
+    info.angebot = window.AngeboteKurz ? window.AngeboteKurz() : ""; // Henning 3.12.
     if (ok) info.solar = "Jetzt " + ok.g.verb;
     // Rote Zähler bei Ereignissen (Mina 30.11.)
     var badge = {}, stoer = 0;
@@ -3031,86 +3042,86 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 </script>
 <style>
   .ue-kopf, .ue-l, .ue-m, .ue-zahl { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .stand:not(.fehler) { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar { background: rgba(255,255,255,.07) !important; border-radius: 14px !important; padding: 6px 14px 6px 8px !important; height: auto !important; min-width: 0 !important; margin-top: 18px !important; } /* Mina 29.11.: mittig zur Uhr */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter .w-symbol svg, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar > svg { width: 30px !important; height: 30px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter .w-symbol { margin-right: 6px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter .w-klein { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter .w-temp, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar .so-gross { font-size: 22px !important; font-weight: 300 !important; margin: 0 !important; color: #dfe6f2; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar > svg { margin-right: 8px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .abf-titel, body.fokus-abf .abf-titel { background: transparent !important; padding: 6px 4px 8px !important; margin: 4px 12px 0 !important; font-size: 21px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .abf-titel:before, body.fokus-abf .abf-titel:before { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #raster, body.fokus-abf #raster { background: #1b2433 !important; border-radius: 14px !important; margin: 0 12px !important; padding: 10px 4px 4px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .stand:not(.fehler) { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar { background: rgba(255,255,255,.07) !important; border-radius: 14px !important; padding: 6px 14px 6px 8px !important; height: auto !important; min-width: 0 !important; margin-top: 18px !important; } /* Mina 29.11.: mittig zur Uhr */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter .w-symbol svg, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar > svg { width: 30px !important; height: 30px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter .w-symbol { margin-right: 6px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter .w-klein { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter .w-temp, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar .so-gross { font-size: 22px !important; font-weight: 300 !important; margin: 0 !important; color: #dfe6f2; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar > svg { margin-right: 8px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .abf-titel, body.fokus-abf .abf-titel { background: transparent !important; padding: 6px 4px 8px !important; margin: 4px 12px 0 !important; font-size: 21px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .abf-titel:before, body.fokus-abf .abf-titel:before { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster, body.fokus-abf #raster { background: #1b2433 !important; border-radius: 14px !important; margin: 0 12px !important; padding: 10px 4px 4px !important; }
   /* Mina 29.11.: blaue Linie; Überschrift klein in der Kachel (wie Termine), Kacheln rücken nach oben */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .abf-titel { background: #1b2433 !important; border-top: 3px solid #0a84ff; border-radius: 14px 14px 0 0 !important; margin: 0 12px !important; padding: 10px 18px 4px !important; font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .abf-titel:before { display: inline-block !important; width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; background: #0a84ff !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #raster { border-radius: 0 0 14px 14px !important; padding-top: 2px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .karte, body.fokus-abf .karte { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; border-left: 1px solid rgba(255,255,255,.06); padding: 0 14px !important; margin: 0 !important; width: 25% !important; box-sizing: border-box; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #karte0, body.fokus-abf #karte0 { border-left: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .karte h2, body.fokus-abf .karte h2 , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .karte .unter, body.fokus-abf .karte .unter { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-kopf, body.fokus-abf .ue-kopf { display: block; font-size: 17px; font-weight: 500; color: #dfe6f2; line-height: 24px; white-space: nowrap; overflow: hidden; margin-bottom: 4px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .abf-titel { background: #1b2433 !important; border-top: 3px solid #0a84ff; border-radius: 14px 14px 0 0 !important; margin: 0 12px !important; padding: 10px 18px 4px !important; font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .abf-titel:before { display: inline-block !important; width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; background: #0a84ff !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster { border-radius: 0 0 14px 14px !important; padding-top: 2px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .karte, body.fokus-abf .karte { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; border-left: 1px solid rgba(255,255,255,.06); padding: 0 14px !important; margin: 0 !important; width: 25% !important; box-sizing: border-box; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #karte0, body.fokus-abf #karte0 { border-left: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .karte h2, body.fokus-abf .karte h2 , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .karte .unter, body.fokus-abf .karte .unter { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-kopf, body.fokus-abf .ue-kopf { display: block; font-size: 17px; font-weight: 500; color: #dfe6f2; line-height: 24px; white-space: nowrap; overflow: hidden; margin-bottom: 4px; }
   .ue-schild { display: inline-block; background: #fff; color: #0d3082; font-weight: 700; font-size: 12px; line-height: 20px; padding: 0 6px; border-radius: 5px; margin-right: 8px; vertical-align: 2px; }
   .ue-schild.ue-s { background: #951B81; color: #fff; border-radius: 10px; padding: 0 8px; }
   .ue-ort { font-size: 13px; font-weight: 400; color: #8f9bb0; line-height: 18px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .zeile, body.fokus-abf .zeile { border-top: 0 !important; height: 40px !important; padding: 0 !important; display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; -webkit-justify-content: space-between; justify-content: space-between; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #raster .zeile .linie, body.fokus-abf #raster .zeile .linie , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #raster .zeile .zeit, body.fokus-abf #raster .zeile .zeit , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #raster .zeile .ziel, body.fokus-abf #raster .zeile .ziel { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-l, body.fokus-abf .ue-l { display: block; font-size: 15px; color: #8f9bb0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-right: 6px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .zeile, body.fokus-abf .zeile { border-top: 0 !important; height: 40px !important; padding: 0 !important; display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; -webkit-justify-content: space-between; justify-content: space-between; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster .zeile .linie, body.fokus-abf #raster .zeile .linie , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster .zeile .zeit, body.fokus-abf #raster .zeile .zeit , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster .zeile .ziel, body.fokus-abf #raster .zeile .ziel { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-l, body.fokus-abf .ue-l { display: block; font-size: 15px; color: #8f9bb0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-right: 6px; }
   .ue-zusatz { font-size: 13px; }
   .ue-spaet { color: #ffc933 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-m, body.fokus-abf .ue-m { display: block; font-size: 26px; font-weight: 300; color: #fff; letter-spacing: -.3px; line-height: 40px; white-space: nowrap; -webkit-flex-shrink: 0; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-m, body.fokus-abf .ue-m { display: block; font-size: 26px; font-weight: 300; color: #fff; letter-spacing: -.3px; line-height: 40px; white-space: nowrap; -webkit-flex-shrink: 0; flex-shrink: 0; font-variant-numeric: tabular-nums; }
   .ue-m small { font-size: 14px; font-weight: 400; color: #8f9bb0; letter-spacing: 0; }
   .ue-m .ue-wort { font-size: 22px; font-weight: 300; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ausfall .ue-m, body.fokus-abf .ausfall .ue-m , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ausfall .ue-l, body.fokus-abf .ausfall .ue-l { color: #ff8a80; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .hinweis, body.fokus-abf .hinweis { border-top: 0 !important; color: #8f9bb0 !important; height: 40px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen, body.fokus-abf #stoerungen { background: transparent; margin: 4px 10px 0; padding: 0; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen.stoerung, body.fokus-abf #stoerungen.stoerung { background: rgba(255,93,108,.12); border-radius: 8px; border-top: 0; padding: 0 10px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen .st-zeile, body.fokus-abf #stoerungen .st-zeile { font-size: 15px; height: 32px; line-height: 32px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #stoerungen.ok .st-zeile, body.fokus-abf #stoerungen.ok .st-zeile { color: #30d158; font-weight: 400; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #unten { margin: 12px 12px 10px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #unten .vp-bereich { background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #c99bff; margin: 0 12px 0 0 !important; padding: 12px 6px 10px !important; -webkit-flex: 2; flex: 2; cursor: pointer; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .vp-bereich .vp-titel { display: block !important; font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 6px 14px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .vp-bereich .vp-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; background: #c99bff !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-fuss, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-leer-zeile, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-avatar { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind { width: auto !important; -webkit-flex: 1; flex: 1; min-width: 0; margin: 0 !important; background: transparent !important; border-radius: 0 !important; border-left: 1px solid rgba(255,255,255,.06); box-shadow: none !important; padding: 4px 14px 0 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind:first-child { border-left: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kopf { font-size: 19px !important; font-weight: 500 !important; color: #fff; margin-bottom: 0 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kopf small { font-size: 15px !important; color: #8f9bb0 !important; margin-left: 8px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-zahl { display: block; font-size: 46px; font-weight: 200; color: #fff; line-height: 1.05; margin: 10px 0 6px; white-space: nowrap; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ausfall .ue-m, body.fokus-abf .ausfall .ue-m , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ausfall .ue-l, body.fokus-abf .ausfall .ue-l { color: #ff8a80; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .hinweis, body.fokus-abf .hinweis { border-top: 0 !important; color: #8f9bb0 !important; height: 40px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #stoerungen, body.fokus-abf #stoerungen { background: transparent; margin: 4px 10px 0; padding: 0; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #stoerungen.stoerung, body.fokus-abf #stoerungen.stoerung { background: rgba(255,93,108,.12); border-radius: 8px; border-top: 0; padding: 0 10px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #stoerungen .st-zeile, body.fokus-abf #stoerungen .st-zeile { font-size: 15px; height: 32px; line-height: 32px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #stoerungen.ok .st-zeile, body.fokus-abf #stoerungen.ok .st-zeile { color: #30d158; font-weight: 400; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #unten { margin: 12px 12px 10px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #unten .vp-bereich { background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #c99bff; margin: 0 12px 0 0 !important; padding: 12px 6px 10px !important; -webkit-flex: 2; flex: 2; cursor: pointer; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .vp-bereich .vp-titel { display: block !important; font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 6px 14px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .vp-bereich .vp-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; background: #c99bff !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-fuss, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-leer-zeile, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-avatar { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind { width: auto !important; -webkit-flex: 1; flex: 1; min-width: 0; margin: 0 !important; background: transparent !important; border-radius: 0 !important; border-left: 1px solid rgba(255,255,255,.06); box-shadow: none !important; padding: 4px 14px 0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind:first-child { border-left: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kopf { font-size: 19px !important; font-weight: 500 !important; color: #fff; margin-bottom: 0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kopf small { font-size: 15px !important; color: #8f9bb0 !important; margin-left: 8px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-zahl { display: block; font-size: 46px; font-weight: 200; color: #fff; line-height: 1.05; margin: 10px 0 6px; white-space: nowrap; }
   .ue-zahl span { font-size: 20px; font-weight: 300; color: #8f9bb0; }
   .ue-zahl .ue-ok { font-size: 20px; color: #30d158; }
   .ue-zahl .ue-dazu { font-size: 15px; color: #8f9bb0; font-weight: 400; margin-top: 2px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-tagname { font-size: 12px !important; color: #8f9bb0 !important; letter-spacing: .5px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-zeile { background: transparent !important; padding: 2px 0 !important; margin-bottom: 1px !important; font-size: 16px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-std { width: auto !important; height: auto !important; background: transparent !important; color: #8f9bb0 !important; font-weight: 400 !important; font-size: 16px !important; margin-right: 8px !important; line-height: inherit !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-entfall .vp-was b { color: #ff7a85; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-vertretung .vp-was b { color: #ffc933; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-was b { font-weight: 500; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-info { font-size: 13px !important; color: #8f9bb0 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-ok { font-size: 15px !important; color: #8f9bb0 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-sa-block { margin-top: 10px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-sa { font-size: 15px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-sa-dat { width: 76px; font-size: 14px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .kal-bereich { -webkit-flex: 1; flex: 1; background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #30d158; margin: 0 !important; padding: 12px 16px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .kal-titel { font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 4px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .kal-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-termin { background: transparent; padding: 3px 0; margin: 0; font-size: 16px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-termin.laeuft { background: rgba(48,209,88,.12); border-radius: 6px; padding: 3px 6px; margin: 0 -6px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-zeit { color: #8f9bb0; font-weight: 400; font-size: 15px; width: auto; min-width: 46px; margin-right: 8px; white-space: nowrap; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-punkt { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-text { font-weight: 400; color: #dfe6f2; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-tagname { font-size: 12px !important; color: #8f9bb0 !important; letter-spacing: .5px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-zeile { background: transparent !important; padding: 2px 0 !important; margin-bottom: 1px !important; font-size: 16px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-std { width: auto !important; height: auto !important; background: transparent !important; color: #8f9bb0 !important; font-weight: 400 !important; font-size: 16px !important; margin-right: 8px !important; line-height: inherit !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-entfall .vp-was b { color: #ff7a85; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-vertretung .vp-was b { color: #ffc933; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-was b { font-weight: 500; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-info { font-size: 13px !important; color: #8f9bb0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-ok { font-size: 15px !important; color: #8f9bb0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-sa-block { margin-top: 10px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-sa { font-size: 15px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-sa-dat { width: 76px; font-size: 14px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-bereich { -webkit-flex: 1; flex: 1; background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #30d158; margin: 0 !important; padding: 12px 16px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-titel { font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 4px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { background: transparent; padding: 3px 0; margin: 0; font-size: 16px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin.laeuft { background: rgba(48,209,88,.12); border-radius: 6px; padding: 3px 6px; margin: 0 -6px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-zeit { color: #8f9bb0; font-weight: 400; font-size: 15px; width: auto; min-width: 46px; margin-right: 8px; white-space: nowrap; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-punkt { display: none; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-text { font-weight: 400; color: #dfe6f2; }
   /* Kachel kürzt per JS (startseite.js kalKuerzen), was nicht passt → „+ x weitere“ */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .kal-bereich { position: relative; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-bereich { position: relative; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
   /* Mina 29.11.: doch einzeilig, dafür kleinere Schrift und breitere Kachel */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-termin { font-size: 14px; padding: 2px 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-zeit { font-size: 13px; min-width: 40px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tag { font-size: 12px; font-weight: 400; margin: 12px 0 2px; text-transform: none; letter-spacing: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tname { font-size: 16px; font-weight: 600; color: #fff; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tag.heute .kal-tname { color: #30d158; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kalender .kal-tdat { font-size: 14px; color: #8f9bb0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .fuss { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { font-size: 14px; padding: 2px 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-zeit { font-size: 13px; min-width: 40px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-tag { font-size: 12px; font-weight: 400; margin: 12px 0 2px; text-transform: none; letter-spacing: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-tname { font-size: 16px; font-weight: 600; color: #fff; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-tag.heute .kal-tname { color: #30d158; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-tdat { font-size: 14px; color: #8f9bb0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .fuss { display: none !important; }
   /* --- Detailseiten im Tesla-Design (Mina 29.11.) --- */
   .ue-ziel { display: none; }
   body.fokus-abf .karte { width: 50% !important; padding: 4px 18px 8px !important; }
@@ -3170,10 +3181,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-wetter .wd-t-name { font-weight: 400; }
   body.fokus-wetter .wd-t-min, body.fokus-wetter .wd-t-max { font-weight: 300; }
   .ue-kurz { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind > .vp-tag, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind > .vp-sa-block, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind > .vp-ok { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-kurz { display: block; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-zahl { font-size: 28px; font-weight: 300; margin: 8px 0 6px; } /* Mina 30.11.: kleiner */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-zahl span { font-size: 18px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind > .vp-tag, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind > .vp-sa-block, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind > .vp-ok { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-kurz { display: block; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-zahl { font-size: 28px; font-weight: 300; margin: 8px 0 6px; } /* Mina 30.11.: kleiner */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-zahl span { font-size: 18px; }
   .ue-z { font-size: 17px; color: #dfe6f2; padding: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ue-z span { display: inline-block; width: 30px; color: #8f9bb0; }
   .ue-z.ue-entfall { color: #ff7a85; } .ue-z.ue-vertretung { color: #ffc933; }
@@ -3187,19 +3198,19 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ue-sa .ue-sa-t { -webkit-flex: 1; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #dfe6f2; }
   .ue-sa-w { -webkit-flex-shrink: 0; flex-shrink: 0; margin-left: 10px; color: #8f9bb0; }
   .ue-sa.ue-bald .ue-sa-w { color: #ffc933; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung .vp-kind { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-kurz { -webkit-flex: 1; flex: 1; display: -webkit-flex !important; display: flex !important; -webkit-flex-direction: column; flex-direction: column; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ue-sa-block { padding-top: 14px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #unten .vp-bereich { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #vertretung { -webkit-flex: 1; flex: 1; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-kurz { -webkit-flex: 1; flex: 1; display: -webkit-flex !important; display: flex !important; -webkit-flex-direction: column; flex-direction: column; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-sa-block { padding-top: 14px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #unten .vp-bereich { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung { -webkit-flex: 1; flex: 1; }
   #raster .zeile.ue-marke { box-shadow: inset 0 0 0 2px #ff3b30; border-radius: 8px; margin: 0 -8px; padding: 0 8px !important; }
   #raster .zeile.ue-marke.ue-marke-gruen { box-shadow: inset 0 0 0 2px #30d158; }
   .ue-sa-titel { font-size: 12px; color: #8f9bb0; text-transform: uppercase; letter-spacing: .5px; margin-top: 12px; }
   .ue-sa-titel + .ue-sa { margin-top: 4px; }
   .ue-sa span { color: #8f9bb0; } .ue-sa.ue-bald span { color: #ffc933; }
   body.ue-kinder-b .ue-z, body.ue-kinder-b .ue-kurz > .ue-tag { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue).ue-kinder-b .ue-zahl { font-size: 64px; margin: 26px 0 26px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue).ue-kinder-b .ue-morgen, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue).ue-kinder-b .ue-sa { font-size: 17px; margin-top: 14px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-kinder-b .ue-zahl { font-size: 64px; margin: 26px 0 26px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-kinder-b .ue-morgen, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-kinder-b .ue-sa { font-size: 17px; margin-top: 14px; }
 </style>
 <script>
 /* Neue Startseite (Mina 29.11.2026, Entwurf 7 „Tesla-Design“ wie die Solar-Detailseite):
@@ -3428,15 +3439,333 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 
 </script>
 <style>
+  #ang-detail { display: none; margin: 0 12px; color: #f2f4f7; }
+  body.fokus-ang #ang-detail { display: block; }
+  body.fokus-ang .abf-titel, body.fokus-ang #raster, body.fokus-ang .vp-bereich, body.fokus-ang .fuss, body.fokus-ang .kal-bereich, body.fokus-ang #wetter-detail,
+  body.fokus-ang #wetter, body.fokus-ang .stand, body.fokus-ang #solar-detail, body.fokus-ang #kopf-datum { display: none !important; }
+  .ag-titel { font-size: 23px; font-weight: 600; margin: 14px 0 12px; }
+  .ag-titel small { font-size: 15px; font-weight: 400; color: #8a96a8; margin-left: 14px; }
+  .ag-leer { background: #1b2433; border-radius: 14px; border-top: 3px solid #ff4f9a; padding: 22px; font-size: 18px; color: #b9c4d6; }
+  .ag-reihe { display: -webkit-flex; display: flex; margin: 0 -6px; }
+  .ag-karte { position: relative; -webkit-flex: 0 0 -webkit-calc(33.33% - 12px); flex: 0 0 calc(33.33% - 12px); min-width: 0; margin: 0 6px; background: #1b2433; border-radius: 14px; border-top: 3px solid #ff4f9a; padding: 14px 18px 14px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  .ag-karte.ag-beste { box-shadow: inset 0 0 0 2px #30d158; }
+  .ag-karte.ag-gew { box-shadow: inset 0 0 0 2px #ff4f9a; }
+  .ag-chip { position: absolute; top: -13px; right: 16px; background: #1b2433; font-size: 11.5px; color: #30d158; border: 1px solid #30d158; border-radius: 20px; padding: 2px 9px; }
+  .ag-kopf { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .ag-logo { width: 56px; height: 56px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; -webkit-flex: none; flex: none; box-sizing: border-box; }
+  .ag-laden { margin-left: 14px; min-width: 0; }
+  .ag-ln { display: block; font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ag-weg { display: block; font-size: 13.5px; color: #8a96a8; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ag-preis { margin-top: 4px; white-space: nowrap; }
+  .ag-zahl { font-size: 54px; font-weight: 200; letter-spacing: -1px; }
+  .ag-eur { font-size: 26px; font-weight: 200; margin-left: 4px; color: #b9c4d6; }
+  .ag-statt { font-size: 15px; color: #8a96a8; text-decoration: line-through; margin-left: 12px; }
+  .ag-info { font-size: 17px; color: #d6dde8; margin-top: 2px; }
+  .ag-pfand { font-size: 14px; color: #8a96a8; margin-top: 3px; } .ag-pfand b { color: #d6dde8; font-weight: 500; }
+  .ag-fuss { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 12px; font-size: 15px; }
+  .ag-punkt { width: 9px; height: 9px; border-radius: 50%; margin-right: 9px; -webkit-flex: none; flex: none; } .ag-gilt { color: #d6dde8; } .ag-tage { margin-left: auto; color: #8a96a8; font-size: 14px; }
+  .ag-bed { display: inline-block; margin-top: 10px; margin-right: 6px; font-size: 13px; color: #ffcf7a; background: rgba(255,171,46,.12); border-radius: 8px; padding: 4px 10px; }
+  .ag-viele .ag-karte { -webkit-flex: 1; flex: 1; } .ag-viele .ag-zahl { font-size: 44px; } .ag-viele .ag-ln { font-size: 18px; } .ag-viele .ag-logo { width: 46px; height: 46px; }
+  .ag-mehr { font-size: 13px; color: #8a96a8; margin: 6px 4px 0; text-align: right; }
+  .ag-map { position: relative; margin-top: 14px; border-radius: 14px; overflow: hidden; background: #1b2433; border-top: 3px solid #ff4f9a; height: 300px; }
+  .ag-kacheln { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -webkit-filter: brightness(1.1); filter: brightness(1.1); }
+  .ag-kacheln img { position: absolute; width: 256px; height: 256px; } .ag-kacheln img.osm { -webkit-filter: invert(1) hue-rotate(180deg) brightness(.6) grayscale(1); filter: invert(1) hue-rotate(180deg) brightness(.6) grayscale(1); }
+  .ag-kreis { position: absolute; border: 1.5px dashed rgba(95,208,208,.45); border-radius: 50%; box-sizing: border-box; } .ag-kreis-t { position: absolute; font-size: 11px; color: #5fd0d0; }
+  .ag-pt { position: absolute; width: 0; height: 0; z-index: 2; }
+  .ag-pt i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #8a96a8; }
+  .ag-pt.ag-mit i { left: -6px; top: -6px; width: 12px; height: 12px; background: #ff4f9a; box-shadow: 0 0 0 3px rgba(255,79,154,.25); }
+  .ag-pt b { position: absolute; top: -9px; white-space: nowrap; font-size: 12px; font-weight: 500; color: #b9c4d6; background: rgba(16,21,29,.8); border-radius: 6px; padding: 1px 6px; }
+  .ag-pt.ag-mit b { color: #f2f4f7; } .ag-pt b.ag-r { left: 10px; } .ag-pt b.ag-l { right: 10px; }
+  .ag-pt.ag-an { z-index: 4; } .ag-pt.ag-an i { background: #fff; box-shadow: 0 0 0 4px #ff4f9a; } .ag-pt.ag-an b { background: #ff4f9a; color: #fff; }
+  .ag-pin { position: absolute; left: -23px; top: -58px; width: 46px; height: 46px; box-sizing: border-box; border: 2px solid #ff4f9a; border-radius: 12px; background: rgba(27,36,51,.97); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+  .ag-pin:after { content: ""; position: absolute; left: 15px; bottom: -8px; border: 6px solid transparent; border-top-color: #ff4f9a; border-bottom: 0; }
+  .ag-haus { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: rgba(27,36,51,.95); border: 2px solid #5fd0d0; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; box-sizing: border-box; z-index: 3; }
+  .ag-quelle { position: absolute; right: 12px; bottom: 8px; font-size: 11px; color: #8a96a8; background: rgba(16,21,29,.7); padding: 2px 8px; border-radius: 6px; z-index: 5; }
+</style><script>
+window.MIT_ANGEBOTE = true;
+/* Angebote (Henning 3.12.): Paulaner Spezi im Kasten (keine Dosen) in Märkten um Unterhaching.
+   Daten: Kurzbefehl „Angebote“ holt kaufDA-Seiten (Ort per Cookie Unterhaching), sucht die Angebots-Objekte
+   ({"type":"OFFER" … "currencyCode":"EUR"}) und öffnet …/?v=3#ang=<Base64, + durch -> (eine Zeile je Angebot).
+   Detailseite (Fokus "ang"): Karten je Angebot mit Markt-Icon, Entfernung, Preis; darunter Karte mit Punkten + km.
+   Antippen eines Angebots → Logo des Marktes erscheint über seinem Punkt. ES5. Test: ?angtest=1 */
+(function () {
+  var SPEICHER = "angebote_v1", KENNUNG = "angebote_kennung_v1";
+  var HOME = [48.066, 11.623]; // Wohnstraße (Henning 3.12.), auf ca. 100 m gerundet
+  var GRENZE_KM = 5, ZOOM = 12;
+  // Nächste Filiale je Kette (OSM, 3.12.): [Icon, Name, Straße, Breite, Länge, Muster für kaufDA-Händlername]
+  var MAERKTE = [
+    ["edeka", "EDEKA", "Kapellenstraße", 48.06616, 11.62225, /^edeka/i],
+    ["lidl", "Lidl", "Biberger Straße", 48.06750, 11.61939, /^lidl/i],
+    ["aldi", "ALDI SÜD", "Biberger Straße", 48.06799, 11.61973, /^aldi/i],
+    ["getraenke", "Orterer", "Münchner Straße", 48.07192, 11.60573, /orterer/i],
+    ["norma", "Norma", "Münchner Straße", 48.07253, 11.60509, /^norma/i],
+    ["penny", "Penny", "Lindenring, Taufkirchen", 48.05317, 11.60672, /^penny/i],
+    ["netto", "Netto", "Parkstraße", 48.07977, 11.60640, /^netto/i],
+    ["rewe", "REWE", "Unterbiberg", 48.08388, 11.62375, /^rewe/i],
+    ["hit", "HIT", "Auguste-Kent-Platz", 48.09324, 11.60489, /^hit\b/i],
+    ["metro", "METRO", "Brunnthal", 48.03875, 11.65813, /^metro/i],
+    ["getraenke", "Getränke City", "Säbener Straße", 48.09512, 11.57352, /hofmeier|getr(ä|ae)nke ?city/i]
+  ];
+  var TAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  var gewaehlt = null, el = null;
+
+  function lies(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function schreib(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function km(a, b, c, d) {
+    var r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2);
+    return 2 * 6371 * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y));
+  }
+  function kmText(k) { return (Math.round(k * 10) / 10).toFixed(1).replace(".", ",") + " km"; }
+  function euro(z) { return z.toFixed(2).replace(".", ","); }
+  function tagBeginn(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function datum(t) { var d = new Date(t); return TAGE[d.getDay()] + " " + d.getDate() + "." + (d.getMonth() + 1) + "."; }
+  function zeitKaufda(s) { // "2026-12-05T23:00:00.000+0000"
+    var m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(s || "");
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
+  }
+
+  // Händlername → nächste Filiale
+  function markt(name) {
+    for (var i = 0; i < MAERKTE.length; i++) if (MAERKTE[i][5].test(name || "")) {
+      var m = MAERKTE[i];
+      return { icon: m[0], name: m[1], strasse: m[2], lat: m[3], lon: m[4], km: km(HOME[0], HOME[1], m[3], m[4]) };
+    }
+    return null;
+  }
+
+  // Felder aus einer Angebots-Zeile lesen. Die Zeile ist kein vollständiges JSON (der Treffer endet nach "prices"),
+  // deshalb einzeln per Muster.
+  function feld(z, k) {
+    var m = new RegExp('[,{]"' + k + '":"((?:[^"\\\\]|\\\\.)*)"').exec(z);
+    if (!m) return "";
+    try { return JSON.parse('"' + m[1] + '"'); } catch (e) { return m[1]; }
+  }
+  function zahlFeld(z, k) { var m = new RegExp('[,{]"' + k + '":(-?[\\d.]+)').exec(z); return m ? parseFloat(m[1]) : null; }
+
+  // Ein kaufDA-Angebot prüfen und in unser Format bringen (null = nicht Paulaner Spezi im Kasten)
+  function umwandeln(z) {
+    if (z.indexOf('"type":"OFFER"') < 0) return null;
+    var titel = feld(z, "title"), beschr = feld(z, "description"), marke = feld(z, "brand"), haendler = feld(z, "publisherName");
+    var text = titel + " " + beschr;
+    if (!/paulaner/i.test(text + " " + marke) || !/spezi/i.test(text)) return null;
+    var bed = [], re = /"other":"((?:[^"\\]|\\.)*)"/g, m;
+    while ((m = re.exec(z))) { var b = m[1]; try { b = JSON.parse('"' + b + '"'); } catch (e) {} if (!/^je$/i.test(b)) bed.push(b); }
+    if (/dose/i.test(text + " " + bed.join(" "))) return null;
+    var g = /(\d+)\s*[x×]\s*(0[,.]\d+)/i.exec(beschr);
+    var anzahl = g ? +g[1] : 0, liter = g ? parseFloat(g[2].replace(",", ".")) : 0;
+    if (!(/kasten/i.test(text) || anzahl >= 10)) return null; // Sixpacks und Einzelflaschen weg
+    var preis = zahlFeld(z, "mainPrice"), statt = zahlFeld(z, "secondaryPrice");
+    if (preis == null) return null;
+    var pf = /(?:zzgl\.?|\+)\s*(\d+[.,]\d\d)\s*(?:€\s*)?Pfand/i.exec(beschr);
+    var idm = /\}\},"id":"([^"]+)"/.exec(z);
+    return {
+      id: idm ? idm[1] : haendler + "|" + preis + "|" + feld(z, "validFrom"), haendler: haendler, preis: preis,
+      statt: statt != null && statt > preis ? statt : null,
+      anzahl: anzahl, liter: liter, pfand: pf ? parseFloat(pf[1].replace(",", ".")) : null,
+      lp: anzahl && liter ? preis / (anzahl * liter) : null,
+      von: zeitKaufda(feld(z, "validFrom")), bis: zeitKaufda(feld(z, "validUntil")), bed: bed
+    };
+  }
+
+  function ausText(t) {
+    var zeilen = t.split(/\n/), liste = [], ids = {};
+    for (var i = 0; i < zeilen.length; i++) {
+      var a = null; try { a = umwandeln(zeilen[i]); } catch (e) {}
+      if (a && !ids[a.id]) { ids[a.id] = 1; liste.push(a); }
+    }
+    return liste;
+  }
+  function ausHash() {
+    var m = location.hash.match(/[#&]ang=([^&]*)/);
+    if (!m) return null;
+    var roh = decodeURIComponent(m[1]).replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/");
+    var t = decodeURIComponent(escape(atob(roh)));
+    return { zeit: Date.now(), angebote: ausText(t), zeilen: t.split(/\n/).length };
+  }
+  function laden() { try { return JSON.parse(lies(SPEICHER)); } catch (e) { return null; } }
+
+  // Aufbereitete Liste: abgelaufene raus, Markt dazu, über der Grenze raus, sortiert
+  function aktuelle(d) {
+    var jetzt = Date.now(), r = [];
+    var l = d && d.angebote || [];
+    for (var i = 0; i < l.length; i++) {
+      var a = l[i]; if (a.bis && a.bis < jetzt) continue;
+      a.markt = markt(a.haendler);
+      if (a.markt && a.markt.km > GRENZE_KM) continue;
+      a.laeuft = !a.von || a.von <= jetzt;
+      r.push(a);
+    }
+    r.sort(function (x, y) {
+      if (x.laeuft !== y.laeuft) return x.laeuft ? -1 : 1;
+      return (x.lp || 99) - (y.lp || 99);
+    });
+    return r;
+  }
+
+  // ---- Zeichnen ----
+  function svgMarkt(k, g) { return '<svg width="' + g + '" height="' + g + '" viewBox="0 0 48 48"><use href="#m-' + k + '" xlink:href="#m-' + k + '"/></svg>'; }
+  function gueltig(a) {
+    var jetzt = Date.now(), heute = tagBeginn(jetzt);
+    if (!a.laeuft) {
+      var tv = Math.round((tagBeginn(a.von) - heute) / 864e5);
+      return ['<span class="ag-punkt" style="background:#ffab2e"></span><span class="ag-gilt">' + datum(a.von) + (a.bis ? " – " + datum(a.bis - 1) : "") + "</span>",
+        tv === 1 ? "ab morgen" : tv < 7 ? "ab " + ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"][new Date(a.von).getDay()] : "in " + tv + " Tagen"];
+    }
+    if (!a.bis) return ['<span class="ag-punkt" style="background:#30d158"></span><span class="ag-gilt">gültig</span>', ""];
+    var ende = a.bis - 1, tr = Math.round((tagBeginn(ende) - heute) / 864e5);
+    return ['<span class="ag-punkt" style="background:#30d158"></span><span class="ag-gilt">' + (tr <= 6 ? "noch " : "") + "bis " + datum(ende) + "</span>",
+      tr <= 0 ? "nur noch heute" : tr === 1 ? "noch bis morgen" : "noch " + tr + " Tage"];
+  }
+  function karte(a, beste) {
+    var m = a.markt, g = gueltig(a);
+    var h = '<div class="ag-karte' + (beste ? " ag-beste" : "") + (gewaehlt === a.id ? " ag-gew" : "") + '" data-id="' + esc(a.id) + '">';
+    if (beste) h += '<span class="ag-chip">günstigster Literpreis</span>';
+    h += '<div class="ag-kopf"><span class="ag-logo">' + svgMarkt(m ? m.icon : "markt", 40) + '</span><span class="ag-laden"><span class="ag-ln">' + esc(m ? m.name : a.haendler) +
+      '</span><span class="ag-weg">' + (m ? kmText(m.km) + " · " + esc(m.strasse) : "Filiale unbekannt") + "</span></span></div>";
+    h += '<div class="ag-preis"><span class="ag-zahl">' + euro(a.preis) + '</span><span class="ag-eur">€</span>' + (a.statt ? '<span class="ag-statt">statt ' + euro(a.statt) + " €</span>" : "") + "</div>";
+    h += '<div class="ag-info">' + (a.anzahl ? a.anzahl + " × " + String(a.liter).replace(".", ",") + " l" : "Kasten") + " · Kasten</div>";
+    h += '<div class="ag-pfand">' + (a.pfand ? "zzgl. " + euro(a.pfand) + " € Pfand" : "zzgl. Pfand") + (a.lp ? " · <b>" + euro(a.lp) + " € / l</b>" : "") + "</div>";
+    h += '<div class="ag-fuss">' + g[0] + '<span class="ag-tage">' + g[1] + "</span></div>";
+    for (var i = 0; i < a.bed.length; i++) h += '<div class="ag-bed">' + esc(a.bed[i]) + "</div>";
+    return h + "</div>";
+  }
+  function px(lat, lon) {
+    var n = 256 * Math.pow(2, ZOOM), s = Math.sin(lat * Math.PI / 180);
+    return { x: (lon + 180) / 360 * n, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n };
+  }
+  function landkarte(liste, b, hoehe) {
+    var i, mit = {}, punkte = [], gesehen = {};
+    for (i = 0; i < liste.length; i++) if (liste[i].markt) mit[liste[i].markt.name] = liste[i];
+    for (i = 0; i < MAERKTE.length; i++) {
+      var m = MAERKTE[i], k = km(HOME[0], HOME[1], m[3], m[4]);
+      if (k > GRENZE_KM || gesehen[m[1]]) continue; gesehen[m[1]] = 1;
+      punkte.push({ icon: m[0], name: m[1], lat: m[3], lon: m[4], km: k, a: mit[m[1]] || null });
+    }
+    // Ausschnitt: alle Punkte + Haus
+    var minX = 1e12, maxX = -1e12, minY = 1e12, maxY = -1e12, hp = px(HOME[0], HOME[1]);
+    for (i = 0; i < punkte.length; i++) { var p = px(punkte[i].lat, punkte[i].lon); punkte[i].p = p; minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+    minX = Math.min(minX, hp.x); maxX = Math.max(maxX, hp.x); minY = Math.min(minY, hp.y); maxY = Math.max(maxY, hp.y);
+    var x0 = (minX + maxX) / 2 - b / 2, y0 = (minY + maxY) / 2 - hoehe / 2, h = '<div class="ag-kacheln">';
+    for (var tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + b) / 256); tx++)
+      for (var ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + hoehe) / 256); ty++)
+        h += '<img src="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/' + ZOOM + "/" + ty + "/" + tx + '" data-osm="https://tile.openstreetmap.org/' + ZOOM + "/" + tx + "/" + ty + '.png" style="left:' + Math.round(tx * 256 - x0) + "px;top:" + Math.round(ty * 256 - y0) + 'px" alt="" onerror="if(this.getAttribute(\'data-osm\')){this.src=this.getAttribute(\'data-osm\');this.removeAttribute(\'data-osm\');this.className=\'osm\'}else{this.style.display=\'none\'}">';
+    h += "</div>";
+    var mpp = 156543.03 * Math.cos(HOME[0] * Math.PI / 180) / Math.pow(2, ZOOM), r = GRENZE_KM * 1000 / mpp, hx = hp.x - x0, hy = hp.y - y0;
+    h += '<div class="ag-kreis" style="left:' + Math.round(hx - r) + "px;top:" + Math.round(hy - r) + "px;width:" + Math.round(2 * r) + "px;height:" + Math.round(2 * r) + 'px"></div>';
+    h += '<div class="ag-kreis-t" style="left:' + Math.round(hx + r * 0.71 + 4) + "px;top:" + Math.round(hy - r * 0.71 - 6) + 'px">' + GRENZE_KM + " km</div>";
+    for (i = 0; i < punkte.length; i++) {
+      var q = punkte[i], x = q.p.x - x0, y = q.p.y - y0, links = x > hx + 4 ? false : x < hx - 4;
+      var an = q.a && gewaehlt === q.a.id;
+      h += '<div class="ag-pt' + (q.a ? " ag-mit" : "") + (an ? " ag-an" : "") + '" style="left:' + Math.round(x) + "px;top:" + Math.round(y) + 'px"' + (q.a ? ' data-id="' + esc(q.a.id) + '"' : "") + '><i></i>' + (q.a || q.km > 1 ? '<b class="' + (links ? "ag-l" : "ag-r") + '">' + kmText(q.km) + "</b>" : "") + // nahe Märkte ohne Angebot nur als Punkt (sonst überlappen die Zahlen am Haus)
+        (an ? '<span class="ag-pin">' + svgMarkt(q.icon, 34) + "</span>" : "") + "</div>";
+    }
+    h += '<div class="ag-haus" style="left:' + Math.round(hx - 15) + "px;top:" + Math.round(hy - 15) + 'px"><svg width="18" height="18" viewBox="0 0 48 48"><use href="#i-home" xlink:href="#i-home"/></svg></div>';
+    return h;
+  }
+  function zeichnen() {
+    if (!el) return;
+    var d = laden(), liste = aktuelle(d), i, h = "";
+    var bestLp = null, bestId = null;
+    for (i = 0; i < liste.length; i++) if (liste[i].lp && (bestLp === null || liste[i].lp < bestLp)) { bestLp = liste[i].lp; bestId = liste[i].id; }
+    if (liste.length < 2) bestId = null;
+    h += '<div class="ag-titel">Angebote<small>Paulaner Spezi · nur Kasten, keine Dosen · bis ' + GRENZE_KM + " km</small></div>";
+    if (!d) h += '<div class="ag-leer">Noch keine Angebote geladen. Kurzbefehl „Angebote“ starten.</div>';
+    else if (!liste.length) h += '<div class="ag-leer">Gerade kein Angebot für Paulaner Spezi im Kasten in der Nähe.</div>';
+    else {
+      h += '<div class="ag-reihe' + (liste.length > 3 ? " ag-viele" : "") + '">';
+      for (i = 0; i < liste.length && i < 4; i++) h += karte(liste[i], liste[i].id === bestId);
+      h += "</div>";
+      if (liste.length > 4) h += '<div class="ag-mehr">+ ' + (liste.length - 4) + " weitere</div>";
+    }
+    h += '<div class="ag-map"></div>';
+    el.innerHTML = h;
+    var map = el.querySelector(".ag-map");
+    var oben = map.getBoundingClientRect().top, hoehe = Math.max(220, Math.min(420, (window.innerHeight || 768) - oben - 18));
+    map.style.height = hoehe + "px";
+    var stand = d ? "Stand " + (tagBeginn(d.zeit) === tagBeginn(Date.now()) ? "heute" : datum(d.zeit)) + " " + new Date(d.zeit).getHours() + ":" + ("0" + new Date(d.zeit).getMinutes()).slice(-2) : "";
+    map.innerHTML = landkarte(liste, map.offsetWidth || 1000, hoehe) + '<div class="ag-quelle">Quelle: kaufDA' + (stand ? " · " + stand : "") + " · Karte © Esri</div>";
+  }
+  function waehle(id) { gewaehlt = gewaehlt === id ? null : id; zeichnen(); }
+
+  // ---- Start ----
+  function start() {
+    try {
+      var kennung = location.hash.length + ":" + location.hash.slice(-40);
+      if (/[#&]ang=/.test(location.hash) && lies(KENNUNG) !== kennung) {
+        var neu = ausHash(); if (neu) { schreib(SPEICHER, JSON.stringify(neu)); schreib(KENNUNG, kennung); }
+      }
+    } catch (e) {}
+    if (/[?&]angtest=1/.test(location.search) && !laden()) schreib(SPEICHER, JSON.stringify(TEST()));
+    zeichnen();
+  }
+  function TEST() { // Beispieldaten für ?angtest=1
+    var t = Date.now(), tag = 864e5;
+    return { zeit: t - 3 * 3600e3, angebote: [
+      { id: "t1", haendler: "Lidl", preis: 7.49, statt: 11.39, anzahl: 12, liter: 0.33, pfand: 3, lp: 7.49 / 3.96, von: t - 4 * tag, bis: t + 2 * tag, bed: ["Mit Lidl Plus"] },
+      { id: "t2", haendler: "EDEKA", preis: 9.99, statt: 16.49, anzahl: 20, liter: 0.5, pfand: 3.1, lp: 0.999, von: t + 3 * tag, bis: t + 9 * tag, bed: ["Nur mit der EDEKA App"] },
+      { id: "t3", haendler: "Norma", preis: 12.49, statt: null, anzahl: 20, liter: 0.5, pfand: 3.1, lp: 1.249, von: t - tag, bis: t + 12 * tag, bed: [] }
+    ] };
+  }
+
+  // Markt-Symbole (Stil wie icons.js: dünne Linien mit Verlauf)
+  var F = 'font-family="-apple-system,Helvetica Neue,sans-serif"';
+  var SYM = {
+    lidl: '<circle cx="24" cy="24" r="17" fill="none" stroke="url(#gBlau)" stroke-width="2.2"/><circle cx="24" cy="24" r="13" fill="none" stroke="url(#gGelb)" stroke-width="1.4"/><text x="24" y="27.3" text-anchor="middle" font-size="9" font-weight="600" fill="url(#gGelb)" ' + F + '>LIDL</text>',
+    edeka: '<rect x="9" y="7" width="30" height="34" rx="5" fill="none" stroke="url(#gGelb)" stroke-width="2.2"/><path d="M30 15H19v18h11M19 24h9" fill="none" stroke="url(#gBlau)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    rewe: '<text x="24" y="30" text-anchor="middle" font-size="15" font-style="italic" font-weight="600" fill="url(#gRot)" ' + F + '>REWE</text><path d="M8 35h32" stroke="url(#gRot)" stroke-width="1.6" stroke-linecap="round"/>',
+    norma: '<rect x="4" y="13" width="40" height="22" rx="6" fill="none" stroke="url(#gRot)" stroke-width="2.2"/><text x="24" y="27.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="url(#gBlau)" ' + F + '>NORMA</text>',
+    hit: '<rect x="6" y="12" width="36" height="24" rx="12" fill="none" stroke="url(#gRot)" stroke-width="2"/><text x="24" y="28.6" text-anchor="middle" font-size="13" font-weight="600" fill="url(#gRot)" ' + F + '>HIT</text>',
+    metro: '<path d="M9 36V12l15 16 15-16v24" fill="none" stroke="url(#gGelb)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 40h30" stroke="url(#gBlau)" stroke-width="2" stroke-linecap="round"/>',
+    aldi: '<rect x="8" y="8" width="32" height="32" rx="7" fill="none" stroke="url(#gBlau)" stroke-width="2.2"/><path d="M16 33l8-18 8 18M19 27h10" fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    penny: '<rect x="8" y="8" width="32" height="32" rx="16" fill="none" stroke="url(#gRot)" stroke-width="2.2"/><path d="M19 34V15h7a5.5 5.5 0 0 1 0 11h-7" fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    netto: '<rect x="7" y="11" width="34" height="26" rx="5" fill="none" stroke="url(#gGelb)" stroke-width="2.2"/><path d="M16 31V17l16 14V17" fill="none" stroke="url(#gRot)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    getraenke: '<g fill="none" stroke="url(#gBlau)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22h34v18a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z"/><path d="M18 29h12"/></g><g fill="none" stroke="url(#gGruen)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 22v-9l2-3V6M24 22v-9l2-3V6M35 22v-9l-2-3V6"/></g>',
+    markt: '<g fill="none" stroke="url(#gPink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h6l5 21h21l4-14H14"/><circle cx="19" cy="38" r="2.5"/><circle cx="34" cy="38" r="2.5"/></g>'
+  };
+  var defs = '<svg width="0" height="0"><defs><linearGradient id="gRot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a80"/><stop offset="1" stop-color="#ff3b4f"/></linearGradient>';
+  for (var k in SYM) defs += '<symbol id="m-' + k + '" viewBox="0 0 48 48">' + SYM[k] + "</symbol>";
+  var hdiv = document.createElement("div"); hdiv.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+  hdiv.innerHTML = defs + "</defs></svg>"; document.body.appendChild(hdiv);
+
+  // Behälter vor die Fußzeile
+  el = document.createElement("div"); el.id = "ang-detail";
+  var fuss = document.querySelector(".fuss");
+  if (fuss && fuss.parentNode) fuss.parentNode.insertBefore(el, fuss); else document.body.appendChild(el);
+  el.addEventListener("click", function (e) { // Antippen eines Angebots: Logo auf die Karte; Seite bleibt offen
+    var t = e.target;
+    while (t && t !== el && !t.getAttribute("data-id")) t = t.parentNode;
+    e.stopPropagation();
+    if (t && t !== el) waehle(t.getAttribute("data-id"));
+  }, false);
+
+  // Kurzinfo für die Sperrbildschirm-Kachel
+  window.AngeboteKurz = function () {
+    var l = aktuelle(laden()), b = null;
+    for (var i = 0; i < l.length; i++) if (l[i].laeuft && (!b || l[i].preis < b.preis)) b = l[i];
+    return b ? "ab " + euro(b.preis) + " €" : l.length ? "bald im Angebot" : "keine";
+  };
+  var warOffen = false;
+  setInterval(function () { // beim Öffnen neu zeichnen (Höhe, „noch x Tage“), Auswahl zurücksetzen
+    var offen = /\bfokus-ang\b/.test(document.body.className);
+    if (offen && !warOffen) { gewaehlt = null; zeichnen(); }
+    warOffen = offen;
+  }, 300);
+  window.addEventListener("hashchange", function () { start(); }, false); // Safari lädt bei neuer #-Adresse nicht neu
+  start();
+})();
+
+</script>
+<style>
   #nav-icons { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #solar { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-datum, html.vb-rand body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-datum, html:-webkit-full-screen body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #kopf-datum { position: relative; top: 17px !important; } /* Mina 30.11.: Datum mittig zu den Icons */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #nav-icons { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin: 8px 0 0 0; } body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) #uhr { margin-left: 36px; } /* Mina 30.11.: rechts an die Uhr, 13:11 etwas weiter links, Home nur auf dem Sperrbildschirm */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kopf-datum, html.vb-rand body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kopf-datum, html:-webkit-full-screen body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kopf-datum { position: relative; top: 17px !important; } /* Mina 30.11.: Datum mittig zu den Icons */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #nav-icons { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin: 8px 0 0 0; } body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #uhr { margin-left: 36px; } /* Mina 30.11.: rechts an die Uhr, 13:11 etwas weiter links, Home nur auf dem Sperrbildschirm */
   .ni[data-ziel="home"] { border-color: rgba(94,231,255,.45); } /* Mina 30.11.: weiter nach links */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.we-ue) .ni[data-ziel="home"] { display: none; } /* Home-Knopf nur auf Detailseiten */
-  body.fokus-abf #nav-icons, body.fokus-vp #nav-icons, body.fokus-kal #nav-icons, body.fokus-wetter #nav-icons, body.fokus-solar #nav-icons { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin: 8px 0 0 0; } /* Mina 30.11.: Icons auf jeder Detailseite */
-  body.fokus-abf #uhr, body.fokus-vp #uhr, body.fokus-kal #uhr, body.fokus-wetter #uhr, body.fokus-solar #uhr { margin-left: 36px; }
-  body.fokus-abf .ni[data-ziel="abf"], body.fokus-vp .ni[data-ziel="vp"], body.fokus-kal .ni[data-ziel="kal"], body.fokus-wetter .ni[data-ziel="wetter"], body.fokus-solar .ni[data-ziel="solar"] { background: rgba(94,231,255,.16); border-color: rgba(94,231,255,.55); }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ni[data-ziel="home"] { display: none; } /* Home-Knopf nur auf Detailseiten */
+  body.fokus-abf #nav-icons, body.fokus-vp #nav-icons, body.fokus-kal #nav-icons, body.fokus-wetter #nav-icons, body.fokus-solar #nav-icons, body.fokus-ang #nav-icons { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin: 8px 0 0 0; } /* Mina 30.11.: Icons auf jeder Detailseite */
+  body.fokus-abf #uhr, body.fokus-vp #uhr, body.fokus-kal #uhr, body.fokus-wetter #uhr, body.fokus-solar #uhr, body.fokus-ang #uhr { margin-left: 36px; }
+  body.fokus-abf .ni[data-ziel="abf"], body.fokus-vp .ni[data-ziel="vp"], body.fokus-kal .ni[data-ziel="kal"], body.fokus-wetter .ni[data-ziel="wetter"], body.fokus-solar .ni[data-ziel="solar"], body.fokus-ang .ni[data-ziel="ang"] { background: rgba(94,231,255,.16); border-color: rgba(94,231,255,.55); }
   .ni { width: 66px; height: 62px; margin-left: 8px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .ni svg { display: block; margin: 0 auto; }
   .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
@@ -3453,11 +3782,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 (function () {
   var defs = document.createElement("div");
   defs.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
-  defs.innerHTML = '<svg width="0" height="0"><defs><linearGradient id="gBlau" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee7ff"/><stop offset="1" stop-color="#2f7bff"/></linearGradient><linearGradient id="gLila" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7b5cff"/></linearGradient><linearGradient id="gPink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ad5"/><stop offset="1" stop-color="#ff4f9a"/></linearGradient><linearGradient id="gGelb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffab2e"/></linearGradient><linearGradient id="gGruen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf5c4"/><stop offset="1" stop-color="#1fc98a"/></linearGradient><symbol id="i-bus" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="6" width="28" height="30" rx="6"/><path d="M10 22h28M16 12h16"/><circle cx="17" cy="29" r="1.6"/><circle cx="31" cy="29" r="1.6"/><path d="M15 36v5M33 36v5"/></g></symbol><symbol id="i-schule" viewBox="0 0 48 48"><g fill="none" stroke="url(#gLila)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 24 9l20 9-20 9z"/><path d="M12 22v9c0 3 5.5 6 12 6s12-3 12-6v-9"/><path d="M44 18v11"/></g></symbol><symbol id="i-kal" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="31" rx="6"/><path d="M7 19h34M16 6v8M32 6v8"/><path d="M15 26h2M23 26h2M31 26h2M15 33h2M23 33h2"/></g></symbol><symbol id="i-wetter" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="17" r="6"/><path d="M19 5v3M7 17h3M10.5 8.5l2 2M27.5 8.5l-2 2"/></g><path d="M16 40h20a7 7 0 0 0 .5-14 9.5 9.5 0 0 0-18-1.5A7.8 7.8 0 0 0 16 40z" fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linejoin="round"/></symbol><symbol id="i-solar" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGruen)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 40 13 24h22l5 16z"/><path d="M10.5 32h27M20 24l-2 16M28 24l2 16"/></g><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round"><circle cx="24" cy="11" r="4"/><path d="M24 2.5v1.5M31 6l-1 1M17 6l1 1M33.5 11H32M14.5 11H16"/></g></symbol><symbol id="i-geraete" viewBox="0 0 48 48"><g fill="none" stroke="url(#gPink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="5" width="30" height="38" rx="5"/><path d="M9 14h30M15 9.5h2M21 9.5h2"/><circle cx="24" cy="28" r="9"/><path d="M18.5 29c2-1.6 3.8-1.6 5.5 0s3.5 1.6 5.5 0"/></g></symbol><symbol id="i-home" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22 24 7l18 15"/><path d="M11 18v22h26V18"/></g><g fill="url(#gBlau)"><rect x="19" y="23" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="23" width="4.4" height="4.4" rx="1"/><rect x="19" y="28.6" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="28.6" width="4.4" height="4.4" rx="1"/></g></symbol></defs></svg>';
+  defs.innerHTML = '<svg width="0" height="0"><defs><linearGradient id="gBlau" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee7ff"/><stop offset="1" stop-color="#2f7bff"/></linearGradient><linearGradient id="gLila" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7b5cff"/></linearGradient><linearGradient id="gPink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ad5"/><stop offset="1" stop-color="#ff4f9a"/></linearGradient><linearGradient id="gGelb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffab2e"/></linearGradient><linearGradient id="gGruen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf5c4"/><stop offset="1" stop-color="#1fc98a"/></linearGradient><symbol id="i-bus" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="6" width="28" height="30" rx="6"/><path d="M10 22h28M16 12h16"/><circle cx="17" cy="29" r="1.6"/><circle cx="31" cy="29" r="1.6"/><path d="M15 36v5M33 36v5"/></g></symbol><symbol id="i-schule" viewBox="0 0 48 48"><g fill="none" stroke="url(#gLila)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 24 9l20 9-20 9z"/><path d="M12 22v9c0 3 5.5 6 12 6s12-3 12-6v-9"/><path d="M44 18v11"/></g></symbol><symbol id="i-kal" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="31" rx="6"/><path d="M7 19h34M16 6v8M32 6v8"/><path d="M15 26h2M23 26h2M31 26h2M15 33h2M23 33h2"/></g></symbol><symbol id="i-wetter" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="17" r="6"/><path d="M19 5v3M7 17h3M10.5 8.5l2 2M27.5 8.5l-2 2"/></g><path d="M16 40h20a7 7 0 0 0 .5-14 9.5 9.5 0 0 0-18-1.5A7.8 7.8 0 0 0 16 40z" fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linejoin="round"/></symbol><symbol id="i-solar" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGruen)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 40 13 24h22l5 16z"/><path d="M10.5 32h27M20 24l-2 16M28 24l2 16"/></g><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round"><circle cx="24" cy="11" r="4"/><path d="M24 2.5v1.5M31 6l-1 1M17 6l1 1M33.5 11H32M14.5 11H16"/></g></symbol><symbol id="i-geraete" viewBox="0 0 48 48"><g fill="none" stroke="url(#gPink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="5" width="30" height="38" rx="5"/><path d="M9 14h30M15 9.5h2M21 9.5h2"/><circle cx="24" cy="28" r="9"/><path d="M18.5 29c2-1.6 3.8-1.6 5.5 0s3.5 1.6 5.5 0"/></g></symbol><symbol id="i-home" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22 24 7l18 15"/><path d="M11 18v22h26V18"/></g><g fill="url(#gBlau)"><rect x="19" y="23" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="23" width="4.4" height="4.4" rx="1"/><rect x="19" y="28.6" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="28.6" width="4.4" height="4.4" rx="1"/></g></symbol><symbol id="i-angebot" viewBox="0 0 48 48"><g fill="none" stroke="url(#gPink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M25 6h14a3 3 0 0 1 3 3v14L23 42a3 3 0 0 1-4.2 0L6 29.2A3 3 0 0 1 6 25z"/><circle cx="34" cy="14" r="3"/></g></symbol></defs></svg>';
   document.body.appendChild(defs);
   function svg(name, g) { return '<svg width="' + g + '" height="' + g + '" viewBox="0 0 48 48"><use href="#i-' + name + '" xlink:href="#i-' + name + '"/></svg>'; }
   // [Symbol, Titel, Ziel für Fokus (null = Home)]
-  var LISTE = [["home", "Home", "home"], ["bus", "Bus & Bahn", "abf"], ["schule", "Schule", "vp"], ["kal", "Termine", "kal"], ["wetter", "Wetter", "wetter"], ["solar", "Solar", "solar"]];  // Mina 30.11.: Geräte raus
+  var LISTE = [["home", "Home", "home"], ["bus", "Bus & Bahn", "abf"], ["schule", "Schule", "vp"], ["kal", "Termine", "kal"], ["wetter", "Wetter", "wetter"], ["solar", "Solar", "solar"]].concat(window.MIT_ANGEBOTE ? [["angebot", "Angebote", "ang"]] : []);  // Henning 3.12.: Angebote  // Mina 30.11.: Geräte raus
   window.NavIcons = { svg: svg, liste: LISTE };
   // Home: Reihe oben im Kopf (nur Übersicht sichtbar, per CSS)
   var nach = document.getElementById("solar") || document.getElementById("wetter");
