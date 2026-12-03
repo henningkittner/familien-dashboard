@@ -3445,11 +3445,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-ang #wetter, body.fokus-ang .stand, body.fokus-ang #solar-detail, body.fokus-ang #kopf-datum { display: none !important; }
   .ag-titel { font-size: 23px; font-weight: 600; margin: 14px 0 12px; }
   .ag-titel small { font-size: 15px; font-weight: 400; color: #8a96a8; margin-left: 14px; }
-  .ag-leer { background: #1b2433; border-radius: 14px; border-top: 3px solid #ff4f9a; padding: 22px; font-size: 18px; color: #b9c4d6; }
+  .ag-leer { background: #1b2433; border-radius: 14px; border-top: 3px solid #ff9f0a; padding: 22px; font-size: 18px; color: #b9c4d6; }
   .ag-reihe { display: -webkit-flex; display: flex; margin: 0 -6px; }
-  .ag-karte { position: relative; -webkit-flex: 0 0 -webkit-calc(33.33% - 12px); flex: 0 0 calc(33.33% - 12px); min-width: 0; margin: 0 6px; background: #1b2433; border-radius: 14px; border-top: 3px solid #ff4f9a; padding: 14px 18px 14px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  .ag-karte { position: relative; -webkit-flex: 0 0 -webkit-calc(33.33% - 12px); flex: 0 0 calc(33.33% - 12px); min-width: 0; margin: 0 6px; background: #1b2433; border-radius: 14px; border-top: 3px solid #ff9f0a; padding: 14px 18px 14px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .ag-karte.ag-beste { box-shadow: inset 0 0 0 2px #30d158; }
-  .ag-karte.ag-gew { box-shadow: inset 0 0 0 2px #ff4f9a; }
+  .ag-karte.ag-gew { box-shadow: inset 0 0 0 2px #ff9f0a; }
   .ag-chip { position: absolute; top: -13px; right: 16px; background: #1b2433; font-size: 11.5px; color: #30d158; border: 1px solid #30d158; border-radius: 20px; padding: 2px 9px; }
   .ag-kopf { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .ag-logo { width: 56px; height: 56px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; -webkit-flex: none; flex: none; box-sizing: border-box; }
@@ -3467,20 +3467,22 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ag-bed { display: inline-block; margin-top: 10px; margin-right: 6px; font-size: 13px; color: #ffcf7a; background: rgba(255,171,46,.12); border-radius: 8px; padding: 4px 10px; }
   .ag-viele .ag-karte { -webkit-flex: 1; flex: 1; } .ag-viele .ag-zahl { font-size: 44px; } .ag-viele .ag-ln { font-size: 18px; } .ag-viele .ag-logo { width: 46px; height: 46px; }
   .ag-mehr { font-size: 13px; color: #8a96a8; margin: 6px 4px 0; text-align: right; }
-  .ag-map { position: relative; margin-top: 14px; border-radius: 14px; overflow: hidden; background: #1b2433; border-top: 3px solid #ff4f9a; height: 300px; }
+  .ag-map { position: relative; margin-top: 14px; border-radius: 14px; overflow: hidden; background: #1b2433; border-top: 3px solid #ff9f0a; height: 300px; }
   .ag-kacheln { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -webkit-filter: brightness(1.1); filter: brightness(1.1); }
   .ag-kacheln img { position: absolute; width: 256px; height: 256px; } .ag-kacheln img.osm { -webkit-filter: invert(1) hue-rotate(180deg) brightness(.6) grayscale(1); filter: invert(1) hue-rotate(180deg) brightness(.6) grayscale(1); }
   .ag-kreis { position: absolute; border: 1.5px dashed rgba(95,208,208,.45); border-radius: 50%; box-sizing: border-box; } .ag-kreis-t { position: absolute; font-size: 11px; color: #5fd0d0; }
   .ag-pt { position: absolute; width: 0; height: 0; z-index: 2; }
   .ag-pt i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #8a96a8; }
-  .ag-pt.ag-mit i { left: -6px; top: -6px; width: 12px; height: 12px; background: #ff4f9a; box-shadow: 0 0 0 3px rgba(255,79,154,.25); }
+  .ag-pt.ag-mit i { left: -6px; top: -6px; width: 12px; height: 12px; background: #ff9f0a; box-shadow: 0 0 0 3px rgba(255,159,10,.25); }
   .ag-pt b { position: absolute; top: -9px; white-space: nowrap; font-size: 12px; font-weight: 500; color: #b9c4d6; background: rgba(16,21,29,.8); border-radius: 6px; padding: 1px 6px; }
   .ag-pt.ag-mit b { color: #f2f4f7; } .ag-pt b.ag-r { left: 10px; } .ag-pt b.ag-l { right: 10px; }
-  .ag-pt.ag-an { z-index: 4; } .ag-pt.ag-an i { background: #fff; box-shadow: 0 0 0 4px #ff4f9a; } .ag-pt.ag-an b { background: #ff4f9a; color: #fff; }
-  .ag-pin { position: absolute; left: -23px; top: -58px; width: 46px; height: 46px; box-sizing: border-box; border: 2px solid #ff4f9a; border-radius: 12px; background: rgba(27,36,51,.97); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
-  .ag-pin:after { content: ""; position: absolute; left: 15px; bottom: -8px; border: 6px solid transparent; border-top-color: #ff4f9a; border-bottom: 0; }
+  .ag-pt.ag-an { z-index: 4; } .ag-pt.ag-an i { background: #fff; box-shadow: 0 0 0 4px #ff9f0a; } .ag-pt.ag-an b { background: #ff9f0a; color: #fff; }
+  .ag-pin { position: absolute; left: -23px; top: -58px; width: 46px; height: 46px; box-sizing: border-box; border: 2px solid #ff9f0a; border-radius: 12px; background: rgba(27,36,51,.97); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+  .ag-pin:after { content: ""; position: absolute; left: 15px; bottom: -8px; border: 6px solid transparent; border-top-color: #ff9f0a; border-bottom: 0; }
+  .ag-pt.ag-blass { opacity: .45; }
+  .ag-alle { position: absolute; left: 12px; top: 10px; z-index: 5; font-size: 13px; color: #f2f4f7; background: rgba(16,21,29,.85); border: 1px solid rgba(255,255,255,.15); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
   .ag-haus { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: rgba(27,36,51,.95); border: 2px solid #5fd0d0; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; box-sizing: border-box; z-index: 3; }
-  .ag-quelle { position: absolute; right: 12px; bottom: 8px; font-size: 11px; color: #8a96a8; background: rgba(16,21,29,.7); padding: 2px 8px; border-radius: 6px; z-index: 5; }
+  .ag-quelle { position: absolute; right: 12px; top: 8px; font-size: 11px; color: #8a96a8; background: rgba(16,21,29,.7); padding: 2px 8px; border-radius: 6px; z-index: 5; }
 </style><script>
 window.MIT_ANGEBOTE = true;
 /* Angebote (Henning 3.12.): Paulaner Spezi im Kasten (keine Dosen) in Märkten um Unterhaching.
@@ -3491,7 +3493,7 @@ window.MIT_ANGEBOTE = true;
 (function () {
   var SPEICHER = "angebote_v1", KENNUNG = "angebote_kennung_v1";
   var HOME = [48.066, 11.623]; // Wohnstraße (Henning 3.12.), auf ca. 100 m gerundet
-  var GRENZE_KM = 5, ZOOM = 12;
+  var GRENZE_KM = 5;
   // Nächste Filiale je Kette (OSM, 3.12.): [Icon, Name, Straße, Breite, Länge, Muster für kaufDA-Händlername]
   var MAERKTE = [
     ["edeka", "EDEKA", "Kapellenstraße", 48.06616, 11.62225, /^edeka/i],
@@ -3630,37 +3632,53 @@ window.MIT_ANGEBOTE = true;
     for (var i = 0; i < a.bed.length; i++) h += '<div class="ag-bed">' + esc(a.bed[i]) + "</div>";
     return h + "</div>";
   }
-  function px(lat, lon) {
-    var n = 256 * Math.pow(2, ZOOM), s = Math.sin(lat * Math.PI / 180);
+  function px(lat, lon, z) { // Web-Mercator-Pixel bei (auch gebrochenem) Zoom z
+    var n = 256 * Math.pow(2, z), s = Math.sin(lat * Math.PI / 180);
     return { x: (lon + 180) / 360 * n, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n };
   }
+  // Zoom, bei dem alle Orte mit Rand in den Ausschnitt passen (Henning 3.12.: so groß wie möglich)
+  function passZoom(orte, b, hoehe, randX, randY, maxZ) {
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (var i = 0; i < orte.length; i++) { var p = px(orte[i][0], orte[i][1], 0); minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+    var fx = (b - 2 * randX) / Math.max(maxX - minX, 1e-9), fy = (hoehe - 2 * randY) / Math.max(maxY - minY, 1e-9);
+    var z = Math.log(Math.min(fx, fy)) / Math.LN2;
+    return { z: Math.max(10, Math.min(maxZ, z)), cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 }; // Mitte in Pixeln bei Zoom 0
+  }
   function landkarte(liste, b, hoehe) {
-    var i, mit = {}, punkte = [], gesehen = {};
+    var i, mit = {}, punkte = [], gesehen = {}, sel = null;
     for (i = 0; i < liste.length; i++) if (liste[i].markt) mit[liste[i].markt.name] = liste[i];
     for (i = 0; i < MAERKTE.length; i++) {
       var m = MAERKTE[i], k = km(HOME[0], HOME[1], m[3], m[4]);
       if (k > GRENZE_KM || gesehen[m[1]]) continue; gesehen[m[1]] = 1;
-      punkte.push({ icon: m[0], name: m[1], lat: m[3], lon: m[4], km: k, a: mit[m[1]] || null });
+      var q0 = { icon: m[0], name: m[1], lat: m[3], lon: m[4], km: k, a: mit[m[1]] || null };
+      if (q0.a && q0.a.id === gewaehlt) sel = q0;
+      punkte.push(q0);
     }
-    // Ausschnitt: alle Punkte + Haus
-    var minX = 1e12, maxX = -1e12, minY = 1e12, maxY = -1e12, hp = px(HOME[0], HOME[1]);
-    for (i = 0; i < punkte.length; i++) { var p = px(punkte[i].lat, punkte[i].lon); punkte[i].p = p; minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
-    minX = Math.min(minX, hp.x); maxX = Math.max(maxX, hp.x); minY = Math.min(minY, hp.y); maxY = Math.max(maxY, hp.y);
-    var x0 = (minX + maxX) / 2 - b / 2, y0 = (minY + maxY) / 2 - hoehe / 2, h = '<div class="ag-kacheln">';
-    for (var tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + b) / 256); tx++)
-      for (var ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + hoehe) / 256); ty++)
-        h += '<img src="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/' + ZOOM + "/" + ty + "/" + tx + '" data-osm="https://tile.openstreetmap.org/' + ZOOM + "/" + tx + "/" + ty + '.png" style="left:' + Math.round(tx * 256 - x0) + "px;top:" + Math.round(ty * 256 - y0) + 'px" alt="" onerror="if(this.getAttribute(\'data-osm\')){this.src=this.getAttribute(\'data-osm\');this.removeAttribute(\'data-osm\');this.className=\'osm\'}else{this.style.display=\'none\'}">';
+    // Ausschnitt: alle Märkte + Haus; angetippt: nur Haus + dieser Markt (hineingezoomt)
+    var orte = [[HOME[0], HOME[1]]];
+    if (sel) orte.push([sel.lat, sel.lon]); else for (i = 0; i < punkte.length; i++) orte.push([punkte[i].lat, punkte[i].lon]);
+    var v = sel ? passZoom(orte, b, hoehe, 110, 80, 16) : passZoom(orte, b, hoehe, 56, 16, 15);
+    var Z = v.z, f = Math.pow(2, Z), x0 = v.cx * f - b / 2, y0 = v.cy * f - hoehe / 2;
+    var tz = Math.min(18, Math.ceil(Z - 0.001)), ts = 256 * Math.pow(2, Z - tz), h = '<div class="ag-kacheln">';
+    for (var tx = Math.floor(x0 / ts); tx <= Math.floor((x0 + b) / ts); tx++)
+      for (var ty = Math.floor(y0 / ts); ty <= Math.floor((y0 + hoehe) / ts); ty++)
+        h += '<img src="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/' + tz + "/" + ty + "/" + tx + '" data-osm="https://tile.openstreetmap.org/' + tz + "/" + tx + "/" + ty + '.png" style="left:' + Math.floor(tx * ts - x0) + "px;top:" + Math.floor(ty * ts - y0) + "px;width:" + Math.ceil(ts + 1) + "px;height:" + Math.ceil(ts + 1) + 'px" alt="" onerror="if(this.getAttribute(\'data-osm\')){this.src=this.getAttribute(\'data-osm\');this.removeAttribute(\'data-osm\');this.className=\'osm\'}else{this.style.display=\'none\'}">';
     h += "</div>";
-    var mpp = 156543.03 * Math.cos(HOME[0] * Math.PI / 180) / Math.pow(2, ZOOM), r = GRENZE_KM * 1000 / mpp, hx = hp.x - x0, hy = hp.y - y0;
+    var hp = px(HOME[0], HOME[1], Z), hx = hp.x - x0, hy = hp.y - y0;
+    var mpp = 156543.03 * Math.cos(HOME[0] * Math.PI / 180) / f, r = GRENZE_KM * 1000 / mpp;
     h += '<div class="ag-kreis" style="left:' + Math.round(hx - r) + "px;top:" + Math.round(hy - r) + "px;width:" + Math.round(2 * r) + "px;height:" + Math.round(2 * r) + 'px"></div>';
-    h += '<div class="ag-kreis-t" style="left:' + Math.round(hx + r * 0.71 + 4) + "px;top:" + Math.round(hy - r * 0.71 - 6) + 'px">' + GRENZE_KM + " km</div>";
+    if (!sel) h += '<div class="ag-kreis-t" style="left:' + Math.round(hx + r * 0.71 + 4) + "px;top:" + Math.round(hy - r * 0.71 - 6) + 'px">' + GRENZE_KM + " km</div>";
     for (i = 0; i < punkte.length; i++) {
-      var q = punkte[i], x = q.p.x - x0, y = q.p.y - y0, links = x > hx + 4 ? false : x < hx - 4;
-      var an = q.a && gewaehlt === q.a.id;
-      h += '<div class="ag-pt' + (q.a ? " ag-mit" : "") + (an ? " ag-an" : "") + '" style="left:' + Math.round(x) + "px;top:" + Math.round(y) + 'px"' + (q.a ? ' data-id="' + esc(q.a.id) + '"' : "") + '><i></i>' + (q.a || q.km > 1 ? '<b class="' + (links ? "ag-l" : "ag-r") + '">' + kmText(q.km) + "</b>" : "") + // nahe Märkte ohne Angebot nur als Punkt (sonst überlappen die Zahlen am Haus)
+      var q = punkte[i], p = px(q.lat, q.lon, Z), x = p.x - x0, y = p.y - y0;
+      if (x < -20 || y < -20 || x > b + 20 || y > hoehe + 20) continue;
+      var links = x < hx - 4, an = q === sel, weit = Math.sqrt((x - hx) * (x - hx) + (y - hy) * (y - hy)) > 42;
+      var zahl = an || (!sel && (q.a || weit)); // nahe am Haus nur Punkt, sonst überlappen die Zahlen
+      h += '<div class="ag-pt' + (q.a ? " ag-mit" : "") + (an ? " ag-an" : "") + (sel && !an ? " ag-blass" : "") + '" style="left:' + Math.round(x) + "px;top:" + Math.round(y) + 'px"' + (q.a ? ' data-id="' + esc(q.a.id) + '"' : "") + '><i></i>' +
+        (zahl ? '<b class="' + (links ? "ag-l" : "ag-r") + '">' + (an ? esc(q.name) + " · " : "") + kmText(q.km) + "</b>" : "") +
         (an ? '<span class="ag-pin">' + svgMarkt(q.icon, 34) + "</span>" : "") + "</div>";
     }
     h += '<div class="ag-haus" style="left:' + Math.round(hx - 15) + "px;top:" + Math.round(hy - 15) + 'px"><svg width="18" height="18" viewBox="0 0 48 48"><use href="#i-home" xlink:href="#i-home"/></svg></div>';
+    if (sel) h += '<div class="ag-alle" data-id="' + esc(sel.a.id) + '">Alle Märkte</div>';
     return h;
   }
   function zeichnen() {
@@ -3721,7 +3739,7 @@ window.MIT_ANGEBOTE = true;
     penny: '<rect x="8" y="8" width="32" height="32" rx="16" fill="none" stroke="url(#gRot)" stroke-width="2.2"/><path d="M19 34V15h7a5.5 5.5 0 0 1 0 11h-7" fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
     netto: '<rect x="7" y="11" width="34" height="26" rx="5" fill="none" stroke="url(#gGelb)" stroke-width="2.2"/><path d="M16 31V17l16 14V17" fill="none" stroke="url(#gRot)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
     getraenke: '<g fill="none" stroke="url(#gBlau)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22h34v18a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z"/><path d="M18 29h12"/></g><g fill="none" stroke="url(#gGruen)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 22v-9l2-3V6M24 22v-9l2-3V6M35 22v-9l-2-3V6"/></g>',
-    markt: '<g fill="none" stroke="url(#gPink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h6l5 21h21l4-14H14"/><circle cx="19" cy="38" r="2.5"/><circle cx="34" cy="38" r="2.5"/></g>'
+    markt: '<g fill="none" stroke="url(#gOrange)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h6l5 21h21l4-14H14"/><circle cx="19" cy="38" r="2.5"/><circle cx="34" cy="38" r="2.5"/></g>'
   };
   var defs = '<svg width="0" height="0"><defs><linearGradient id="gRot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a80"/><stop offset="1" stop-color="#ff3b4f"/></linearGradient>';
   for (var k in SYM) defs += '<symbol id="m-' + k + '" viewBox="0 0 48 48">' + SYM[k] + "</symbol>";
@@ -3748,7 +3766,7 @@ window.MIT_ANGEBOTE = true;
   var warOffen = false;
   setInterval(function () { // beim Öffnen neu zeichnen (Höhe, „noch x Tage“), Auswahl zurücksetzen
     var offen = /\bfokus-ang\b/.test(document.body.className);
-    if (offen && !warOffen) { gewaehlt = null; zeichnen(); }
+    if (offen && !warOffen) { gewaehlt = null; zeichnen(); setTimeout(zeichnen, 600); } // nach Einpassen nochmal (Höhe)
     warOffen = offen;
   }, 300);
   window.addEventListener("hashchange", function () { start(); }, false); // Safari lädt bei neuer #-Adresse nicht neu
@@ -3782,7 +3800,7 @@ window.MIT_ANGEBOTE = true;
 (function () {
   var defs = document.createElement("div");
   defs.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
-  defs.innerHTML = '<svg width="0" height="0"><defs><linearGradient id="gBlau" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee7ff"/><stop offset="1" stop-color="#2f7bff"/></linearGradient><linearGradient id="gLila" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7b5cff"/></linearGradient><linearGradient id="gPink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ad5"/><stop offset="1" stop-color="#ff4f9a"/></linearGradient><linearGradient id="gGelb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffab2e"/></linearGradient><linearGradient id="gGruen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf5c4"/><stop offset="1" stop-color="#1fc98a"/></linearGradient><symbol id="i-bus" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="6" width="28" height="30" rx="6"/><path d="M10 22h28M16 12h16"/><circle cx="17" cy="29" r="1.6"/><circle cx="31" cy="29" r="1.6"/><path d="M15 36v5M33 36v5"/></g></symbol><symbol id="i-schule" viewBox="0 0 48 48"><g fill="none" stroke="url(#gLila)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 24 9l20 9-20 9z"/><path d="M12 22v9c0 3 5.5 6 12 6s12-3 12-6v-9"/><path d="M44 18v11"/></g></symbol><symbol id="i-kal" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="31" rx="6"/><path d="M7 19h34M16 6v8M32 6v8"/><path d="M15 26h2M23 26h2M31 26h2M15 33h2M23 33h2"/></g></symbol><symbol id="i-wetter" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="17" r="6"/><path d="M19 5v3M7 17h3M10.5 8.5l2 2M27.5 8.5l-2 2"/></g><path d="M16 40h20a7 7 0 0 0 .5-14 9.5 9.5 0 0 0-18-1.5A7.8 7.8 0 0 0 16 40z" fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linejoin="round"/></symbol><symbol id="i-solar" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGruen)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 40 13 24h22l5 16z"/><path d="M10.5 32h27M20 24l-2 16M28 24l2 16"/></g><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round"><circle cx="24" cy="11" r="4"/><path d="M24 2.5v1.5M31 6l-1 1M17 6l1 1M33.5 11H32M14.5 11H16"/></g></symbol><symbol id="i-geraete" viewBox="0 0 48 48"><g fill="none" stroke="url(#gPink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="5" width="30" height="38" rx="5"/><path d="M9 14h30M15 9.5h2M21 9.5h2"/><circle cx="24" cy="28" r="9"/><path d="M18.5 29c2-1.6 3.8-1.6 5.5 0s3.5 1.6 5.5 0"/></g></symbol><symbol id="i-home" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22 24 7l18 15"/><path d="M11 18v22h26V18"/></g><g fill="url(#gBlau)"><rect x="19" y="23" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="23" width="4.4" height="4.4" rx="1"/><rect x="19" y="28.6" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="28.6" width="4.4" height="4.4" rx="1"/></g></symbol><symbol id="i-angebot" viewBox="0 0 48 48"><g fill="none" stroke="url(#gPink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M25 6h14a3 3 0 0 1 3 3v14L23 42a3 3 0 0 1-4.2 0L6 29.2A3 3 0 0 1 6 25z"/><circle cx="34" cy="14" r="3"/></g></symbol></defs></svg>';
+  defs.innerHTML = '<svg width="0" height="0"><defs><linearGradient id="gBlau" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ee7ff"/><stop offset="1" stop-color="#2f7bff"/></linearGradient><linearGradient id="gLila" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a2ff"/><stop offset="1" stop-color="#7b5cff"/></linearGradient><linearGradient id="gPink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9ad5"/><stop offset="1" stop-color="#ff4f9a"/></linearGradient><linearGradient id="gGelb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffab2e"/></linearGradient><linearGradient id="gGruen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf5c4"/><stop offset="1" stop-color="#1fc98a"/></linearGradient><symbol id="i-bus" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="6" width="28" height="30" rx="6"/><path d="M10 22h28M16 12h16"/><circle cx="17" cy="29" r="1.6"/><circle cx="31" cy="29" r="1.6"/><path d="M15 36v5M33 36v5"/></g></symbol><symbol id="i-schule" viewBox="0 0 48 48"><g fill="none" stroke="url(#gLila)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 24 9l20 9-20 9z"/><path d="M12 22v9c0 3 5.5 6 12 6s12-3 12-6v-9"/><path d="M44 18v11"/></g></symbol><symbol id="i-kal" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="10" width="34" height="31" rx="6"/><path d="M7 19h34M16 6v8M32 6v8"/><path d="M15 26h2M23 26h2M31 26h2M15 33h2M23 33h2"/></g></symbol><symbol id="i-wetter" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="17" r="6"/><path d="M19 5v3M7 17h3M10.5 8.5l2 2M27.5 8.5l-2 2"/></g><path d="M16 40h20a7 7 0 0 0 .5-14 9.5 9.5 0 0 0-18-1.5A7.8 7.8 0 0 0 16 40z" fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linejoin="round"/></symbol><symbol id="i-solar" viewBox="0 0 48 48"><g fill="none" stroke="url(#gGruen)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 40 13 24h22l5 16z"/><path d="M10.5 32h27M20 24l-2 16M28 24l2 16"/></g><g fill="none" stroke="url(#gGelb)" stroke-width="2.4" stroke-linecap="round"><circle cx="24" cy="11" r="4"/><path d="M24 2.5v1.5M31 6l-1 1M17 6l1 1M33.5 11H32M14.5 11H16"/></g></symbol><symbol id="i-geraete" viewBox="0 0 48 48"><g fill="none" stroke="url(#gPink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="5" width="30" height="38" rx="5"/><path d="M9 14h30M15 9.5h2M21 9.5h2"/><circle cx="24" cy="28" r="9"/><path d="M18.5 29c2-1.6 3.8-1.6 5.5 0s3.5 1.6 5.5 0"/></g></symbol><symbol id="i-home" viewBox="0 0 48 48"><g fill="none" stroke="url(#gBlau)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22 24 7l18 15"/><path d="M11 18v22h26V18"/></g><g fill="url(#gBlau)"><rect x="19" y="23" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="23" width="4.4" height="4.4" rx="1"/><rect x="19" y="28.6" width="4.4" height="4.4" rx="1"/><rect x="24.6" y="28.6" width="4.4" height="4.4" rx="1"/></g></symbol><linearGradient id="gOrange" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc46b"/><stop offset="1" stop-color="#ff8a00"/></linearGradient><symbol id="i-angebot" viewBox="0 0 48 48"><g fill="none" stroke="url(#gOrange)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M25 6h14a3 3 0 0 1 3 3v14L23 42a3 3 0 0 1-4.2 0L6 29.2A3 3 0 0 1 6 25z"/><circle cx="34" cy="14" r="3"/></g></symbol></defs></svg>';
   document.body.appendChild(defs);
   function svg(name, g) { return '<svg width="' + g + '" height="' + g + '" viewBox="0 0 48 48"><use href="#i-' + name + '" xlink:href="#i-' + name + '"/></svg>'; }
   // [Symbol, Titel, Ziel für Fokus (null = Home)]
