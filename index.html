@@ -3656,8 +3656,11 @@ window.MIT_ANGEBOTE = true;
     }
     // Ausschnitt: alle Märkte + Haus; angetippt: nur Haus + dieser Markt (hineingezoomt)
     var orte = [[HOME[0], HOME[1]]];
-    if (sel) orte.push([sel.lat, sel.lon]); else for (i = 0; i < punkte.length; i++) orte.push([punkte[i].lat, punkte[i].lon]);
-    var v = sel ? passZoom(orte, b, hoehe, 110, 80, 16) : passZoom(orte, b, hoehe, 56, 16, 15);
+    // Henning 3.12.: nicht alle Märkte zeigen, lieber nah ran. Ohne Auswahl: Haus + Märkte mit Angebot, mindestens Zoom 13,5
+    if (sel) orte.push([sel.lat, sel.lon]); else for (i = 0; i < punkte.length; i++) if (punkte[i].a) orte.push([punkte[i].lat, punkte[i].lon]);
+    var v = sel ? passZoom(orte, b, hoehe, 110, 80, 16) : passZoom(orte, b, hoehe, 70, 40, 14.5);
+    if (!sel && v.z < 13.5) v.z = 13.5;
+    if (orte.length === 1) { v.z = 14; }
     var Z = v.z, f = Math.pow(2, Z), x0 = v.cx * f - b / 2, y0 = v.cy * f - hoehe / 2;
     var tz = Math.min(18, Math.ceil(Z - 0.001)), ts = 256 * Math.pow(2, Z - tz), h = '<div class="ag-kacheln">';
     for (var tx = Math.floor(x0 / ts); tx <= Math.floor((x0 + b) / ts); tx++)
@@ -3668,17 +3671,23 @@ window.MIT_ANGEBOTE = true;
     var mpp = 156543.03 * Math.cos(HOME[0] * Math.PI / 180) / f, r = GRENZE_KM * 1000 / mpp;
     h += '<div class="ag-kreis" style="left:' + Math.round(hx - r) + "px;top:" + Math.round(hy - r) + "px;width:" + Math.round(2 * r) + "px;height:" + Math.round(2 * r) + 'px"></div>';
     if (!sel) h += '<div class="ag-kreis-t" style="left:' + Math.round(hx + r * 0.71 + 4) + "px;top:" + Math.round(hy - r * 0.71 - 6) + 'px">' + GRENZE_KM + " km</div>";
+    // Beschriftungen ohne Überlappung: Märkte mit Angebot zuerst, graue Zahl nur, wo Platz ist
+    var belegt = [[hx - 20, hy - 20, hx + 20, hy + 20]];
+    punkte.sort(function (u, w) { return (w === sel) - (u === sel) || (!!w.a) - (!!u.a); });
+    function frei(r) { for (var j = 0; j < belegt.length; j++) { var o = belegt[j]; if (r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]) return false; } return true; }
     for (i = 0; i < punkte.length; i++) {
       var q = punkte[i], p = px(q.lat, q.lon, Z), x = p.x - x0, y = p.y - y0;
       if (x < -20 || y < -20 || x > b + 20 || y > hoehe + 20) continue;
-      var links = x < hx - 4, an = q === sel, weit = Math.sqrt((x - hx) * (x - hx) + (y - hy) * (y - hy)) > 42;
-      var zahl = an || (!sel && (q.a || weit)); // nahe am Haus nur Punkt, sonst überlappen die Zahlen
+      var links = x < hx - 4, an = q === sel, bw = (an ? q.name.length * 7 + 22 : 0) + 58;
+      var box = links ? [x - 10 - bw, y - 10, x + 6, y + 10] : [x - 6, y - 10, x + 10 + bw, y + 10];
+      var zahl = an || (!sel && (q.a || frei(box)));
+      if (zahl) belegt.push(box);
       h += '<div class="ag-pt' + (q.a ? " ag-mit" : "") + (an ? " ag-an" : "") + (sel && !an ? " ag-blass" : "") + '" style="left:' + Math.round(x) + "px;top:" + Math.round(y) + 'px"' + (q.a ? ' data-id="' + esc(q.a.id) + '"' : "") + '><i></i>' +
         (zahl ? '<b class="' + (links ? "ag-l" : "ag-r") + '">' + (an ? esc(q.name) + " · " : "") + kmText(q.km) + "</b>" : "") +
         (an ? '<span class="ag-pin">' + svgMarkt(q.icon, 34) + "</span>" : "") + "</div>";
     }
     h += '<div class="ag-haus" style="left:' + Math.round(hx - 15) + "px;top:" + Math.round(hy - 15) + 'px"><svg width="18" height="18" viewBox="0 0 48 48"><use href="#i-home" xlink:href="#i-home"/></svg></div>';
-    if (sel) h += '<div class="ag-alle" data-id="' + esc(sel.a.id) + '">Alle Märkte</div>';
+    if (sel) h += '<div class="ag-alle" data-id="' + esc(sel.a.id) + '">Übersicht</div>';
     return h;
   }
   function zeichnen() {
