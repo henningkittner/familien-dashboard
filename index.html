@@ -3454,8 +3454,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ag-chip { position: absolute; top: -13px; right: 16px; background: #1b2433; font-size: 11.5px; color: #30d158; border: 1px solid #30d158; border-radius: 20px; padding: 2px 9px; }
   .ag-kopf { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .ag-logo { width: 56px; height: 56px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; -webkit-flex: none; flex: none; box-sizing: border-box; }
-  .ag-logo-o { background: none; border: 0; overflow: hidden; } .ag-orig { display: block; width: 100%; height: 100%; border-radius: 13px; }
-  .ag-pin .ag-orig { border-radius: 9px; }
+  .ag-logo-o { background: none; border: 0; overflow: hidden; width: auto; } .ag-orig { display: block; border-radius: 12px; }
+  .ag-viele .ag-logo-o { width: auto; } .ag-viele .ag-orig { height: 46px; width: auto; }
+  .ag-pin .ag-orig { border-radius: 8px; } .ag-pt .ag-pin { width: auto; height: auto; left: 0; padding: 0; -webkit-transform: translateX(-50%); transform: translateX(-50%); } .ag-pt .ag-pin-s { left: 50%; margin-left: -6px; }
   .ag-mitte { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; } .ag-links { -webkit-flex: 1; flex: 1; min-width: 0; }
   .ag-bild { -webkit-flex: none; flex: none; width: 104px; height: 104px; object-fit: contain; background: #fff; border-radius: 12px; margin-left: 12px; padding: 4px; box-sizing: border-box; }
   .ag-viele .ag-bild { width: 84px; height: 84px; }
@@ -3626,9 +3627,10 @@ window.MIT_ANGEBOTE = true;
 
   // ---- Zeichnen ----
   // Henning 3.12.: Original-Logos (von kaufDA, quadratisch zugeschnitten in logos/); sonst eigenes Symbol
-  var LOGOS = { lidl: 1, edeka: 1, aldi: 1, orterer: 1, norma: 1, penny: 1, netto: 1, rewe: 1, hit: 1, metro: 1 };
+  // Wert = Seitenverhältnis (Breite/Höhe); breite Logos bekommen eine breitere Kachel (Henning 3.12.)
+  var LOGOS = { lidl: 1.01, edeka: 1, aldi: 1, orterer: 1.08, norma: 2.1, penny: 1.01, netto: 2.05, rewe: 2.1, hit: 2.03, metro: 1 };
   function logoMarkt(k, g) {
-    if (LOGOS[k]) return '<img class="ag-orig" src="logos/' + k + '.png" width="' + g + '" height="' + g + '" alt="">';
+    if (LOGOS[k]) return '<img class="ag-orig" src="logos/' + k + '.png" width="' + Math.round(g * LOGOS[k]) + '" height="' + g + '" alt="">';
     return svgMarkt(k, Math.round(g * .72));
   }
   function svgMarkt(k, g) { return '<svg width="' + g + '" height="' + g + '" viewBox="0 0 48 48"><use href="#m-' + k + '" xlink:href="#m-' + k + '"/></svg>'; }
