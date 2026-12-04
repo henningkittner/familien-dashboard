@@ -3717,15 +3717,19 @@ window.MIT_ANGEBOTE = true;
     if (o.type === "offer" && o.products) { l.push(o); return; }
     for (var k in o) if (o.hasOwnProperty(k)) sammle(o[k], l);
   }
+  var diag3 = "";
   function ausHash3() {
-    var m = location.hash.match(/[#&]ang3=([^&]*)/); if (!m || !window.fflate) return null;
+    var m = location.hash.match(/[#&]ang3=([^&]*)/); diag3 = "ang3: " + (m ? m[1].length + " Zeichen, Anfang " + m[1].slice(0, 12) : "fehlt") + (window.fflate ? "" : ", fflate fehlt");
+    if (!m || !window.fflate) return null;
     var b = atob(decodeURIComponent(m[1]).replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/")), u = new Uint8Array(b.length), i;
     for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     var texte = [];
     if (u[0] === 0x1f && u[1] === 0x8b) texte.push(fflate.strFromU8(fflate.gunzipSync(u)));
     else { var z = fflate.unzipSync(u); for (var n in z) if (z.hasOwnProperty(n) && !/__MACOSX|\/$/.test(n)) texte.push(fflate.strFromU8(z[n])); }
     var roh = [], l = [], ids = {}, dopp = {};
-    for (i = 0; i < texte.length; i++) { try { sammle(JSON.parse(texte[i]), roh); } catch (e) {} }
+    diag3 += ", Dateien " + texte.length + (texte[0] ? ", Text " + texte[0].length + " " + texte[0].slice(0, 30) : "");
+    for (i = 0; i < texte.length; i++) { try { sammle(JSON.parse(texte[i]), roh); } catch (e) { diag3 += ", JSON: " + e.message; } }
+    diag3 += ", Angebote " + roh.length;
     for (i = 0; i < roh.length; i++) {
       var a = null; try { a = angebotAusJson(roh[i]); } catch (e) {}
       if (!a || ids[a.id]) continue;
@@ -4003,7 +4007,7 @@ window.MIT_ANGEBOTE = true;
       }
       if (mk.length < 2) h += '<div class="ag2-hinweis">Tipp: In Top-Deals oder einem Bereich ein Angebot antippen, dann landet es mit ★ hier. Das rote Badge am Icon zählt deine Favoriten im Angebot.</div>';
       h += '</div><div class="ag-map"></div>';
-    } else if (!d2) h += '<div class="ag-leer">Noch keine Prospekte geladen. Kurzbefehl „Angebote alle“ starten.</div>';
+    } else if (!d2) h += '<div class="ag-leer">Noch keine Prospekte geladen. Kurzbefehl „Angebote alle“ starten.' + (diag3 ? '<br><small style="color:#ff9f0a">' + esc(diag3) + '</small>' : '') + '</div>';
     else if (!liste.length) h += '<div class="ag-leer">Gerade keine Angebote in diesem Bereich.</div>';
     else { h += '<div class="ag2-grid">'; for (i = seite * PRO_SEITE; i < liste.length && i < (seite + 1) * PRO_SEITE; i++) h += kachel2(liste[i]); h += "</div>"; }
     el.innerHTML = h;
@@ -4044,7 +4048,7 @@ window.MIT_ANGEBOTE = true;
         var neu2 = ausHash2(); if (neu2) { schreib(SPEICHER2, JSON.stringify(neu2)); schreib(KENNUNG2, kennung); }
       }
       if (/[#&]ang3=/.test(location.hash) && lies(KENNUNG2) !== kennung) {
-        var neu3 = ausHash3(); if (neu3) { schreib(SPEICHER2, JSON.stringify(neu3)); schreib(KENNUNG2, kennung); }
+        var neu3 = null; try { neu3 = ausHash3(); } catch (e) { diag3 += ", Fehler: " + e.message; } if (neu3) { schreib(SPEICHER2, JSON.stringify(neu3)); schreib(KENNUNG2, kennung); }
       }
     } catch (e) {}
     if (/[?&]angtest=1/.test(location.search) && !laden()) schreib(SPEICHER, JSON.stringify(TEST()));
