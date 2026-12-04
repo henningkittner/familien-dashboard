@@ -2096,6 +2096,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var g = spuelmaschine();
     if (!g) { stand = null; return; }
     pause = Math.max(pause, lies(PAUSE) || 0); // Pause gilt für alle offenen Safari-Tabs
+    // Henning 4.12.: Retry-After war fast ein ganzer Tag → Spülmaschine morgens unsichtbar. Höchstens 1 Std warten, dann neu versuchen.
+    if (pause - Date.now() > 61 * 60000) { pause = 0; schreib(PAUSE, 0); }
     if (Date.now() < pause) { timer = setTimeout(abfragen, pause - Date.now() + 1000); return; }
     // Henning 3.12.: Tageslimit (1000) war erreicht – jeder offene Safari-Tab fragte selbst ab. Jetzt teilen sich alle Tabs
     // die Abfrage: Hat ein anderer Tab gerade frisch gefragt, nur dessen Ergebnis übernehmen.
@@ -2104,7 +2106,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     holen("/api/homeappliances/" + g.haId + "/status", function (st, j, fehler) {
       var neu = { zeit: Date.now(), fehler: null };
       if (st === 429) { // Limit: Pause so lange, wie Home Connect sagt (sonst 1 Std), alter Stand bleibt
-        pause = Date.now() + Math.max(letzteWartezeit * 1000, 60 * 60000); schreib(PAUSE, pause);
+        pause = Date.now() + Math.min(Math.max(letzteWartezeit * 1000, 15 * 60000), 60 * 60000); schreib(PAUSE, pause);
         var p = new Date(pause), alt = lies(STAND) || {};
         alt.fehler = "Tageslimit, wieder ab " + p.getHours() + ":" + ("0" + p.getMinutes()).slice(-2); alt.zeit = alt.zeit || Date.now();
         stand = alt; schreib(STAND, stand); naechste(); return;
@@ -2134,6 +2136,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   var LAUF = "spuel_lauf_v1", LAEUFE = "spuel_laeufe_v1";
   function merkeLauf(neu) {
     var l = lies(LAUF), jetzt = Date.now();
+    // alter Lauf hängt noch (z. B. Tageslimit: Ende nie gesehen) → mit Soll-Ende abschließen (Henning 4.12.)
+    if (l && l.start && jetzt - l.start > 6 * 3600000 && l.endeSoll && l.endeSoll < jetzt - 30 * 60000) {
+      var al = lies(LAEUFE) || []; al.push({ start: l.start, ende: l.endeSoll, prog: l.prog || "", key: l.key || "" });
+      while (al.length > 60) al.shift();
+      schreib(LAEUFE, al); try { localStorage.removeItem(LAUF); } catch (e) {} l = null;
+    }
     if (neu.laeuft) {
       if (neu.zustand === "DelayedStart") return;
       if (!l) {
@@ -2158,13 +2166,20 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   // für die Solar-Tageskurve: abgeschlossene Spülgänge + der laufende (ende = jetzt, laeuft = true)
   window.SpuelLaeufe = function () {
     var a = (lies(LAEUFE) || []).slice(), l = lies(LAUF);
-    if (l && l.start) a.push({ start: l.start, ende: Date.now(), prog: l.prog || "", key: l.key || "", laeuft: true });
+    if (l && l.start) {
+      if (Date.now() - l.start > 6 * 3600000 && l.endeSoll && l.endeSoll < Date.now()) a.push({ start: l.start, ende: l.endeSoll, prog: l.prog || "", key: l.key || "" });
+      else a.push({ start: l.start, ende: Date.now(), prog: l.prog || "", key: l.key || "", laeuft: true });
+    }
     return a;
   };
   function naechste() { if (window.SpuelGeaendert) try { window.SpuelGeaendert(); } catch (e) {} clearTimeout(timer); timer = setTimeout(abfragen, (stand && stand.laeuft ? 2 : 5) * 60000); }
   window.Spuel = function () {
     var s = stand || lies(STAND);
-    if (!s || !spuelmaschine() || Date.now() - s.zeit > 30 * 60000) return null; // zu alt: nichts behaupten
+    if (!s || !spuelmaschine()) return null;
+    if (Date.now() - s.zeit > 30 * 60000) { // zu alt: nichts behaupten, aber sagen, warum (Henning 4.12.)
+      var p = lies(PAUSE) || 0;
+      return { zeit: s.zeit, fehler: s.fehler || (Date.now() < p ? "Pause" : "keine aktuellen Daten") };
+    }
     return s;
   };
   window.SpuelNeu = abfragen;
