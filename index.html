@@ -3775,6 +3775,7 @@ window.MIT_ANGEBOTE = true;
   var NONFOOD = /heizkissen|massage|kochgeschirr|\btopf\b|t(ö|oe)pfe|pfanne|organizer|sch(ä|ae)lchen|schalen\b|messer|teller|tasse|ger(ä|ae)t|elektr|lampe|leuchte|silvercrest|sanitas|medisana|silit|wmf|tefal|ernesto|livarno|parkside|crivit|esmara|lupilu|pepperts|auriol|meradiso|tronic|deckel|plissee|lichtblick|vorhang|teppich|kissen|bettw(ä|ae)sche|handtuch|socken|jacke|hose\b|shirt|schuhe/;
   function nonfood(a) {
     if (a.preis > 50) return true;
+    if (a.k1 && !/^(Lebensmittel und Getränke|Drogerie und Haushalt|Tierbedarf und Tierfutter)$/.test(a.k1)) return true; // wie Muster B12
     if (/^Drogerie/.test(a.k1) && /Haushaltsartikel/.test(a.k4)) return true;
     return NONFOOD.test((a.marke + " " + a.name + " " + a.besch).toLowerCase());
   }
