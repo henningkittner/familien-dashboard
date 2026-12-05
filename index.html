@@ -4080,7 +4080,7 @@ window.MIT_ANGEBOTE = true;
     } else if (laden && laden.name === "Orterer") {
       h += '<div class="ag2-flyer"><img src="' + esc(ortererBild()) + '" alt="Orterer Angebote"></div>';
     } else if (!d2) h += '<div class="ag-leer">Noch keine Prospekte geladen. Kurzbefehl „Angebote alle“ starten.' + (diag3 ? '<br><small style="color:#ff9f0a">' + esc(diag3) + '</small>' : '') + '</div>';
-    else if (!liste.length) h += '<div class="ag-leer">Gerade keine Angebote von ' + esc(name) + '. Steht der Laden im Kurzbefehl?</div>';
+    else if (!liste.length) h += '<div class="ag-leer">Gerade keine Angebote von ' + esc(name) + '. Steht der Laden im Kurzbefehl?' + (diag3 ? '<br><small style="color:#ff9f0a">' + esc(diag3) + '</small>' : '') + '</div>';
     else { h += '<div class="ag2-grid">'; for (i = seite * PRO_SEITE; i < liste.length && i < (seite + 1) * PRO_SEITE; i++) h += kachel2(liste[i]); h += "</div>"; }
     el.innerHTML = h;
     var map = el.querySelector(".ag-map");
@@ -4120,7 +4120,7 @@ window.MIT_ANGEBOTE = true;
         var neu2 = ausHash2(); if (neu2) { schreib(SPEICHER2, JSON.stringify(neu2)); schreib(KENNUNG2, kennung); }
       }
       if (/[#&]ang3=/.test(location.hash) && lies(KENNUNG2) !== kennung) {
-        var neu3 = null; try { neu3 = ausHash3(); } catch (e) { diag3 += ", Fehler: " + e.message; } if (neu3) { schreib(SPEICHER2, JSON.stringify(neu3)); schreib(KENNUNG2, kennung); }
+        var neu3 = null; try { neu3 = ausHash3(); } catch (e) { diag3 += ", Fehler: " + e.message; } if (neu3) { schreib(SPEICHER2, JSON.stringify(neu3)); schreib(KENNUNG2, kennung); diag3 += lies(KENNUNG2) === kennung ? ", gespeichert" : ", Speichern fehlgeschlagen"; } else diag3 += ", nichts übernommen";
       }
     } catch (e) {}
     if (/[?&]angtest=1/.test(location.search) && !laden()) schreib(SPEICHER, JSON.stringify(TEST()));
