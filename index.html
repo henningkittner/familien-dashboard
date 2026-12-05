@@ -4165,7 +4165,8 @@ window.MIT_ANGEBOTE = true;
   function merken(begriff, weg) {
     begriff = String(begriff || "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "").slice(0, 60); if (!begriff) return;
     var w = wartet(); w.push({ t: begriff, weg: !!weg, z: Date.now() }); schreib(WARTET, JSON.stringify(w));
-    issue((weg ? "Favorit entfernen: " : "Favorit: ") + begriff); zeichnen();
+    // Henning 6.12.: GitHubs Issue-Seite geht im iOS-15-Safari nicht → Kurzbefehl „Favorit“ schickt es an GitHub („-“ davor = entfernen)
+    zeichnen(); location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent("Favorit") + "&input=text&text=" + encodeURIComponent((weg ? "-" : "") + begriff);
   }
   function kachel3(a) {
     return '<div class="ag3-k" style="border-top-color:' + farbe(a.markt.name) + '"><div class="ag3-b">' + (bildUrl(a) ? '<img src="' + esc(bildUrl(a)) + '" alt="">' : "") + "</div>" +
@@ -4198,7 +4199,7 @@ window.MIT_ANGEBOTE = true;
         '</small><b class="ag3-x" data-weg3="' + esc(f.t) + '">✕</b></div>';
       if (f.angebote.length) { h += '<div class="ag3-reihe">'; for (j = 0; j < f.angebote.length && j < 12; j++) h += kachel3(f.angebote[j]); h += "</div>"; }
     }
-    if (!fl.length) h += '<div class="ag2-hinweis">Tipp: Oben ein Produkt eintippen und „Merken“. Beim ersten Mal musst du in Safari bei GitHub angemeldet sein.</div>';
+    if (!fl.length) h += '<div class="ag2-hinweis">Tipp: Oben ein Produkt eintippen und „Merken“. Das startet kurz den Kurzbefehl „Favorit“.</div>';
     h += "</div>";
     el.innerHTML = h;
     var li = el.querySelector(".ag3-liste"); if (li) li.style.height = Math.max(240, (window.innerHeight || 768) - li.getBoundingClientRect().top - 14) + "px";
