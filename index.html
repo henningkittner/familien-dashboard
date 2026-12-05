@@ -2114,12 +2114,13 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (st !== 200 || !j || !j.data) {
         neu.fehler = fehler || (j && j.error && (j.error.description || j.error.key)) || "Fehler " + st;
         if (j && j.error && /offline|Disconnected/i.test(j.error.key || "")) { neu.fehler = null; neu.zustand = "Offline"; }
+        if (neu.zustand === "Offline") endeErkannt(neu, s0);
         stand = neu; schreib(STAND, stand); if (neu.zustand === "Offline") merkeLauf(neu); naechste(); return;
       }
       var s = j.data.status || [], op = wert(s, "BSH.Common.Status.OperationState"), tuer = wert(s, "BSH.Common.Status.DoorState");
       neu.zustand = kurz(op && op.value); neu.tuer = kurz(tuer && tuer.value) === "Open";
       neu.laeuft = /^(Run|DelayedStart|Pause|ActionRequired)$/.test(neu.zustand); neu.fertig = neu.zustand === "Finished";
-      if (!neu.laeuft) { stand = neu; schreib(STAND, stand); merkeLauf(neu); naechste(); return; }
+      if (!neu.laeuft) { endeErkannt(neu, s0); stand = neu; schreib(STAND, stand); merkeLauf(neu); naechste(); return; }
       holen("/api/homeappliances/" + g.haId + "/programs/active", function (st2, j2) {
         var o = j2 && j2.data && j2.data.options || [], rest = wert(o, "BSH.Common.Option.RemainingProgramTime"), pr = wert(o, "BSH.Common.Option.ProgramProgress"), start = wert(o, "BSH.Common.Option.StartInRelative");
         if (rest && rest.value != null) neu.ende = Date.now() + rest.value * 1000;
@@ -2133,7 +2134,16 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   /* Spülgänge merken (Henning 2.12., Solar-Tageskurve Entwurf B): Start, Ende, Programm.
      Start: erstes Mal „läuft“ gesehen, mit Fortschritt + Restzeit zurückgerechnet (Abfrage nur alle 5 Min). */
-  var LAUF = "spuel_lauf_v1", LAEUFE = "spuel_laeufe_v1";
+  var LAUF = "spuel_lauf_v1", LAEUFE = "spuel_laeufe_v1", ENDE = "spuel_fertig_v1";
+  /* Henning 5.12.: „Fertig“-Popup kam nicht. „Finished“ steht oft nur kurz da (danach schaltet sie sich aus oder meldet
+     „Ready“), und zwischen zwei Abfragen liegen 2–5 Min. Darum: Lief eben noch ein Programm und jetzt nicht mehr
+     (und die Tür ist zu) → als fertig merken. Finished → Ready heißt dagegen: Tür war zwischendurch offen = ausgeräumt. */
+  function endeErkannt(neu, vorher) {
+    var l = lies(LAUF);
+    if (vorher && vorher.fertig && neu.zustand === "Ready") neu.ausgeraeumt = true;
+    if (!l || !l.start || Date.now() - l.start > 6 * 3600000 || neu.tuer) return;
+    schreib(ENDE, { zeit: Date.now(), prog: l.prog || "" });
+  }
   function merkeLauf(neu) {
     var l = lies(LAUF), jetzt = Date.now();
     // alter Lauf hängt noch (z. B. Tageslimit: Ende nie gesehen) → mit Soll-Ende abschließen (Henning 4.12.)
@@ -3545,6 +3555,7 @@ window.MIT_ANGEBOTE = true;
     ["edeka", "EDEKA", "Kapellenstraße 21, 82008 Unterhaching", 48.06616, 11.62225, /^edeka/i],
     ["lidl", "Lidl", "Biberger Straße 64, 82008 Unterhaching", 48.06750, 11.61939, /^lidl/i],
     ["aldi", "ALDI SÜD", "Biberger Straße 66, 82008 Unterhaching", 48.06799, 11.61973, /^aldi/i],
+    ["dm", "dm", "Biberger Straße 64, 82008 Unterhaching", 48.06777, 11.61956, /^dm/i], // Henning 4.12.
     ["getraenke", "Orterer", "Münchner Straße 107, 82008 Unterhaching", 48.07192, 11.60573, /orterer/i],
     ["norma", "Norma", "Münchner Straße 113, 82008 Unterhaching", 48.07253, 11.60509, /^norma/i],
     ["penny", "Penny", "Lindenring 3, 82024 Taufkirchen", 48.05317, 11.60672, /^penny/i],
@@ -3555,7 +3566,7 @@ window.MIT_ANGEBOTE = true;
     ["getraenke", "Getränke City", "Säbener Straße 173, 81545 München", 48.09512, 11.57352, /hofmeier|getr(ä|ae)nke ?city/i]
   ];
   // Henning 3.12.: jeder Markt eine eigene Farbe (Punkt auf der Karte + Oberkante der Angebotskarte)
-  var FARBE = { "EDEKA": "#ffd60a", "Lidl": "#0a84ff", "ALDI SÜD": "#64d2ff", "Orterer": "#30d158", "Norma": "#ff453a", "Penny": "#ff8fa3",
+  var FARBE = { "EDEKA": "#ffd60a", "Lidl": "#0a84ff", "ALDI SÜD": "#64d2ff", "dm": "#ff9f0a", "Orterer": "#30d158", "Norma": "#ff453a", "Penny": "#ff8fa3",
     "Netto": "#a8e063", "REWE": "#e0533d", "HIT": "#7d7aff", "METRO": "#b8a07e", "Getränke City": "#40c8e0" };
   function farbe(name) { return FARBE[name] || "#ff9f0a"; }
   var TAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -3712,6 +3723,25 @@ window.MIT_ANGEBOTE = true;
     a.name = p.name || ""; a.marke = p.brandName || ""; a.besch = String(desc).slice(0, 80).replace(/\n|\n/g, " ");
     return a;
   }
+  // Henning 4.12.: dm hat einen „dynamischen“ Prospekt ohne Seiten-JSON → Angebote aus der Geschäftsseite (HTML) lesen
+  function angebotAusSeite(z) {
+    var pfade = /"categoryPaths":\[\[((?:\{"id":"[^"]*","name":"[^"]*"\},?)*)\]/.exec(z), kat = [];
+    if (pfade) { var r = /"name":"([^"]*)"/g, m; while ((m = r.exec(pfade[1]))) kat.push(m[1]); }
+    var preis = zahlFeld(z, "mainPrice"), statt = zahlFeld(z, "secondaryPrice"), idm = /\}\},"id":"([0-9a-f-]{36})"/.exec(z);
+    if (!(preis > 0)) return null;
+    var bm = /"normal":"(https:\/\/content-media\.bonial\.biz\/[^"]+)"/.exec(z);
+    return { id: idm ? idm[1] : feld(z, "title") + preis, haendler: feld(z, "publisherName"), name: feld(z, "title"), marke: feld(z, "brand"),
+      besch: feld(z, "description").replace(/\n/g, " ").slice(0, 80), k1: kat[0] || "", k3: kat[2] || "", k4: kat[3] || "",
+      preis: preis, statt: statt > preis ? statt : null, von: zeitKaufda(feld(z, "validFrom")), bis: zeitKaufda(feld(z, "validUntil")),
+      bild: bm ? bm[1] : null };
+  }
+  function lies3(t, roh, seite) {
+    try { sammle(JSON.parse(t), roh); return; } catch (e) {}
+    var z = t.split(/\n/), i;
+    for (i = 0; i < z.length; i++) if (z[i].charAt(0) === "{") { try { sammle(JSON.parse(z[i]), roh); } catch (e) {} }
+    var re = /\{"type":"OFFER",[\s\S]*?"currencyCode":"EUR"\}/g, m;
+    while ((m = re.exec(t))) { var a = null; try { a = angebotAusSeite(m[0]); } catch (e) {} if (a) seite.push(a); }
+  }
   function sammle(o, l) {
     if (!o || typeof o !== "object") return;
     if (o.type === "offer" && o.products) { l.push(o); return; }
@@ -3728,10 +3758,14 @@ window.MIT_ANGEBOTE = true;
     else { var z = fflate.unzipSync(u); for (var n in z) if (z.hasOwnProperty(n) && !/__MACOSX|\/$/.test(n)) texte.push(fflate.strFromU8(z[n])); }
     var roh = [], l = [], ids = {}, dopp = {};
     diag3 += ", Dateien " + texte.length + (texte[0] ? ", Text " + texte[0].length + " " + texte[0].slice(0, 30) : "");
-    for (i = 0; i < texte.length; i++) { try { sammle(JSON.parse(texte[i]), roh); } catch (e) { diag3 += ", JSON: " + e.message; } }
-    diag3 += ", Angebote " + roh.length;
-    for (i = 0; i < roh.length; i++) {
-      var a = null; try { a = angebotAusJson(roh[i]); } catch (e) {}
+    var seite = [];
+    for (i = 0; i < texte.length; i++) lies3(texte[i], roh, seite);
+    diag3 += ", Angebote " + roh.length + " + " + seite.length;
+    var alle = [];
+    for (i = 0; i < roh.length; i++) { try { alle.push(angebotAusJson(roh[i])); } catch (e) {} }
+    alle = alle.concat(seite);
+    for (i = 0; i < alle.length; i++) {
+      var a = alle[i];
       if (!a || ids[a.id]) continue;
       var sch = a.haendler + "|" + a.marke + "|" + a.name + "|" + a.preis;
       if (dopp[sch]) continue; ids[a.id] = dopp[sch] = 1; l.push(a);
@@ -3844,7 +3878,7 @@ window.MIT_ANGEBOTE = true;
   // ---- Zeichnen ----
   // Henning 3.12.: Original-Logos (von kaufDA, quadratisch zugeschnitten in logos/); sonst eigenes Symbol
   // Wert = Seitenverhältnis (Breite/Höhe); breite Logos bekommen eine breitere Kachel (Henning 3.12.)
-  var LOGOS = { lidl: 1.01, edeka: 1, aldi: 1, orterer: 1.08, norma: 2.1, penny: 1.01, netto: 2.05, rewe: 2.1, hit: 2.03, metro: 1 };
+  var LOGOS = { lidl: 1.01, edeka: 1, aldi: 1, dm: 1.43, orterer: 1.08, norma: 2.1, penny: 1.01, netto: 2.05, rewe: 2.1, hit: 2.03, metro: 1 };
   function logoMarkt(k, g) {
     if (LOGOS[k]) return '<img class="ag-orig" src="logos/' + k + '.png" width="' + Math.round(g * LOGOS[k]) + '" height="' + g + '" alt="">';
     return svgMarkt(k, Math.round(g * .72));
@@ -4245,8 +4279,11 @@ window.MIT_ANGEBOTE = true;
     if (TEST === "spuel" || TEST === "spuelerinnerung") S = { fertig: true, programm: "Eco 50°", zeit: Date.now() };
     // Henning 3.12.: Nach „Fertig“ schaltet sich die Spülmaschine von selbst aus (Offline/Inactive) – das heißt nicht,
     // dass sie ausgeräumt wurde. Erledigt ist sie erst bei Tür auf, „Ready“ (Tür war offen) oder neuem Programm.
+    // Henning 5.12.: Ende eines Laufs (homeconnect.js merkt es in spuel_fertig_v1), auch wenn „Finished“ nie zu sehen war
+    var E = null; try { E = JSON.parse(localStorage.getItem("spuel_fertig_v1")); } catch (e) {}
+    if (E && E.zeit > (m.spuelEnde || 0) && !(S && (S.laeuft || S.tuer))) { m.spuelEnde = E.zeit; m.spuelOffen = true; m.spuelProg = E.prog || ""; m.spuelWeg = false; m.spuelSeit = E.zeit; schreib(m); }
     if (S && S.fertig) { if (!m.spuelOffen || (S.programm && m.spuelProg !== S.programm)) { m.spuelOffen = true; m.spuelProg = S.programm || ""; schreib(m); } }
-    else if (S && (S.laeuft || S.tuer || S.zustand === "Ready")) {
+    else if (S && (S.laeuft || S.tuer || S.ausgeraeumt)) {
       if (m.spuelWeg || m.spuelSeit || m.spuelOffen) { m.spuelWeg = false; m.spuelSeit = 0; m.spuelOffen = false; schreib(m); } return null; // neue Runde: wieder zeigen dürfen
     }
     if (!m.spuelOffen && !(S && S.fertig)) return null;
