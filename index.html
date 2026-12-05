@@ -1693,6 +1693,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (S.laeuft) {
         var sonne = o.leer || o.akku == null ? null : o.fuell; // Anteil des ganzen Programms, den Akku + Sonne decken
         o.laeuft = true; o.ok = false;
+        // Henning 5.12.: Verbrauch einblenden – Home Connect misst keinen Strom, daher Bosch-Programmwert
+        var pk = (S.key || "") + " " + (S.programm || ""); o.verbrauch = null;
+        for (var q = 0; q < SPUEL_KWH.length; q++) if (SPUEL_KWH[q][0].test(pk)) { o.verbrauch = "Verbrauch ca. " + kwhT(SPUEL_KWH[q][1]); break; }
         o.fuell = S.prozent != null ? Math.max(0.03, S.prozent / 100) : 0.5;
         // Henning 2.12. (Entwurf A): Grün schließt an Blau an = so weit tragen Akku/Sonne den Rest, danach grau = Netz
         o.gruen = sonne == null || S.zustand !== "Run" ? null : Math.min(1, o.fuell + sonne);
@@ -1725,7 +1728,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraeteE(d) {
     var st = geraeteStand(d); if (!st) return "";
     var h = '<div class="sg-reihe">';
-    for (var i = 0; i < st.length; i++) h += '<div class="sg-k' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 64) + '<div><div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + st[i].txt + "</div></div></div>";
+    for (var i = 0; i < st.length; i++) h += '<div class="sg-k' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 64) + '<div><div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + st[i].txt + (st[i].verbrauch ? "<br>" + st[i].verbrauch : "") + "</div></div></div>";
     h += "</div>";
     if (GERAET_OFFEN >= 0 && st[GERAET_OFFEN]) h += geraetInfo(st[GERAET_OFFEN]);
     return h;
@@ -1737,7 +1740,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   function geraeteOben(d) {
     var st = geraeteListe(d), h = '<div class="sg-oben">';
-    for (var i = 0; i < st.length; i++) h += '<div class="sg-o' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 70) + '<div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + (st[i].leer && !st[i].hc ? "" : st[i].txt) + "</div></div>";
+    for (var i = 0; i < st.length; i++) h += '<div class="sg-o' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 70) + '<div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + (st[i].leer && !st[i].hc ? "" : st[i].txt) + (st[i].verbrauch ? "<br>" + st[i].verbrauch : "") + "</div></div>";
     return h + "</div>";
   }
   function geraetOffen(d) { var st = geraeteStand(d); return GERAET_OFFEN >= 0 && st && st[GERAET_OFFEN] ? geraetInfo(st[GERAET_OFFEN]) : ""; }
@@ -1766,7 +1769,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (st) for (i = 0; i < st.length; i++) if (st[i].ok || st[i].laeuft || st[i].fertig) eins = true;
     if (st && (sonne || eins)) {
       h = '<div class="aod-ger-reihe">';
-      for (i = 0; i < st.length; i++) h += '<div class="aod-ger' + (st[i].ok ? " aod-ger-ok" : "") + '">' + ring(st[i], 46) + '<div><div class="aod-ger-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="aod-ger-t">' + (st[i].ok ? "Jetzt " + st[i].g.verb : st[i].txt) + "</div></div></div>";
+      for (i = 0; i < st.length; i++) h += '<div class="aod-ger' + (st[i].ok ? " aod-ger-ok" : "") + '">' + ring(st[i], 46) + '<div><div class="aod-ger-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="aod-ger-t">' + (st[i].ok ? "Jetzt " + st[i].g.verb : st[i].txt) + (st[i].verbrauch ? "<br>" + st[i].verbrauch : "") + "</div></div></div>";
       h += "</div>";
     }
     if (el2.innerHTML !== h) el2.innerHTML = h;
@@ -2483,7 +2486,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:170px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:170px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + (s.st[i].verbrauch ? "<br>" + esc(s.st[i].verbrauch) : "") + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
@@ -3492,6 +3495,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ag2-leiste { display: -webkit-flex; display: flex; margin: 0 -3px 12px; }
   .ag2-r { position: relative; -webkit-flex: 1; flex: 1; min-width: 0; margin: 0 3px; height: 70px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .ag2-r span { display: block; font-size: 10.5px; line-height: 1.12; color: #b9c4d6; margin-top: 2px; padding: 0 2px; } .ag2-r.an { background: rgba(255,255,255,.13); border-width: 2px; padding-top: 6px; } .ag2-r.an span { color: #fff; }
+  .ag2-rl { display: block; height: 30px; line-height: 30px; } .ag2-rl .ag2-lg { display: inline-block; margin: 0; vertical-align: middle; border-radius: 5px; max-width: 100%; -o-object-fit: contain; object-fit: contain; } .ag2-rl .ag2-lgt { font-size: 12px; color: #fff; }
+  .ag2-flyer { height: 600px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; background: #fff; } .ag2-flyer img { width: 100%; display: block; }
   .ag2-r i { position: absolute; right: -5px; top: -7px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; background: #ff453a; color: #fff; font-size: 11.5px; font-weight: 600; font-style: normal; padding: 0 5px; box-sizing: border-box; box-shadow: 0 0 0 2px #10151d; }
   .ag2-grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -5px; }
   .ag2-k { position: relative; width: -webkit-calc(25% - 10px); width: calc(25% - 10px); margin: 0 5px 10px; height: 252px; background: #1b2433; border-radius: 14px; border-top: 3px solid #ff9f0a; padding: 9px 11px; box-sizing: border-box; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -3555,7 +3560,13 @@ window.MIT_ANGEBOTE = true;
     ["edeka", "EDEKA", "Kapellenstraße 21, 82008 Unterhaching", 48.06616, 11.62225, /^edeka/i],
     ["lidl", "Lidl", "Biberger Straße 64, 82008 Unterhaching", 48.06750, 11.61939, /^lidl/i],
     ["aldi", "ALDI SÜD", "Biberger Straße 66, 82008 Unterhaching", 48.06799, 11.61973, /^aldi/i],
-    ["getraenke", "Orterer", "Münchner Straße 107, 82008 Unterhaching", 48.07192, 11.60573, /orterer/i],
+    ["dm", "dm", "Biberger Straße 64, 82008 Unterhaching", 48.06777, 11.61956, /^dm/i], // Henning 4.12.
+    ["aldi", "ALDI SÜD", "Kirchlandweg 3, 82008 Unterhaching", 48.05941, 11.63390, /^aldi/i], // Henning 5.12.: Ottobrunner Str.
+    ["dm", "dm", "Kirchlandweg 1, 82008 Unterhaching", 48.05942, 11.63317, /^dm/i],
+    ["aldi", "ALDI SÜD", "Grünwalder Weg 30, 82008 Unterhaching", 48.05689, 11.60371, /^aldi/i],
+    ["lidl", "Lidl", "Grünwalder Weg, 82008 Unterhaching", 48.05677, 11.60849, /^lidl/i],
+    ["dm", "dm", "Grünwalder Weg 22, 82008 Unterhaching", 48.05677, 11.60525, /^dm/i],
+    ["orterer", "Orterer", "Grünwalder Weg 36, 82008 Unterhaching", 48.05683, 11.60136, /orterer/i],
     ["norma", "Norma", "Münchner Straße 113, 82008 Unterhaching", 48.07253, 11.60509, /^norma/i],
     ["penny", "Penny", "Lindenring 3, 82024 Taufkirchen", 48.05317, 11.60672, /^penny/i],
     ["netto", "Netto", "Parkstraße 23, 82008 Unterhaching", 48.07977, 11.60640, /^netto/i],
@@ -3565,7 +3576,7 @@ window.MIT_ANGEBOTE = true;
     ["getraenke", "Getränke City", "Säbener Straße 173, 81545 München", 48.09512, 11.57352, /hofmeier|getr(ä|ae)nke ?city/i]
   ];
   // Henning 3.12.: jeder Markt eine eigene Farbe (Punkt auf der Karte + Oberkante der Angebotskarte)
-  var FARBE = { "EDEKA": "#ffd60a", "Lidl": "#0a84ff", "ALDI SÜD": "#64d2ff", "Orterer": "#30d158", "Norma": "#ff453a", "Penny": "#ff8fa3",
+  var FARBE = { "EDEKA": "#ffd60a", "Lidl": "#0a84ff", "ALDI SÜD": "#64d2ff", "dm": "#ff9f0a", "Orterer": "#30d158", "Norma": "#ff453a", "Penny": "#ff8fa3",
     "Netto": "#a8e063", "REWE": "#e0533d", "HIT": "#7d7aff", "METRO": "#b8a07e", "Getränke City": "#40c8e0" };
   function farbe(name) { return FARBE[name] || "#ff9f0a"; }
   var TAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -3722,6 +3733,25 @@ window.MIT_ANGEBOTE = true;
     a.name = p.name || ""; a.marke = p.brandName || ""; a.besch = String(desc).slice(0, 80).replace(/\n|\n/g, " ");
     return a;
   }
+  // Henning 4.12.: dm hat einen „dynamischen“ Prospekt ohne Seiten-JSON → Angebote aus der Geschäftsseite (HTML) lesen
+  function angebotAusSeite(z) {
+    var pfade = /"categoryPaths":\[\[((?:\{"id":"[^"]*","name":"[^"]*"\},?)*)\]/.exec(z), kat = [];
+    if (pfade) { var r = /"name":"([^"]*)"/g, m; while ((m = r.exec(pfade[1]))) kat.push(m[1]); }
+    var preis = zahlFeld(z, "mainPrice"), statt = zahlFeld(z, "secondaryPrice"), idm = /\}\},"id":"([0-9a-f-]{36})"/.exec(z);
+    if (!(preis > 0)) return null;
+    var bm = /"normal":"(https:\/\/content-media\.bonial\.biz\/[^"]+)"/.exec(z);
+    return { id: idm ? idm[1] : feld(z, "title") + preis, haendler: feld(z, "publisherName"), name: feld(z, "title"), marke: feld(z, "brand"),
+      besch: feld(z, "description").replace(/\n/g, " ").slice(0, 80), k1: kat[0] || "", k3: kat[2] || "", k4: kat[3] || "",
+      preis: preis, statt: statt > preis ? statt : null, von: zeitKaufda(feld(z, "validFrom")), bis: zeitKaufda(feld(z, "validUntil")),
+      bild: bm ? bm[1] : null };
+  }
+  function lies3(t, roh, seite) {
+    try { sammle(JSON.parse(t), roh); return; } catch (e) {}
+    var z = t.split(/\n/), i;
+    for (i = 0; i < z.length; i++) if (z[i].charAt(0) === "{") { try { sammle(JSON.parse(z[i]), roh); } catch (e) {} }
+    var re = /\{"type":"OFFER",[\s\S]*?"currencyCode":"EUR"\}/g, m;
+    while ((m = re.exec(t))) { var a = null; try { a = angebotAusSeite(m[0]); } catch (e) {} if (a) seite.push(a); }
+  }
   function sammle(o, l) {
     if (!o || typeof o !== "object") return;
     if (o.type === "offer" && o.products) { l.push(o); return; }
@@ -3738,10 +3768,14 @@ window.MIT_ANGEBOTE = true;
     else { var z = fflate.unzipSync(u); for (var n in z) if (z.hasOwnProperty(n) && !/__MACOSX|\/$/.test(n)) texte.push(fflate.strFromU8(z[n])); }
     var roh = [], l = [], ids = {}, dopp = {};
     diag3 += ", Dateien " + texte.length + (texte[0] ? ", Text " + texte[0].length + " " + texte[0].slice(0, 30) : "");
-    for (i = 0; i < texte.length; i++) { try { sammle(JSON.parse(texte[i]), roh); } catch (e) { diag3 += ", JSON: " + e.message; } }
-    diag3 += ", Angebote " + roh.length;
-    for (i = 0; i < roh.length; i++) {
-      var a = null; try { a = angebotAusJson(roh[i]); } catch (e) {}
+    var seite = [];
+    for (i = 0; i < texte.length; i++) lies3(texte[i], roh, seite);
+    diag3 += ", Angebote " + roh.length + " + " + seite.length;
+    var alle = [];
+    for (i = 0; i < roh.length; i++) { try { alle.push(angebotAusJson(roh[i])); } catch (e) {} }
+    alle = alle.concat(seite);
+    for (i = 0; i < alle.length; i++) {
+      var a = alle[i];
       if (!a || ids[a.id]) continue;
       var sch = a.haendler + "|" + a.marke + "|" + a.name + "|" + a.preis;
       if (dopp[sch]) continue; ids[a.id] = dopp[sch] = 1; l.push(a);
@@ -3799,7 +3833,7 @@ window.MIT_ANGEBOTE = true;
     var d = laden2(), l = d && d.angebote || [], r = [], jetzt = Date.now();
     for (var i = 0; i < l.length; i++) {
       var a = l[i]; if (a.bis && a.bis < jetzt) continue;
-      a.markt = markt(a.haendler); if (!a.markt || a.markt.km > GRENZE_KM) continue;
+      a.markt = markt(a.haendler); if (!a.markt || a.markt.km > GRENZE_KM || LAEDEN.indexOf(a.markt.name) < 0) continue;
       if (nonfood(a)) continue;
       a.laeuft = !a.von || a.von <= jetzt; a.b = bereich(a); a.rab = rabatt(a);
       r.push(a);
@@ -3854,7 +3888,7 @@ window.MIT_ANGEBOTE = true;
   // ---- Zeichnen ----
   // Henning 3.12.: Original-Logos (von kaufDA, quadratisch zugeschnitten in logos/); sonst eigenes Symbol
   // Wert = Seitenverhältnis (Breite/Höhe); breite Logos bekommen eine breitere Kachel (Henning 3.12.)
-  var LOGOS = { lidl: 1.01, edeka: 1, aldi: 1, orterer: 1.08, norma: 2.1, penny: 1.01, netto: 2.05, rewe: 2.1, hit: 2.03, metro: 1 };
+  var LOGOS = { lidl: 1.01, edeka: 1, aldi: 1, dm: 1.43, orterer: 1.08, norma: 2.1, penny: 1.01, netto: 2.05, rewe: 2.1, hit: 2.03, metro: 1 };
   function logoMarkt(k, g) {
     if (LOGOS[k]) return '<img class="ag-orig" src="logos/' + k + '.png" width="' + Math.round(g * LOGOS[k]) + '" height="' + g + '" alt="">';
     return svgMarkt(k, Math.round(g * .72));
@@ -3981,6 +4015,17 @@ window.MIT_ANGEBOTE = true;
       '<div class="ag2-t">' + esc(titel(a)) + (a.besch ? '<small>' + esc(a.besch) + "</small>" : "") + "</div>" +
       '<div class="ag2-f">' + logoKlein(a.markt, 20) + '<span class="ag2-km">' + kmText(a.markt.km) + '</span><span class="ag2-bis">' + bisText(a) + "</span></div></div>";
   }
+  // Henning 5.12.: nur diese Läden in der Leiste (Reihenfolge wie MAERKTE)
+  var LAEDEN = ["EDEKA", "Lidl", "ALDI SÜD", "dm", "Orterer"]; // Henning 5.12.
+  function filialen(n) { var r = []; for (var i = 0; i < MAERKTE.length; i++) if (MAERKTE[i][1] === n) r.push(MAERKTE[i][2].replace(/, \d{5} .*$/, "") + " " + kmText(km(HOME[0], HOME[1], MAERKTE[i][3], MAERKTE[i][4]))); return r.join(" · "); }
+  // Orterer: Plakat-Prospekt von orterer.de, 1.–15. = „<Monat>-01“, 16.–Ende = „<Monat>-02“
+  var MONATE = ["Januar", "Februar", "Maerz", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  function ortererBild() {
+    var d = new Date(), n = MONATE[d.getMonth()] + "-" + (d.getDate() <= 15 ? "01" : "02");
+    return "https://www.orterer.de/_next/image?url=" + encodeURIComponent("https://www.orterer.de/strapi/pdfs/orterer/angebote/jpg/" + n + "-001.jpg") + "&w=1920&q=75";
+  }
+  function ortererZeit() { var d = new Date(), m = d.getMonth() + 1, e = new Date(d.getFullYear(), m, 0).getDate();
+    return d.getDate() <= 15 ? "1.–15." + m + "." : "16.–" + e + "." + m + "."; }
   function zeichnen() {
     if (!el) return;
     var d2 = laden2(), l = alle2(), mk = merkliste(), i, h = "", anz = {}, liste;
@@ -3988,10 +4033,22 @@ window.MIT_ANGEBOTE = true;
     var top = []; for (i = 0; i < l.length; i++) if (l[i].laeuft && l[i].rab >= 20) top.push(l[i]);
     top.sort(function (x, y) { return (y.rab - x.rab) || (x.preis - y.preis); }); top = top.slice(0, 48);
     var nMerk = 0; for (i = 0; i < mk.length; i++) for (var j = 0; j < mk[i].angebote.length; j++) if (mk[i].angebote[j].laeuft) { nMerk++; break; }
-    var leiste = [["merk", "Merkliste", nMerk], ["top", "Top-Deals", top.length]];
-    for (i = 0; i < BEREICHE.length; i++) leiste.push([BEREICHE[i][0], BEREICHE[i][1], anz[BEREICHE[i][0]] || 0]);
+    // Henning 5.12.: keine Rubriken mehr, sondern nach Läden
+    var leiste = [["merk", "Merkliste", nMerk]], proLaden = {}, laden = null;
+    for (i = 0; i < l.length; i++) if (l[i].laeuft) proLaden[l[i].markt.name] = (proLaden[l[i].markt.name] || 0) + 1;
+    var schon = {};
+    for (i = 0; i < MAERKTE.length; i++) if (LAEDEN.indexOf(MAERKTE[i][1]) >= 0 && !schon[MAERKTE[i][1]]) { schon[MAERKTE[i][1]] = 1;
+      var mm = markt(MAERKTE[i][1] === "dm" ? "dm" : MAERKTE[i][1]) || { icon: MAERKTE[i][0], name: MAERKTE[i][1], km: 0 };
+      mm.name = MAERKTE[i][1]; mm.icon = MAERKTE[i][0];
+      leiste.push(["l:" + MAERKTE[i][1], MAERKTE[i][1], MAERKTE[i][1] === "Orterer" ? 0 : proLaden[MAERKTE[i][1]] || 0, mm]);
+      if ("l:" + MAERKTE[i][1] === ansicht) laden = mm;
+    }
+    if (ansicht !== "merk" && !laden) ansicht = "merk";
     var name = "", sub = "";
     if (ansicht === "merk") { name = "Merkliste"; sub = "deine Favoriten · Stern an einem Angebot antippen"; }
+    else if (laden && laden.name === "Orterer") { name = "Orterer"; sub = filialen("Orterer") + " · Prospekt " + ortererZeit(); }
+    else if (laden) { liste = []; for (i = 0; i < l.length; i++) if (l[i].markt.name === laden.name) liste.push(l[i]); sortiert(liste);
+      name = laden.name; sub = filialen(laden.name) + " · " + liste.length + " Angebote"; }
     else if (ansicht === "top") { liste = top; name = "Top-Deals"; sub = "größte Rabatte aus allen Bereichen"; }
     else { liste = []; for (i = 0; i < l.length; i++) if (l[i].b === ansicht) liste.push(l[i]); sortiert(liste);
       for (i = 0; i < BEREICHE.length; i++) if (BEREICHE[i][0] === ansicht) name = BEREICHE[i][1].replace("­", "");
@@ -4003,7 +4060,9 @@ window.MIT_ANGEBOTE = true;
     h += '<div class="ag2-leiste">';
     for (i = 0; i < leiste.length; i++) {
       var e = leiste[i], an = e[0] === ansicht, fb = BFARBE[e[0]] || "#ff9f0a";
-      h += '<div class="ag2-r' + (an ? " an" : "") + '" data-ans="' + e[0] + '"' + (an ? ' style="border-color:' + fb + '"' : "") + ">" + (e[2] ? "<i>" + e[2] + "</i>" : "") + ikon(e[0], 28) + "<span>" + e[1] + "</span></div>";
+      if (e[3]) fb = farbe(e[1]);
+      h += '<div class="ag2-r' + (an ? " an" : "") + '" data-ans="' + esc(e[0]) + '"' + (an ? ' style="border-color:' + fb + '"' : "") + ">" + (e[2] ? "<i>" + e[2] + "</i>" : "") +
+        (e[3] ? '<b class="ag2-rl">' + logoKlein(e[3], 26) + "</b>" : ikon(e[0], 28)) + "<span>" + esc(e[1]) + (e[3] ? " · " + kmText(e[3].km).replace(" km", "") : "") + "</span></div>";
     }
     h += "</div>";
     if (ansicht === "merk") {
@@ -4018,8 +4077,10 @@ window.MIT_ANGEBOTE = true;
       }
       if (mk.length < 2) h += '<div class="ag2-hinweis">Tipp: In Top-Deals oder einem Bereich ein Angebot antippen, dann landet es mit ★ hier. Das rote Badge am Icon zählt deine Favoriten im Angebot.</div>';
       h += '</div><div class="ag-map"></div>';
+    } else if (laden && laden.name === "Orterer") {
+      h += '<div class="ag2-flyer"><img src="' + esc(ortererBild()) + '" alt="Orterer Angebote"></div>';
     } else if (!d2) h += '<div class="ag-leer">Noch keine Prospekte geladen. Kurzbefehl „Angebote alle“ starten.' + (diag3 ? '<br><small style="color:#ff9f0a">' + esc(diag3) + '</small>' : '') + '</div>';
-    else if (!liste.length) h += '<div class="ag-leer">Gerade keine Angebote in diesem Bereich.</div>';
+    else if (!liste.length) h += '<div class="ag-leer">Gerade keine Angebote von ' + esc(name) + '. Steht der Laden im Kurzbefehl?</div>';
     else { h += '<div class="ag2-grid">'; for (i = seite * PRO_SEITE; i < liste.length && i < (seite + 1) * PRO_SEITE; i++) h += kachel2(liste[i]); h += "</div>"; }
     el.innerHTML = h;
     var map = el.querySelector(".ag-map");
