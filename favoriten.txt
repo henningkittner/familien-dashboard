@@ -1,0 +1,1 @@
+# Ein Produkt je Zeile. Wird vom Dashboard über GitHub-Issues gepflegt (Henning 6.12.).
