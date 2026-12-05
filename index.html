@@ -3495,7 +3495,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ag2-leiste { display: -webkit-flex; display: flex; margin: 0 -3px 12px; }
   .ag2-r { position: relative; -webkit-flex: 1; flex: 1; min-width: 0; margin: 0 3px; height: 70px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .ag2-r span { display: block; font-size: 10.5px; line-height: 1.12; color: #b9c4d6; margin-top: 2px; padding: 0 2px; } .ag2-r.an { background: rgba(255,255,255,.13); border-width: 2px; padding-top: 6px; } .ag2-r.an span { color: #fff; }
-  .ag2-rl { display: block; height: 30px; line-height: 30px; } .ag2-rl .ag2-lg { vertical-align: middle; border-radius: 5px; max-width: 100%; -o-object-fit: contain; object-fit: contain; } .ag2-rl .ag2-lgt { font-size: 12px; color: #fff; }
+  .ag2-rl { display: block; height: 30px; line-height: 30px; } .ag2-rl .ag2-lg { display: inline-block; margin: 0; vertical-align: middle; border-radius: 5px; max-width: 100%; -o-object-fit: contain; object-fit: contain; } .ag2-rl .ag2-lgt { font-size: 12px; color: #fff; }
   .ag2-flyer { height: 600px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; background: #fff; } .ag2-flyer img { width: 100%; display: block; }
   .ag2-r i { position: absolute; right: -5px; top: -7px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; background: #ff453a; color: #fff; font-size: 11.5px; font-weight: 600; font-style: normal; padding: 0 5px; box-sizing: border-box; box-shadow: 0 0 0 2px #10151d; }
   .ag2-grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -5px; }
@@ -3561,7 +3561,12 @@ window.MIT_ANGEBOTE = true;
     ["lidl", "Lidl", "Biberger Straße 64, 82008 Unterhaching", 48.06750, 11.61939, /^lidl/i],
     ["aldi", "ALDI SÜD", "Biberger Straße 66, 82008 Unterhaching", 48.06799, 11.61973, /^aldi/i],
     ["dm", "dm", "Biberger Straße 64, 82008 Unterhaching", 48.06777, 11.61956, /^dm/i], // Henning 4.12.
-    ["orterer", "Orterer", "Münchner Straße 107, 82008 Unterhaching", 48.07192, 11.60573, /orterer/i],
+    ["aldi", "ALDI SÜD", "Kirchlandweg 3, 82008 Unterhaching", 48.05941, 11.63390, /^aldi/i], // Henning 5.12.: Ottobrunner Str.
+    ["dm", "dm", "Kirchlandweg 1, 82008 Unterhaching", 48.05942, 11.63317, /^dm/i],
+    ["aldi", "ALDI SÜD", "Grünwalder Weg 30, 82008 Unterhaching", 48.05689, 11.60371, /^aldi/i],
+    ["lidl", "Lidl", "Grünwalder Weg, 82008 Unterhaching", 48.05677, 11.60849, /^lidl/i],
+    ["dm", "dm", "Grünwalder Weg 22, 82008 Unterhaching", 48.05677, 11.60525, /^dm/i],
+    ["orterer", "Orterer", "Grünwalder Weg 36, 82008 Unterhaching", 48.05683, 11.60136, /orterer/i],
     ["norma", "Norma", "Münchner Straße 113, 82008 Unterhaching", 48.07253, 11.60509, /^norma/i],
     ["penny", "Penny", "Lindenring 3, 82024 Taufkirchen", 48.05317, 11.60672, /^penny/i],
     ["netto", "Netto", "Parkstraße 23, 82008 Unterhaching", 48.07977, 11.60640, /^netto/i],
@@ -3828,7 +3833,7 @@ window.MIT_ANGEBOTE = true;
     var d = laden2(), l = d && d.angebote || [], r = [], jetzt = Date.now();
     for (var i = 0; i < l.length; i++) {
       var a = l[i]; if (a.bis && a.bis < jetzt) continue;
-      a.markt = markt(a.haendler); if (!a.markt || a.markt.km > GRENZE_KM) continue;
+      a.markt = markt(a.haendler); if (!a.markt || a.markt.km > GRENZE_KM || LAEDEN.indexOf(a.markt.name) < 0) continue;
       if (nonfood(a)) continue;
       a.laeuft = !a.von || a.von <= jetzt; a.b = bereich(a); a.rab = rabatt(a);
       r.push(a);
@@ -4011,7 +4016,8 @@ window.MIT_ANGEBOTE = true;
       '<div class="ag2-f">' + logoKlein(a.markt, 20) + '<span class="ag2-km">' + kmText(a.markt.km) + '</span><span class="ag2-bis">' + bisText(a) + "</span></div></div>";
   }
   // Henning 5.12.: nur diese Läden in der Leiste (Reihenfolge wie MAERKTE)
-  var LAEDEN = ["EDEKA", "Lidl", "ALDI SÜD", "dm", "Orterer", "Norma", "Penny", "Netto", "REWE", "HIT", "METRO"];
+  var LAEDEN = ["EDEKA", "Lidl", "ALDI SÜD", "dm", "Orterer"]; // Henning 5.12.
+  function filialen(n) { var r = []; for (var i = 0; i < MAERKTE.length; i++) if (MAERKTE[i][1] === n) r.push(MAERKTE[i][2].replace(/, \d{5} .*$/, "") + " " + kmText(km(HOME[0], HOME[1], MAERKTE[i][3], MAERKTE[i][4]))); return r.join(" · "); }
   // Orterer: Plakat-Prospekt von orterer.de, 1.–15. = „<Monat>-01“, 16.–Ende = „<Monat>-02“
   var MONATE = ["Januar", "Februar", "Maerz", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
   function ortererBild() {
@@ -4030,7 +4036,8 @@ window.MIT_ANGEBOTE = true;
     // Henning 5.12.: keine Rubriken mehr, sondern nach Läden
     var leiste = [["merk", "Merkliste", nMerk]], proLaden = {}, laden = null;
     for (i = 0; i < l.length; i++) if (l[i].laeuft) proLaden[l[i].markt.name] = (proLaden[l[i].markt.name] || 0) + 1;
-    for (i = 0; i < MAERKTE.length; i++) if (LAEDEN.indexOf(MAERKTE[i][1]) >= 0) {
+    var schon = {};
+    for (i = 0; i < MAERKTE.length; i++) if (LAEDEN.indexOf(MAERKTE[i][1]) >= 0 && !schon[MAERKTE[i][1]]) { schon[MAERKTE[i][1]] = 1;
       var mm = markt(MAERKTE[i][1] === "dm" ? "dm" : MAERKTE[i][1]) || { icon: MAERKTE[i][0], name: MAERKTE[i][1], km: 0 };
       mm.name = MAERKTE[i][1]; mm.icon = MAERKTE[i][0];
       leiste.push(["l:" + MAERKTE[i][1], MAERKTE[i][1], MAERKTE[i][1] === "Orterer" ? 0 : proLaden[MAERKTE[i][1]] || 0, mm]);
@@ -4039,9 +4046,9 @@ window.MIT_ANGEBOTE = true;
     if (ansicht !== "merk" && !laden) ansicht = "merk";
     var name = "", sub = "";
     if (ansicht === "merk") { name = "Merkliste"; sub = "deine Favoriten · Stern an einem Angebot antippen"; }
-    else if (laden && laden.name === "Orterer") { name = "Orterer"; sub = laden.strasse + " · " + kmText(laden.km) + " · Prospekt " + ortererZeit(); }
+    else if (laden && laden.name === "Orterer") { name = "Orterer"; sub = filialen("Orterer") + " · Prospekt " + ortererZeit(); }
     else if (laden) { liste = []; for (i = 0; i < l.length; i++) if (l[i].markt.name === laden.name) liste.push(l[i]); sortiert(liste);
-      name = laden.name; sub = laden.strasse + " · " + kmText(laden.km) + " · " + liste.length + " Angebote"; }
+      name = laden.name; sub = filialen(laden.name) + " · " + liste.length + " Angebote"; }
     else if (ansicht === "top") { liste = top; name = "Top-Deals"; sub = "größte Rabatte aus allen Bereichen"; }
     else { liste = []; for (i = 0; i < l.length; i++) if (l[i].b === ansicht) liste.push(l[i]); sortiert(liste);
       for (i = 0; i < BEREICHE.length; i++) if (BEREICHE[i][0] === ansicht) name = BEREICHE[i][1].replace("­", "");
