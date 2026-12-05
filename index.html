@@ -2114,12 +2114,13 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (st !== 200 || !j || !j.data) {
         neu.fehler = fehler || (j && j.error && (j.error.description || j.error.key)) || "Fehler " + st;
         if (j && j.error && /offline|Disconnected/i.test(j.error.key || "")) { neu.fehler = null; neu.zustand = "Offline"; }
+        if (neu.zustand === "Offline") endeErkannt(neu, s0);
         stand = neu; schreib(STAND, stand); if (neu.zustand === "Offline") merkeLauf(neu); naechste(); return;
       }
       var s = j.data.status || [], op = wert(s, "BSH.Common.Status.OperationState"), tuer = wert(s, "BSH.Common.Status.DoorState");
       neu.zustand = kurz(op && op.value); neu.tuer = kurz(tuer && tuer.value) === "Open";
       neu.laeuft = /^(Run|DelayedStart|Pause|ActionRequired)$/.test(neu.zustand); neu.fertig = neu.zustand === "Finished";
-      if (!neu.laeuft) { stand = neu; schreib(STAND, stand); merkeLauf(neu); naechste(); return; }
+      if (!neu.laeuft) { endeErkannt(neu, s0); stand = neu; schreib(STAND, stand); merkeLauf(neu); naechste(); return; }
       holen("/api/homeappliances/" + g.haId + "/programs/active", function (st2, j2) {
         var o = j2 && j2.data && j2.data.options || [], rest = wert(o, "BSH.Common.Option.RemainingProgramTime"), pr = wert(o, "BSH.Common.Option.ProgramProgress"), start = wert(o, "BSH.Common.Option.StartInRelative");
         if (rest && rest.value != null) neu.ende = Date.now() + rest.value * 1000;
@@ -2133,7 +2134,16 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   /* Spülgänge merken (Henning 2.12., Solar-Tageskurve Entwurf B): Start, Ende, Programm.
      Start: erstes Mal „läuft“ gesehen, mit Fortschritt + Restzeit zurückgerechnet (Abfrage nur alle 5 Min). */
-  var LAUF = "spuel_lauf_v1", LAEUFE = "spuel_laeufe_v1";
+  var LAUF = "spuel_lauf_v1", LAEUFE = "spuel_laeufe_v1", ENDE = "spuel_fertig_v1";
+  /* Henning 5.12.: „Fertig“-Popup kam nicht. „Finished“ steht oft nur kurz da (danach schaltet sie sich aus oder meldet
+     „Ready“), und zwischen zwei Abfragen liegen 2–5 Min. Darum: Lief eben noch ein Programm und jetzt nicht mehr
+     (und die Tür ist zu) → als fertig merken. Finished → Ready heißt dagegen: Tür war zwischendurch offen = ausgeräumt. */
+  function endeErkannt(neu, vorher) {
+    var l = lies(LAUF);
+    if (vorher && vorher.fertig && neu.zustand === "Ready") neu.ausgeraeumt = true;
+    if (!l || !l.start || Date.now() - l.start > 6 * 3600000 || neu.tuer) return;
+    schreib(ENDE, { zeit: Date.now(), prog: l.prog || "" });
+  }
   function merkeLauf(neu) {
     var l = lies(LAUF), jetzt = Date.now();
     // alter Lauf hängt noch (z. B. Tageslimit: Ende nie gesehen) → mit Soll-Ende abschließen (Henning 4.12.)
@@ -4245,8 +4255,11 @@ window.MIT_ANGEBOTE = true;
     if (TEST === "spuel" || TEST === "spuelerinnerung") S = { fertig: true, programm: "Eco 50°", zeit: Date.now() };
     // Henning 3.12.: Nach „Fertig“ schaltet sich die Spülmaschine von selbst aus (Offline/Inactive) – das heißt nicht,
     // dass sie ausgeräumt wurde. Erledigt ist sie erst bei Tür auf, „Ready“ (Tür war offen) oder neuem Programm.
+    // Henning 5.12.: Ende eines Laufs (homeconnect.js merkt es in spuel_fertig_v1), auch wenn „Finished“ nie zu sehen war
+    var E = null; try { E = JSON.parse(localStorage.getItem("spuel_fertig_v1")); } catch (e) {}
+    if (E && E.zeit > (m.spuelEnde || 0) && !(S && (S.laeuft || S.tuer))) { m.spuelEnde = E.zeit; m.spuelOffen = true; m.spuelProg = E.prog || ""; m.spuelWeg = false; m.spuelSeit = E.zeit; schreib(m); }
     if (S && S.fertig) { if (!m.spuelOffen || (S.programm && m.spuelProg !== S.programm)) { m.spuelOffen = true; m.spuelProg = S.programm || ""; schreib(m); } }
-    else if (S && (S.laeuft || S.tuer || S.zustand === "Ready")) {
+    else if (S && (S.laeuft || S.tuer || S.ausgeraeumt)) {
       if (m.spuelWeg || m.spuelSeit || m.spuelOffen) { m.spuelWeg = false; m.spuelSeit = 0; m.spuelOffen = false; schreib(m); } return null; // neue Runde: wieder zeigen dürfen
     }
     if (!m.spuelOffen && !(S && S.fertig)) return null;
