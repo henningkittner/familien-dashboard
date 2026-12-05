@@ -1693,6 +1693,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (S.laeuft) {
         var sonne = o.leer || o.akku == null ? null : o.fuell; // Anteil des ganzen Programms, den Akku + Sonne decken
         o.laeuft = true; o.ok = false;
+        // Henning 5.12.: Verbrauch einblenden – Home Connect misst keinen Strom, daher Bosch-Programmwert
+        var pk = (S.key || "") + " " + (S.programm || ""); o.verbrauch = null;
+        for (var q = 0; q < SPUEL_KWH.length; q++) if (SPUEL_KWH[q][0].test(pk)) { o.verbrauch = "Verbrauch ca. " + kwhT(SPUEL_KWH[q][1]); break; }
         o.fuell = S.prozent != null ? Math.max(0.03, S.prozent / 100) : 0.5;
         // Henning 2.12. (Entwurf A): Grün schließt an Blau an = so weit tragen Akku/Sonne den Rest, danach grau = Netz
         o.gruen = sonne == null || S.zustand !== "Run" ? null : Math.min(1, o.fuell + sonne);
@@ -1725,7 +1728,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraeteE(d) {
     var st = geraeteStand(d); if (!st) return "";
     var h = '<div class="sg-reihe">';
-    for (var i = 0; i < st.length; i++) h += '<div class="sg-k' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 64) + '<div><div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + st[i].txt + "</div></div></div>";
+    for (var i = 0; i < st.length; i++) h += '<div class="sg-k' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 64) + '<div><div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + st[i].txt + (st[i].verbrauch ? "<br>" + st[i].verbrauch : "") + "</div></div></div>";
     h += "</div>";
     if (GERAET_OFFEN >= 0 && st[GERAET_OFFEN]) h += geraetInfo(st[GERAET_OFFEN]);
     return h;
@@ -1737,7 +1740,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   function geraeteOben(d) {
     var st = geraeteListe(d), h = '<div class="sg-oben">';
-    for (var i = 0; i < st.length; i++) h += '<div class="sg-o' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 70) + '<div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + (st[i].leer && !st[i].hc ? "" : st[i].txt) + "</div></div>";
+    for (var i = 0; i < st.length; i++) h += '<div class="sg-o' + (st[i].ok ? " sg-ok" : "") + '" data-g="' + i + '">' + ring(st[i], 70) + '<div class="sg-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="sg-t">' + (st[i].leer && !st[i].hc ? "" : st[i].txt) + (st[i].verbrauch ? "<br>" + st[i].verbrauch : "") + "</div></div>";
     return h + "</div>";
   }
   function geraetOffen(d) { var st = geraeteStand(d); return GERAET_OFFEN >= 0 && st && st[GERAET_OFFEN] ? geraetInfo(st[GERAET_OFFEN]) : ""; }
@@ -1766,7 +1769,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (st) for (i = 0; i < st.length; i++) if (st[i].ok || st[i].laeuft || st[i].fertig) eins = true;
     if (st && (sonne || eins)) {
       h = '<div class="aod-ger-reihe">';
-      for (i = 0; i < st.length; i++) h += '<div class="aod-ger' + (st[i].ok ? " aod-ger-ok" : "") + '">' + ring(st[i], 46) + '<div><div class="aod-ger-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="aod-ger-t">' + (st[i].ok ? "Jetzt " + st[i].g.verb : st[i].txt) + "</div></div></div>";
+      for (i = 0; i < st.length; i++) h += '<div class="aod-ger' + (st[i].ok ? " aod-ger-ok" : "") + '">' + ring(st[i], 46) + '<div><div class="aod-ger-n"' + (st[i].laeuft ? ' style="color:#30d158"' : "") + '>' + st[i].g.n + '</div><div class="aod-ger-t">' + (st[i].ok ? "Jetzt " + st[i].g.verb : st[i].txt) + (st[i].verbrauch ? "<br>" + st[i].verbrauch : "") + "</div></div></div>";
       h += "</div>";
     }
     if (el2.innerHTML !== h) el2.innerHTML = h;
@@ -2483,7 +2486,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:170px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:170px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + (s.st[i].verbrauch ? "<br>" + esc(s.st[i].verbrauch) : "") + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
