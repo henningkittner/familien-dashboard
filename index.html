@@ -3527,7 +3527,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ag3-liste { overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .ag3-kopf { font-size: 19px; font-weight: 600; margin: 14px 2px 8px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; } .ag3-kopf:first-child { margin-top: 0; } .ag3-kopf small { font-size: 13.5px; color: #8a96a8; font-weight: 400; margin-left: 10px; }
   .ag3-x { margin-left: auto; width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 50%; background: rgba(255,255,255,.07); color: #8a96a8; font-size: 14px; font-weight: 400; cursor: pointer; }
-  .ag3-reihe { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -5px; }
+  .ag3-reihe { display: -webkit-flex; display: flex; -webkit-flex-wrap: nowrap; flex-wrap: nowrap; margin: 0 -5px; overflow-x: auto; -webkit-overflow-scrolling: touch; } /* Henning 6.12.: eine Reihe je Produkt, seitlich wischen */
+  .ag3-reihe .ag3-k { -webkit-flex: none; flex: none; width: 152px; }
+  .ag3-gruppen { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-right: -16px; }
+  .ag3-gr { -webkit-flex: none; flex: none; max-width: 100%; margin-right: 16px; min-width: 0; }
+  .ag3-gr .ag3-kopf { margin-top: 10px; white-space: nowrap; }
+  .ag3-leer { font-size: 14px; color: #8a96a8; margin: 12px 2px 4px; line-height: 1.5; }
+  .ag3-b { position: relative; }
+  .ag3-app { position: absolute; left: 4px; top: 4px; background: #ff9f0a; color: #111; font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 6px; }
   .ag3-k { position: relative; width: -webkit-calc(16.66% - 10px); width: calc(16.66% - 10px); margin: 0 5px 10px; height: 196px; background: #1b2433; border-radius: 12px; border-top: 3px solid #ff9f0a; padding: 7px 9px; box-sizing: border-box; overflow: hidden; }
   .ag3-b { height: 72px; background: #fff; border-radius: 8px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; overflow: hidden; } .ag3-b img { max-width: 94%; max-height: 66px; }
   .ag3-z { font-size: 26px; font-weight: 200; letter-spacing: -1px; } .ag3-k .ag2-st { margin-left: 5px; font-size: 12px; }
@@ -3783,7 +3790,7 @@ window.MIT_ANGEBOTE = true;
     return { id: idm ? idm[1] : feld(z, "title") + preis, haendler: feld(z, "publisherName"), name: feld(z, "title"), marke: feld(z, "brand"),
       besch: feld(z, "description").replace(/\n/g, " ").slice(0, 80), k1: kat[0] || "", k3: kat[2] || "", k4: kat[3] || "",
       preis: preis, statt: statt > preis ? statt : null, von: zeitKaufda(feld(z, "validFrom")), bis: zeitKaufda(feld(z, "validUntil")),
-      bild: bm ? bm[1] : null };
+      bild: bm ? bm[1] : null, app: /\bapp\b|lidl plus|xtra/i.test(feld(z, "other")) }; // Henning 6.12.: „nur mit App“
   }
   function lies3(t, roh, seite, pros) {
     try { var o = JSON.parse(t); sammle(o, roh); prospAus(o, pros); return; } catch (e) {}
@@ -4174,7 +4181,7 @@ window.MIT_ANGEBOTE = true;
         a.markt = markt(a.haendler); if (!a.markt || a.markt.km > GRENZE_KM || !erlaubt(a.markt)) continue;
         if (f[i].laden && a.markt.name.toLowerCase() !== f[i].laden.toLowerCase()) continue; // Henning 6.12.: z. B. nur bei dm
         a.laeuft = !a.von || a.von <= jetzt; l.push(a); }
-      l.sort(function (x, y) { return (y.laeuft - x.laeuft) || (x.preis - y.preis); });
+      l.sort(function (x, y) { return x.preis - y.preis; }); // Henning 6.12.: nebeneinander, günstigstes links
       r.push({ t: f[i].t, laden: f[i].laden || "", angebote: l });
     }
     for (j = 0; j < w.length; j++) if (!w[j].weg) { var schon = false; for (i = 0; i < r.length; i++) if (r[i].t.toLowerCase() === w[j].t.toLowerCase()) schon = true;
@@ -4192,7 +4199,7 @@ window.MIT_ANGEBOTE = true;
     zeichnen(); location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent("Favorit") + "&input=text&text=" + encodeURIComponent((weg ? "-" : "") + begriff);
   }
   function kachel3(a) {
-    return '<div class="ag3-k" style="border-top-color:' + farbe(a.markt.name) + '"><div class="ag3-b">' + (bildUrl(a) ? '<img src="' + esc(bildUrl(a)) + '" alt="">' : "") + "</div>" +
+    return '<div class="ag3-k" style="border-top-color:' + farbe(a.markt.name) + '"><div class="ag3-b">' + (bildUrl(a) ? '<img src="' + esc(bildUrl(a)) + '" alt="">' : "") + (a.app ? '<span class="ag3-app">nur mit App</span>' : "") + "</div>" +
       '<div class="ag2-p"><span class="ag3-z">' + euro(a.preis) + '</span><span class="ag2-e">€</span>' + (a.statt ? '<span class="ag2-st">' + euro(a.statt) + "</span>" : "") + "</div>" +
       '<div class="ag3-t">' + esc(titel(a)) + "</div>" +
       '<div class="ag2-f">' + logoKlein(a.markt, 18) + '<span class="ag2-km">' + kmText(a.markt.km) + '</span><span class="ag2-bis">' + bisText(a) + "</span></div></div>";
@@ -4215,12 +4222,17 @@ window.MIT_ANGEBOTE = true;
       h += "</div>";
       if (liste.length > 4) h += '<div class="ag-mehr">+ ' + (liste.length - 4) + " weitere</div>";
     }
+    // Henning 6.12.: Produkte nebeneinander (Blöcke fließen), Produkte ohne Angebot gesammelt in einer Zeile
+    var leer = [];
+    h += '<div class="ag3-gruppen">';
     for (i = 0; i < fl.length; i++) {
       var f = fl[i];
-      h += '<div class="ag3-kopf">' + esc(f.t) + " <small>" + (f.wartet ? "wird gesucht … (1–2 Min.)" : f.laden === "dm" && f.angebote.length ? "Preise bei dm, durchgestrichen = vorher teurer" : f.angebote.length ? f.angebote.length + (f.angebote.length === 1 ? " Angebot" : " Angebote") : "gerade kein Angebot in der Nähe") +
-        "</small></div>";
-      if (f.angebote.length) { h += '<div class="ag3-reihe">'; for (j = 0; j < f.angebote.length && j < 12; j++) h += kachel3(f.angebote[j]); h += "</div>"; }
+      if (!f.angebote.length) { leer.push(f.t); continue; }
+      h += '<div class="ag3-gr"><div class="ag3-kopf">' + esc(f.t) + " <small>" + (f.laden === "dm" ? "dm-Preise" : f.angebote.length + (f.angebote.length === 1 ? " Angebot" : " Angebote")) + "</small></div>";
+      h += '<div class="ag3-reihe">'; for (j = 0; j < f.angebote.length && j < 12; j++) h += kachel3(f.angebote[j]); h += "</div></div>";
     }
+    h += "</div>";
+    if (leer.length) h += '<div class="ag3-leer">Gerade kein Angebot: ' + esc(leer.join(", ")) + "</div>";
     h += "</div>";
     el.innerHTML = h;
     var li = el.querySelector(".ag3-liste"); if (li) li.style.height = Math.max(240, (window.innerHeight || 768) - li.getBoundingClientRect().top - 14) + "px";
@@ -4404,7 +4416,7 @@ window.MIT_ANGEBOTE = true;
       for (j = 0; j < fl[i].angebote.length; j++) { var a = fl[i].angebote[j];
         if (!ok(a) || (fl[i].laden === "dm" && !a.statt)) continue;
         if (!best || rab(a) > rab(best) || (rab(a) === rab(best) && a.preis < best.preis)) best = a; }
-      if (best) r.push({ t: fl[i].t, preis: best.preis, laden: best.markt.name, rab: rab(best) });
+      if (best) r.push({ t: fl[i].t, preis: best.preis, laden: best.markt.name + (best.app ? " · App" : ""), rab: rab(best) });
     }
     r.sort(function (x, y) { return y.rab - x.rab; });
     return r.slice(0, n || 4);
