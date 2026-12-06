@@ -49,6 +49,8 @@ def passt(z, begriff):
 
 def suchen(begriff):
     seiten = ["Paulaner", "Spezi"] if begriff == SPEZI else [slug(begriff)]
+    if begriff.lower() == "glutenfrei":
+        seiten.append("Schaer")  # Henning 6.12.: eigene Rubrik; Schär = glutenfreie Marke
     worte = re.findall(r"[A-Za-z0-9]+", slug(begriff))
     if begriff != SPEZI and len(worte) > 1:
         seiten += [w[:1].upper() + w[1:] for w in worte]  # Fallback: auch die einzelnen Wörter
@@ -58,7 +60,10 @@ def suchen(begriff):
             z = m.group(0).replace("\n", " ")
             idm = re.search(r'\}\},"id":"([^"]+)"', z)
             k = idm.group(1) if idm else z
-            if k in gesehen or not passt(z, "spezi" if begriff == SPEZI else begriff):
+            ok = passt(z, "spezi" if begriff == SPEZI else begriff)
+            if begriff.lower() == "glutenfrei":
+                ok = ok or passt(z, "schaer")
+            if k in gesehen or not ok:
                 continue
             gesehen.add(k)
             treffer.append(z)
