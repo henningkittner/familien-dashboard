@@ -3532,6 +3532,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ag3-gruppen { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-right: -16px; }
   .ag3-gr { -webkit-flex: none; flex: none; max-width: 100%; margin-right: 16px; min-width: 0; }
   .ag3-gr .ag3-kopf { margin-top: 10px; white-space: nowrap; }
+  .ag3-spezi .ag-reihe { margin: 0; } .ag3-spezi .ag-karte { -webkit-flex: none; flex: none; width: 326px; margin: 0 10px 0 0; } /* Henning 6.12.: Spezi-Karte behält ihre Breite */
   .ag3-leer { font-size: 14px; color: #8a96a8; margin: 12px 2px 4px; line-height: 1.5; }
   .ag3-b { position: relative; }
   .ag3-app { position: absolute; left: 4px; top: 4px; background: #ff9f0a; color: #111; font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 6px; }
@@ -4213,7 +4214,8 @@ window.MIT_ANGEBOTE = true;
     var stand = d ? " · Stand " + (tagBeginn(d.zeit) === tagBeginn(Date.now()) ? "heute" : datum(d.zeit)) + " " + new Date(d.zeit).getHours() + ":" + ("0" + new Date(d.zeit).getMinutes()).slice(-2) : "";
     h += '<div class="ag-titel">Angebote<small>bis ' + GRENZE_KM + " km · Quelle kaufDA und dm.de" + stand + "</small></div>"; // Henning 6.12.: feste Liste, kein Suchfeld mehr
     h += '<div class="ag3-liste">';
-    h += '<div class="ag3-kopf">Paulaner Spezi <small>nur Kasten, keine Dosen</small></div>';
+    // Henning 6.12. 13:42: Spezi-Block fließt mit den anderen Produkten (Butter rückt daneben)
+    h += '<div class="ag3-gruppen"><div class="ag3-gr ag3-spezi"><div class="ag3-kopf">Paulaner Spezi <small>nur Kasten, keine Dosen</small></div>';
     if (!d) h += '<div class="ag-leer">Wird geladen …</div>';
     else if (!liste.length) h += '<div class="ag-leer">Gerade kein Angebot für Paulaner Spezi im Kasten in der Nähe.</div>';
     else {
@@ -4222,9 +4224,9 @@ window.MIT_ANGEBOTE = true;
       h += "</div>";
       if (liste.length > 4) h += '<div class="ag-mehr">+ ' + (liste.length - 4) + " weitere</div>";
     }
+    h += "</div>";
     // Henning 6.12.: Produkte nebeneinander (Blöcke fließen), Produkte ohne Angebot gesammelt in einer Zeile
     var leer = [];
-    h += '<div class="ag3-gruppen">';
     for (i = 0; i < fl.length; i++) {
       var f = fl[i];
       if (!f.angebote.length) { leer.push(f.t); continue; }
