@@ -1,6 +1,5 @@
 # Henning 6.12.2026: Angebote für Paulaner Spezi und die Favoriten (favoriten.txt) bei kaufDA suchen.
-# Läuft 2x täglich, per Hand, und sofort, wenn der Repo-Besitzer ein Issue "Favorit: …" oder
-# "Favorit entfernen: …" anlegt (das Dashboard öffnet dafür ein fertig ausgefülltes Issue).
+# Läuft 2x täglich und per Hand. Die Liste pflegt Claude mit Henning (6.12.: feste Liste statt Eingabe).
 name: Angebote suchen
 
 on:
@@ -8,14 +7,9 @@ on:
     - cron: "15 4 * * *"    # 05:15 Uhr (Winterzeit)
     - cron: "15 14 * * *"   # 15:15 Uhr
   workflow_dispatch:
-  issues:
-    types: [opened]
-  repository_dispatch:       # Henning 6.12.: Kurzbefehl „Favorit“ auf dem iPad (GitHub-Issue-Seite läuft im iOS-15-Safari nicht)
-    types: [favorit]
 
 permissions:
   contents: write
-  issues: write
 
 concurrency:
   group: angebote
@@ -23,37 +17,9 @@ concurrency:
 
 jobs:
   suchen:
-    if: github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Favorit'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Favoriten-Liste ändern
-        if: github.event_name == 'issues' || github.event_name == 'repository_dispatch'
-        env:
-          TITEL: ${{ github.event.issue.title }}
-          BEGRIFF: ${{ github.event.client_payload.begriff }}
-        run: |
-          python3 - <<'PY'
-          import os, re
-          t = os.environ.get("TITEL", "").strip()
-          b = os.environ.get("BEGRIFF", "").strip()
-          if b:  # Kurzbefehl: "Parmesan" merken, "-Parmesan" entfernen
-              t = ("Favorit entfernen: " + b[1:]) if b.startswith("-") else ("Favorit: " + b)
-          m = re.match(r"^Favorit( entfernen)?:\s*(.+)$", t)
-          if not m:
-              raise SystemExit("Titel passt nicht: " + t)
-          weg, begriff = bool(m.group(1)), re.sub(r"\s+", " ", m.group(2)).strip()[:60]
-          try:
-              favs = [l.strip() for l in open("favoriten.txt", encoding="utf-8") if l.strip()]
-          except FileNotFoundError:
-              favs = []
-          favs = [f for f in favs if f.lower() != begriff.lower()]
-          if not weg:
-              favs.append(begriff)
-          open("favoriten.txt", "w", encoding="utf-8").write("\n".join(favs) + "\n")
-          print("Favoriten:", favs)
-          PY
 
       - name: Bei kaufDA suchen
         run: python3 werkzeuge/angebote_suche.py
@@ -66,9 +32,3 @@ jobs:
           git diff --cached --quiet || git commit -m "Angebote aktualisiert"
           git pull --rebase origin main && git push
 
-      - name: Issue schließen
-        if: github.event_name == 'issues'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NR: ${{ github.event.issue.number }}
-        run: gh issue close "$NR" --repo "$GITHUB_REPOSITORY" --comment "Erledigt. Das Dashboard zeigt die Angebote in ein paar Minuten."
