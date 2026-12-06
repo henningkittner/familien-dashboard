@@ -3701,6 +3701,9 @@ window.MIT_ANGEBOTE = true;
   function laden() { try { return JSON.parse(lies(SPEICHER)); } catch (e) { return null; } }
 
   // Aufbereitete Liste: abgelaufene raus, Markt dazu, über der Grenze raus, sortiert
+  // Henning 6.12. 13:29: nur die zuletzt festgelegten Läden, Lidl ganz raus
+  var NUR_LAEDEN = { "EDEKA": 1, "ALDI SÜD": 1, "dm": 1, "Orterer": 1 };
+  function erlaubt(m) { return !!(m && NUR_LAEDEN[m.name]); }
   function aktuelle(d) {
     var jetzt = Date.now(), r = [];
     var l = d && d.angebote || [];
@@ -3709,6 +3712,7 @@ window.MIT_ANGEBOTE = true;
       if (istDosenpack(a.anzahl, a.liter)) continue; // auch schon gespeicherte Daten
       a.markt = markt(a.haendler);
       if (a.markt && a.markt.km > GRENZE_KM) continue;
+      if (NUR_SPEZI && !erlaubt(a.markt)) continue;
       a.laeuft = !a.von || a.von <= jetzt;
       r.push(a);
     }
@@ -4167,7 +4171,7 @@ window.MIT_ANGEBOTE = true;
       if (weg) continue;
       var l = [];
       for (j = 0; j < f[i].angebote.length; j++) { var a = f[i].angebote[j]; if (a.bis && a.bis < jetzt) continue;
-        a.markt = markt(a.haendler); if (!a.markt || a.markt.km > GRENZE_KM) continue;
+        a.markt = markt(a.haendler); if (!a.markt || a.markt.km > GRENZE_KM || !erlaubt(a.markt)) continue;
         if (f[i].laden && a.markt.name.toLowerCase() !== f[i].laden.toLowerCase()) continue; // Henning 6.12.: z. B. nur bei dm
         a.laeuft = !a.von || a.von <= jetzt; l.push(a); }
       l.sort(function (x, y) { return (y.laeuft - x.laeuft) || (x.preis - y.preis); });
