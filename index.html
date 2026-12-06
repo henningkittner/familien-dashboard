@@ -3900,7 +3900,9 @@ window.MIT_ANGEBOTE = true;
   function rabatt(a) { return a.statt ? Math.round((1 - a.preis / a.statt) * 100) : 0; }
   function titel(a) {
     var m = a.marke || "", n = a.name || "";
-    return (m && n.toLowerCase().indexOf(m.toLowerCase()) < 0 ? m + " " : "") + n;
+    var t = (m && n.toLowerCase().indexOf(m.toLowerCase()) < 0 ? m + " " : "") + n;
+    if (!t && a.anzahl && a.liter) t = "Paulaner Spezi " + a.anzahl + " × " + String(a.liter).replace(".", ",") + " l"; // Spezi-Angebote haben keinen Namen
+    return t || "Paulaner Spezi";
   }
   // Alle aktuellen Angebote (≤ 5 km, nicht abgelaufen), mit Markt und Bereich
   function alle2() {
@@ -4215,15 +4217,10 @@ window.MIT_ANGEBOTE = true;
     h += '<div class="ag-titel">Angebote<small>bis ' + GRENZE_KM + " km · Quelle kaufDA und dm.de" + stand + "</small></div>"; // Henning 6.12.: feste Liste, kein Suchfeld mehr
     h += '<div class="ag3-liste">';
     // Henning 6.12. 13:42: Spezi-Block fließt mit den anderen Produkten (Butter rückt daneben)
-    h += '<div class="ag3-gruppen"><div class="ag3-gr ag3-spezi"><div class="ag3-kopf">Paulaner Spezi <small>nur Kasten, keine Dosen</small></div>';
-    if (!d) h += '<div class="ag-leer">Wird geladen …</div>';
-    else if (!liste.length) h += '<div class="ag-leer">Gerade kein Angebot für Paulaner Spezi im Kasten in der Nähe.</div>';
-    else {
-      h += '<div class="ag-reihe' + (liste.length > 3 ? " ag-viele" : "") + '">';
-      for (i = 0; i < liste.length && i < 4; i++) h += karte(liste[i], liste[i].id === bestId);
-      h += "</div>";
-      if (liste.length > 4) h += '<div class="ag-mehr">+ ' + (liste.length - 4) + " weitere</div>";
-    }
+    // Henning 6.12. 13:47: Spezi als kleine Kacheln wie die anderen Produkte
+    h += '<div class="ag3-gruppen"><div class="ag3-gr"><div class="ag3-kopf">Paulaner Spezi <small>' + (!d ? "wird geladen …" : liste.length ? "nur Kasten" : "gerade kein Angebot") + "</small></div>";
+    if (liste.length) { var sl3 = liste.slice(0).sort(function (x, y) { return x.preis - y.preis; });
+      h += '<div class="ag3-reihe">'; for (i = 0; i < sl3.length && i < 12; i++) h += kachel3(sl3[i]); h += "</div>"; }
     h += "</div>";
     // Henning 6.12.: Produkte nebeneinander (Blöcke fließen), Produkte ohne Angebot gesammelt in einer Zeile
     var leer = [];
