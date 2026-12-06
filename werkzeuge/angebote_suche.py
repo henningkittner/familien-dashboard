@@ -8,6 +8,8 @@ COOKIE = ('location=%7B%22city%22%3A%22Unterhaching%22%2C%22cityDisplayName%22%3
           '%22countryCode%22%3A%22DE%22%2C%22lat%22%3A48.066%2C%22lng%22%3A11.623%2C%22zip%22%3A%2282008%22%7D')
 OFFER = re.compile(r'\{"type":"OFFER",[\s\S]*?"currencyCode":"EUR"\}')
 SPEZI = "Paulaner Spezi"
+# Titel mit diesen Wortteilen passen nie (Snacks, Gebäck, Reisen …), Henning 6.12.
+NEIN = re.compile(r"cups|croissant|truffle|dressing|bites|riegel|spaetzle|ohne zucker|filtertuet|reise|kreuzfahrt|hotel|phuket|mexikan|sandwich|schnitte|platte|\beck\b|e:nergy|fruchtzwerge")
 
 
 def slug(begriff):
@@ -40,6 +42,8 @@ def passt(z, begriff):
     b = re.search(r'"brand":"((?:[^"\\]|\\.)*)"', z)
     d = re.search(r'"description":"((?:[^"\\]|\\.)*)"', z)
     text = norm(" ".join(x.group(1) for x in (m, b, d) if x))
+    if m and NEIN.search(norm(m.group(1))):
+        return False  # z. B. "Peanut Butter Cups" bei Butter, Reisen bei Reis
     return all(w in text for w in re.findall(r"[a-z0-9]+", norm(begriff)))
 
 
@@ -68,8 +72,10 @@ def main():
     except FileNotFoundError:
         favs = []
     teile = ["#stand %d" % int(time.time())]
-    for b in [SPEZI] + [f for f in favs if f.lower() != SPEZI.lower()]:
-        teile.append("@@" + b)
+    for zeile in [SPEZI] + [f for f in favs if f.lower() != SPEZI.lower()]:
+        # Zeile: "Begriff" oder "Begriff | Laden" (Laden = nur diese Kette, filtert das Dashboard)
+        b, _, laden = [x.strip() for x in zeile.partition("|")]
+        teile.append("@@" + b + ("|" + laden if laden else ""))
         teile.extend(suchen(b))
     with open("angebote.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(teile) + "\n")

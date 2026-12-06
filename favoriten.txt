@@ -1,1 +1,20 @@
-# Ein Produkt je Zeile. Wird vom Dashboard über GitHub-Issues gepflegt (Henning 6.12.).
+# Feste Liste (Henning 6.12.2026). Eine Zeile je Begriff; "Begriff | Laden" = nur diese Kette.
+Butter
+Milch
+Eier
+Mehl
+Zucker
+Nudeln
+Reis
+Kaffee
+Toastbrot
+Butterkäse
+Cheddar
+Joghurt
+Sahne
+Quark
+Hackfleisch
+Hähnchenbrust
+Parmesan
+Rapsöl
+Spülmaschinentabs
