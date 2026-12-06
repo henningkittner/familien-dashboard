@@ -2289,10 +2289,16 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-rechts > #sp-termine { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; border-top: 3px solid #30d158; }
   /* Henning 6.12.: Angebote der Woche unter den Terminen (Entwurf D) */
   #sp-rechts > #sp-ang { -webkit-flex: none; flex: none; margin-top: 16px; border-top: 3px solid #ff9f0a; }
-  #sp-ang .sp-az { display: -webkit-flex; display: flex; font-size: 16px; line-height: 1.6; white-space: nowrap; }
-  #sp-ang .sp-az b { font-weight: 400; color: #dfe6f2; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  #sp-ang .sp-az i { font-style: normal; color: #8f9bb0; margin-left: 8px; -webkit-flex: none; flex: none; }
-  #sp-ang .sp-az em { font-style: normal; font-weight: 300; margin-left: auto; padding-left: 10px; -webkit-flex: none; flex: none; font-variant-numeric: tabular-nums; }
+  #sp-ang h3 { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  #sp-ang .sp-apk { margin-left: auto; } #sp-ang .sp-apk s { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: #3a4456; margin-left: 4px; } #sp-ang .sp-apk s.an { background: #ff9f0a; }
+  #sp-ang .sp-ar { display: -webkit-flex; display: flex; }
+  #sp-ang .sp-ak { -webkit-flex: 1; flex: 1; min-width: 0; margin-left: 10px; text-align: center; } #sp-ang .sp-ak:first-child { margin-left: 0; }
+  #sp-ang .sp-ab { position: relative; height: 66px; background: #fff; border-radius: 8px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; overflow: hidden; }
+  #sp-ang .sp-ab img { max-width: 94%; max-height: 62px; }
+  #sp-ang .sp-ab span { position: absolute; left: 3px; top: 3px; background: #ff9f0a; color: #111; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 5px; }
+  #sp-ang .sp-ak b { display: block; font-size: 14px; font-weight: 500; color: #dfe6f2; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sp-ang .sp-ak em { display: block; font-style: normal; font-size: 20px; font-weight: 300; color: #fff; line-height: 1.1; }
+  #sp-ang .sp-ak i { display: block; font-style: normal; font-size: 11.5px; color: #8f9bb0; }
   #sp-kach h3 { font-size: 13px; font-weight: 500; color: #8f9bb0; letter-spacing: .4px; text-transform: uppercase; margin: 0 0 8px; }
   #sp-kach > div { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
   #sp-termine > p, .sp-zw { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow: hidden; } /* was nicht passt, wird abgeschnitten statt überzulaufen */
@@ -2573,13 +2579,20 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 
   /* ---------- Angebote der Woche (Henning 6.12., Entwurf D) ---------- */
   function preisText(x) { return x.toFixed(2).replace(".", ",") + " €"; }
-  function angebote() {
-    var el = $("sp-ang"), l = window.AngeboteWoche ? window.AngeboteWoche(4) : [], h = "";
-    if (!l.length) { el.style.display = "none"; return; }
+  var angAlt = "";
+  function angebote() { // Henning 6.12. 15:35: drei Angebote mit Bild, wechseln alle 8 s, damit man alle mal sieht
+    var el = $("sp-ang"), l = window.AngeboteWoche ? window.AngeboteWoche(60) : [], h = "", i;
+    if (!l.length) { el.style.display = "none"; angAlt = ""; return; }
     el.style.display = "";
-    for (var i = 0; i < l.length; i++)
-      h += '<span class="sp-az"><b>' + esc(l[i].t) + "</b><i>" + esc(l[i].laden) + "</i><em>" + preisText(l[i].preis) + "</em></span>";
-    setze("sp-ang", "<h3>Angebote der Woche</h3><p>" + h + "</p>");
+    var seiten = Math.ceil(l.length / 3), s = Math.floor(Date.now() / 8000) % seiten;
+    for (i = s * 3; i < s * 3 + 3; i++) {
+      var x = l[i % l.length], u = window.AngeboteBild ? window.AngeboteBild(x.a) : "";
+      h += '<div class="sp-ak"><div class="sp-ab">' + (u ? '<img src="' + esc(u) + '" alt="">' : "") + (x.a && x.a.app ? "<span>App</span>" : "") + "</div>" +
+        "<b>" + esc(x.t) + "</b><em>" + preisText(x.preis) + "</em><i>" + esc(x.laden.replace(" · App", "")) + "</i></div>";
+    }
+    var punkte = ""; if (seiten > 1) for (i = 0; i < seiten && i < 12; i++) punkte += "<s" + (i === s ? ' class="an"' : "") + "></s>";
+    h = "<h3>Angebote der Woche<span class=\"sp-apk\">" + punkte + "</span></h3><div class=\"sp-ar\">" + h + "</div>";
+    if (h !== angAlt) { angAlt = h; el.innerHTML = h; } // eigener Vergleich, sonst laden die Bilder alle 2 s neu
   }
 
   /* ---------- Termine ---------- */
@@ -3533,6 +3546,32 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ag3-gr { -webkit-flex: none; flex: none; max-width: 100%; margin-right: 16px; min-width: 0; }
   .ag3-gr .ag3-kopf { margin-top: 10px; white-space: nowrap; }
   .ag3-spezi .ag-reihe { margin: 0; } .ag3-spezi .ag-karte { -webkit-flex: none; flex: none; width: 326px; margin: 0 10px 0 0; } /* Henning 6.12.: Spezi-Karte behält ihre Breite */
+  /* Henning 6.12. 15:35: Angebotsseite als fiktiver Prospekt „Wochen-Knüller“ (P1) */
+  .kn { margin: 0 -24px; background: #fff; color: #1a1a1a; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .kn-kopf { background: #e30613; color: #fff; padding: 8px 18px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .kn-kopf b { font-size: 30px; font-weight: 900; font-style: italic; letter-spacing: -1px; margin-right: 14px; }
+  .kn-kopf span { font-size: 15px; font-weight: 600; }
+  .kn-kopf i { margin-left: auto; background: #ffd60a; color: #e30613; font-style: normal; font-weight: 900; padding: 2px 10px; border-radius: 6px; -webkit-transform: rotate(-2deg); transform: rotate(-2deg); }
+  .kn-raster { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; padding: 10px 6px 4px 12px; }
+  .kn-k { position: relative; width: -webkit-calc(16.66% - 8px); width: calc(16.66% - 8px); height: 150px; margin: 0 8px 8px 0; border: 2px solid #f0f0f0; border-radius: 10px; padding: 6px 8px; box-sizing: border-box; overflow: hidden; }
+  .kn-gross { width: -webkit-calc(50% - 8px); width: calc(50% - 8px); height: 308px; padding: 10px 14px; }
+  .kn-b { height: 72px; margin-top: 4px; text-align: center; } .kn-b img { max-width: 100%; max-height: 72px; }
+  .kn-gross .kn-b { height: 170px; margin-top: 8px; } .kn-gross .kn-b img { max-height: 170px; }
+  .kn-t { font-size: 13px; font-weight: 800; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62%; }
+  .kn-gross .kn-t { font-size: 24px; font-weight: 900; margin-top: 22px; max-width: none; }
+  .kn-u { font-size: 13px; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kn-l { position: absolute; left: 8px; bottom: 6px; } .kn-gross .kn-l { left: 14px; bottom: 12px; }
+  .kn-logo { height: 16px; } .kn-gross .kn-logo { height: 28px; } .kn-lt { font-size: 11px; font-weight: 700; }
+  .kn-st { position: absolute; right: 6px; bottom: 6px; background: #e30613; color: #fff; border-radius: 10px; padding: 3px 9px; -webkit-transform: rotate(-4deg); transform: rotate(-4deg); box-shadow: 0 2px 0 #b00010; font-weight: 900; line-height: 1; }
+  .kn-st b { font-size: 30px; letter-spacing: -2px; } .kn-st sup { font-size: 15px; vertical-align: top; position: relative; top: 2px; }
+  .kn-gross .kn-st { right: 8px; bottom: 8px; border-radius: 14px; padding: 6px 14px; } .kn-gross .kn-st b { font-size: 54px; } .kn-gross .kn-st sup { font-size: 26px; top: 4px; }
+  .kn-rab { position: absolute; left: 0; top: 10px; background: #ffd60a; color: #1a1a1a; font-weight: 900; font-size: 14px; padding: 3px 10px 3px 8px; border-radius: 0 8px 8px 0; z-index: 1; }
+  .kn-app { position: absolute; right: 6px; top: 8px; background: #1a1a1a; color: #ffd60a; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; z-index: 1; }
+  .kn-fuss, .kn-leer { font-size: 13px; color: #666; padding: 6px 14px 18px; }
+  .kn-blatt { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(0,0,0,.55); z-index: 50; }
+  .kn-bi { position: absolute; left: 0; right: 0; bottom: 0; background: #11161f; border-radius: 18px 18px 0 0; padding: 16px 20px 24px; }
+  .kn-bk { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 12px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .kn-bk small { font-size: 14px; color: #8a96a8; font-weight: 400; margin-left: 10px; } .kn-bk b { margin-left: auto; font-size: 22px; color: #8a96a8; padding: 0 6px; }
   .ag3-leer { font-size: 14px; color: #8a96a8; margin: 12px 2px 4px; line-height: 1.5; }
   .ag3-b { position: relative; }
   .ag3-app { position: absolute; left: 4px; top: 4px; background: #ff9f0a; color: #111; font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 6px; }
@@ -4208,7 +4247,45 @@ window.MIT_ANGEBOTE = true;
       '<div class="ag2-f">' + logoKlein(a.markt, 18) + '<span class="ag2-km">' + kmText(a.markt.km) + '</span><span class="ag2-bis">' + bisText(a) + "</span></div></div>";
   }
   var suchText = "";
+  // Henning 6.12. 15:35: Angebotsseite als fiktiver Prospekt „Wochen-Knüller“ (Entwurf P1)
+  var PROSPEKT = true, prodOffen = null;
+  var LOGO_DATEI = { "EDEKA": "edeka", "dm": "dm", "ALDI SÜD": "aldi", "Orterer": "orterer" };
+  function kwInfo() { // Woche von „bald“ (sonntags schon die neue)
+    var d = new Date(Date.now() + 36 * 3600e3), mo = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+    var sa = new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() + 5), t = new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() + 3);
+    var j1 = new Date(t.getFullYear(), 0, 4), kw = 1 + Math.round(((t - j1) / 864e5 - 3 + ((j1.getDay() + 6) % 7)) / 7);
+    return "KW " + kw + " · Mo " + mo.getDate() + "." + (mo.getMonth() + 1) + ". – Sa " + sa.getDate() + "." + (sa.getMonth() + 1) + ".";
+  }
+  function zeichnenProspekt() {
+    var L = window.AngeboteWoche(80), h = "", i, fl = favListe(), alle = {};
+    for (i = 0; i < fl.length; i++) alle[fl[i].t] = fl[i].angebote;
+    alle[SPEZI] = aktuelle(laden());
+    function pic(x) { var u = bildUrl(x.a); return u ? '<img src="' + esc(u) + '" alt="">' : ""; }
+    function logo(x) { var n = LOGO_DATEI[x.a.markt ? x.a.markt.name : ""]; return n ? '<img class="kn-logo" src="logos/' + n + '.png" alt="">' : '<span class="kn-lt">' + esc(x.laden) + "</span>"; }
+    function stoer(x) { var p = x.preis.toFixed(2).split("."); return '<div class="kn-st"><b>' + p[0] + ".</b><sup>" + p[1] + "</sup></div>"; }
+    function ban(x) { return x.rab > 0 && x.rab < 1 ? '<div class="kn-rab">−' + Math.round(x.rab * 100) + " %</div>" : ""; }
+    function app(x) { return x.a && x.a.app ? '<div class="kn-app">NUR MIT APP</div>' : ""; }
+    h += '<div class="kn"><div class="kn-kopf"><b>Angebote</b><span>' + kwInfo() + '</span><i>' + L.length + (L.length === 1 ? " Angebot!" : " Angebote!") + "</i></div>";
+    if (!L.length) h += '<div class="kn-leer">Gerade keine Angebote aus deiner Liste. GitHub sucht 2× am Tag neu.</div>';
+    h += '<div class="kn-raster">';
+    for (i = 0; i < L.length; i++) { var x = L[i], gross = i < 2;
+      h += '<div class="kn-k' + (gross ? " kn-gross" : "") + '" data-prod="' + esc(x.t) + '">' + ban(x) + app(x) +
+        (gross ? '<div class="kn-t">' + esc(x.t) + '</div><div class="kn-u">' + esc(titel(x.a)) + '</div><div class="kn-b">' + pic(x) + "</div>"
+               : '<div class="kn-b">' + pic(x) + '</div><div class="kn-t">' + esc(x.t) + "</div>") +
+        '<div class="kn-l">' + logo(x) + "</div>" + stoer(x) + "</div>"; }
+    h += "</div>";
+    var leer = []; for (i = 0; i < fl.length; i++) { var da = false; for (var k = 0; k < L.length; k++) if (L[k].t === fl[i].t) da = true; if (!da) leer.push(fl[i].t); }
+    if (leer.length) h += '<div class="kn-fuss">Diese Woche nicht im Angebot: ' + esc(leer.join(", ")) + "</div>";
+    h += "</div>";
+    if (prodOffen && alle[prodOffen]) { var ao = alle[prodOffen].slice(0).sort(function (a, b) { return a.preis - b.preis; });
+      h += '<div class="kn-blatt" data-zu3="1"><div class="kn-bi"><div class="kn-bk">' + esc(prodOffen) + " <small>" + ao.length + (ao.length === 1 ? " Angebot" : " Angebote") + '</small><b data-zu3="1">✕</b></div><div class="ag3-reihe">';
+      for (i = 0; i < ao.length && i < 12; i++) h += kachel3(ao[i]);
+      h += "</div></div></div>"; }
+    el.innerHTML = h;
+    var kn = el.querySelector(".kn"); if (kn) kn.style.height = Math.max(240, (window.innerHeight || 768) - kn.getBoundingClientRect().top) + "px";
+  }
   function zeichnenSpezi() {
+    if (PROSPEKT && window.AngeboteWoche) { zeichnenProspekt(); return; }
     var d = laden(), liste = aktuelle(d), i, j, h = "", fl = favListe();
     var bestLp = null, bestId = null;
     for (i = 0; i < liste.length; i++) if (liste[i].lp && (bestLp === null || liste[i].lp < bestLp)) { bestLp = liste[i].lp; bestId = liste[i].id; }
@@ -4321,6 +4398,8 @@ window.MIT_ANGEBOTE = true;
     var a;
     while (t && t !== el) {
       if (t.getAttribute("data-ans")) { ansicht = t.getAttribute("data-ans"); seite = 0; gewaehlt = null; schreib(ANSICHT, ansicht); zeichnen(); return; }
+      if (t.getAttribute("data-zu3")) { prodOffen = null; zeichnen(); return; }
+      if (t.getAttribute("data-prod")) { prodOffen = t.getAttribute("data-prod"); zeichnen(); return; }
       if (t.getAttribute("data-weg3")) { merken(t.getAttribute("data-weg3"), true); return; }
       if (t.getAttribute("data-pros")) { var pp = aktPros[+t.getAttribute("data-pros")]; if (pp) vollbild(pp); return; }
       if (t.getAttribute("data-seite")) { seite += +t.getAttribute("data-seite"); zeichnen(); return; }
@@ -4410,16 +4489,17 @@ window.MIT_ANGEBOTE = true;
     function ok(a) { return a.laeuft || (a.von && a.von <= bald); }
     function rab(a) { var x = a.statt > a.preis ? (a.statt - a.preis) / a.statt : 0; return x > .6 ? 0 : x; } // über 60 % = meist Großpack-Preis, unglaubwürdig
     var sp = null; for (i = 0; i < sl.length; i++) if (ok(sl[i]) && sl[i].markt && (!sp || sl[i].preis < sp.preis)) sp = sl[i];
-    if (sp) r.push({ t: SPEZI, preis: sp.preis, laden: sp.markt.name, rab: 2 });
+    if (sp) r.push({ t: SPEZI, preis: sp.preis, laden: sp.markt.name, rab: 2, a: sp, n: sl.length });
     for (i = 0; i < fl.length; i++) { var best = null;
       for (j = 0; j < fl[i].angebote.length; j++) { var a = fl[i].angebote[j];
         if (!ok(a) || (fl[i].laden === "dm" && !a.statt)) continue;
         if (!best || rab(a) > rab(best) || (rab(a) === rab(best) && a.preis < best.preis)) best = a; }
-      if (best) r.push({ t: fl[i].t, preis: best.preis, laden: best.markt.name + (best.app ? " · App" : ""), rab: rab(best) });
+      if (best) r.push({ t: fl[i].t, preis: best.preis, laden: best.markt.name + (best.app ? " · App" : ""), rab: rab(best), a: best, n: fl[i].angebote.length, dm: fl[i].laden === "dm" });
     }
     r.sort(function (x, y) { return y.rab - x.rab; });
     return r.slice(0, n || 4);
   };
+  window.AngeboteBild = function (a) { return bildUrl(a); };
   window.AngeboteKurz = function () {
     var n = window.AngeboteZahl();
     if (NUR_SPEZI) return n ? n + (n === 1 ? " Produkt" : " Produkte") + " im Angebot" : "nichts im Angebot";
