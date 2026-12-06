@@ -9,7 +9,7 @@ COOKIE = ('location=%7B%22city%22%3A%22Unterhaching%22%2C%22cityDisplayName%22%3
 OFFER = re.compile(r'\{"type":"OFFER",[\s\S]*?"currencyCode":"EUR"\}')
 SPEZI = "Paulaner Spezi"
 # Titel mit diesen Wortteilen passen nie (Snacks, Gebäck, Reisen …), Henning 6.12.
-NEIN = re.compile(r"cups|croissant|truffle|dressing|bites|riegel|spaetzle|ohne zucker|filtertuet|reise|kreuzfahrt|hotel|phuket|mexikan|sandwich|schnitte|platte|\beck\b|e:nergy|fruchtzwerge")
+NEIN = re.compile(r"cups|croissant|truffle|dressing|bites|riegel|ohne zucker|filtertuet|reise|kreuzfahrt|hotel|phuket|mexikan|sandwich|schnitte|platte|\beck\b|e:nergy|fruchtzwerge")
 
 
 def slug(begriff):
@@ -47,7 +47,19 @@ def passt(z, begriff):
     return all(w in text for w in re.findall(r"[a-z0-9]+", norm(begriff)))
 
 
+# Anzeige-Name -> Suchwörter bei kaufDA (eines muss passen), Henning 6.12.
+ALIAS = {"majo": ["Mayonnaise"], "süßigkeiten": ["Fruchtgummi", "Haribo"], "oatly barista edition": ["Oatly"]}
+
+
 def suchen(begriff):
+    if begriff.lower() in ALIAS:
+        treffer, ids = [], set()
+        for w in ALIAS[begriff.lower()]:
+            for z in suchen(w):
+                if z not in ids:
+                    ids.add(z)
+                    treffer.append(z)
+        return treffer
     seiten = ["Paulaner", "Spezi"] if begriff == SPEZI else [slug(begriff)]
     if begriff.lower() == "glutenfrei":
         seiten.append("Schaer")  # Henning 6.12.: eigene Rubrik; Schär = glutenfreie Marke
