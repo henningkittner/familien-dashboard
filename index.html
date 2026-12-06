@@ -2113,7 +2113,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       }
       if (st !== 200 || !j || !j.data) {
         neu.fehler = fehler || (j && j.error && (j.error.description || j.error.key)) || "Fehler " + st;
-        if (j && j.error && /offline|Disconnected/i.test(j.error.key || "")) { neu.fehler = null; neu.zustand = "Offline"; }
+        // Henning 6.12.: ausgeschaltete Spülmaschine meldet 409 „…Connection.Initialization.Failed“ – das ist auch „aus“
+        if (j && j.error && (st === 409 || /offline|Disconnected|Connection/i.test(j.error.key || ""))) { neu.fehler = null; neu.zustand = "Offline"; }
+        // sonstiger Fehler, aber das Programm hätte laut Restzeit längst fertig sein müssen → als Ende werten
+        else { var lf = lies(LAUF); if (lf && lf.endeSoll && lf.endeSoll < Date.now() - 5 * 60000 && st !== 429 && st > 0 && st !== -1) endeErkannt(neu, s0); }
         if (neu.zustand === "Offline") endeErkannt(neu, s0);
         stand = neu; schreib(STAND, stand); if (neu.zustand === "Offline") merkeLauf(neu); naechste(); return;
       }
