@@ -2288,17 +2288,18 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-rechts > div { background: #0e131b; border-radius: 16px; padding: 14px 18px; position: relative; min-width: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
   #sp-rechts > #sp-termine { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; border-top: 3px solid #30d158; }
   /* Henning 6.12.: Angebote der Woche unter den Terminen (Entwurf D) */
-  #sp-rechts > #sp-ang { -webkit-flex: none; flex: none; margin-top: 16px; border-top: 3px solid #ff9f0a; }
+  #sp-rechts > #sp-ang { -webkit-flex: none; flex: none; margin-top: 16px; border-top: 6px solid #e30613; background: #fff; padding: 10px 12px; } /* Henning 6.12. 15:42: S2 hell */
+  #sp-kach #sp-ang h3 { color: #e30613; font-weight: 800; }
   #sp-ang h3 { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-  #sp-ang .sp-apk { margin-left: auto; } #sp-ang .sp-apk s { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: #3a4456; margin-left: 4px; } #sp-ang .sp-apk s.an { background: #ff9f0a; }
+  #sp-ang .sp-apk { margin-left: auto; } #sp-ang .sp-apk s { display: inline-block; width: 6px; height: 6px; border-radius: 3px; background: #d5d5d5; margin-left: 4px; } #sp-ang .sp-apk s.an { background: #e30613; }
   #sp-ang .sp-ar { display: -webkit-flex; display: flex; }
-  #sp-ang .sp-ak { position: relative; -webkit-flex: 1; flex: 1; min-width: 0; margin-left: 8px; background: #1b2433; border-radius: 10px; padding: 5px 6px 6px; height: 122px; box-sizing: border-box; overflow: hidden; } #sp-ang .sp-ak:first-child { margin-left: 0; }
+  #sp-ang .sp-ak { position: relative; -webkit-flex: 1; flex: 1; min-width: 0; margin-left: 8px; background: #fff; border: 2px solid #eee; border-radius: 10px; padding: 5px 6px 6px; height: 122px; box-sizing: border-box; overflow: hidden; } #sp-ang .sp-ak:first-child { margin-left: 0; }
   #sp-ang .sp-ab { position: relative; height: 62px; background: #fff; border-radius: 7px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; overflow: hidden; }
   #sp-ang .sp-ab img { max-width: 94%; max-height: 58px; }
   #sp-ang .sp-arab { position: absolute; left: 0; top: 5px; background: #ffd60a; color: #111; font-size: 11px; font-weight: 900; padding: 1px 6px 1px 4px; border-radius: 0 5px 5px 0; }
   #sp-ang .sp-aapp { position: absolute; right: 3px; top: 4px; background: #111; color: #ffd60a; font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px; }
-  #sp-ang .sp-ak b { display: block; font-size: 13px; font-weight: 700; color: #fff; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #sp-ang .sp-ak i { display: block; font-style: normal; font-size: 11px; color: #8f9bb0; }
+  #sp-ang .sp-ak b { display: block; font-size: 13px; font-weight: 700; color: #111; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sp-ang .sp-ak i { display: block; font-style: normal; font-size: 11px; color: #777; }
   #sp-ang .sp-ast { position: absolute; right: 5px; bottom: 6px; background: #e30613; color: #fff; border-radius: 7px; padding: 2px 6px; -webkit-transform: rotate(-4deg); transform: rotate(-4deg); box-shadow: 0 2px 0 #a0000e; font-style: normal; font-weight: 900; line-height: 1; }
   #sp-ang .sp-ast u { text-decoration: none; font-size: 21px; letter-spacing: -1px; } #sp-ang .sp-ast sup { font-size: 11px; vertical-align: top; position: relative; top: 1px; }
   #sp-kach h3 { font-size: 13px; font-weight: 500; color: #8f9bb0; letter-spacing: .4px; text-transform: uppercase; margin: 0 0 8px; }
