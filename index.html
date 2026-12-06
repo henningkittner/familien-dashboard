@@ -2234,6 +2234,27 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var c = el.className.replace(/\s*\bvb-rand\b/g, "");
     el.className = voll ? (c + " vb-rand") : c;
   }
+  // Henning 6.12.: Beim Scrollen fiel Safari aus dem Vollbild (Wischen nach unten am oberen Rand beendet ihn).
+  // Darum: Scrollbereiche nie ganz oben/unten stehen lassen, und Wischen außerhalb von Scrollbereichen abfangen.
+  function scroller(t, quer) {
+    while (t && t !== document.body && t.nodeType === 1) {
+      var st = window.getComputedStyle(t), o = quer ? st.overflowX : st.overflowY;
+      if ((o === "auto" || o === "scroll") && (quer ? t.scrollWidth > t.clientWidth + 1 : t.scrollHeight > t.clientHeight + 1)) return t;
+      t = t.parentNode;
+    }
+    return null;
+  }
+  var startX = 0, startY = 0, senk = null, waag = null;
+  document.addEventListener("touchstart", function (e) {
+    var p = e.touches[0]; startX = p.clientX; startY = p.clientY;
+    senk = scroller(e.target, false); waag = scroller(e.target, true);
+    if (senk) { var max = senk.scrollHeight - senk.clientHeight; if (senk.scrollTop <= 0) senk.scrollTop = 1; else if (senk.scrollTop >= max) senk.scrollTop = max - 1; }
+  }, { passive: true });
+  document.addEventListener("touchmove", function (e) {
+    if (!istVoll() && !/\bvb-rand\b/.test(el.className)) return;
+    var p = e.touches[0], dx = Math.abs(p.clientX - startX), dy = Math.abs(p.clientY - startY);
+    if (dx > dy ? !waag : !senk) e.preventDefault();
+  }, { passive: false });
   rand();
   window.addEventListener("resize", function () { rand(); setTimeout(rand, 500); }, false);
   setInterval(rand, 5000);
