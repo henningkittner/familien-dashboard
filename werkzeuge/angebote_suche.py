@@ -2,7 +2,7 @@
 # (Ort Unterhaching, gerundet) und schreibt die Angebots-Objekte nach angebote.txt.
 # Aufbau angebote.txt:  "#stand <Unix-Zeit>", dann je Begriff "@@<Begriff>" und darunter ein Angebot (JSON) je Zeile.
 # Das Dashboard (angebote.js) liest die Datei direkt von raw.githubusercontent.com.
-import re, sys, time, urllib.request
+import json, re, sys, time, urllib.parse, urllib.request
 
 COOKIE = ('location=%7B%22city%22%3A%22Unterhaching%22%2C%22cityDisplayName%22%3A%22Unterhaching%22%2C'
           '%22countryCode%22%3A%22DE%22%2C%22lat%22%3A48.066%2C%22lng%22%3A11.623%2C%22zip%22%3A%2282008%22%7D')
@@ -71,17 +71,71 @@ def suchen(begriff):
     return treffer
 
 
+# Henning 6.12.: dm-Artikel über die (inoffizielle) dm-Produktsuche, wie sie dm.de selbst nutzt.
+# dm hat Dauerpreise; als "Angebot" gilt: aktueller Preis unter dem höchsten Preis der letzten 30 Tage (dm_preise.json).
+DM_URL = "https://product-search.services.dmtech.com/de/search/crawl?searchType=product&pageSize=30&query="
+DM_SUCHE = {"klopapier": "Toilettenpapier", "küchenrollen": "Küchentücher", "taschentücher-boxen": "Taschentücher Box"}
+DM_JE_BEGRIFF = 4
+DM_OHNE = {"taschentücher": "box"}  # Päckchen, die Boxen haben eine eigene Zeile
+
+
+def dm_suchen(begriff, preise):
+    q = DM_SUCHE.get(begriff.lower(), begriff)
+    time.sleep(4)  # dm begrenzt die Abfragen ("Too many requests")
+    try:
+        req = urllib.request.Request(DM_URL + urllib.parse.quote(q), headers={"User-Agent": "Mozilla/5.0"})
+        d = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
+    except Exception as e:
+        print("  dm nicht erreichbar:", q, e)
+        return []
+    worte = [w for w in re.findall(r"[a-z0-9]+", norm(q)) if len(w) > 3]
+    jetzt, treffer = int(time.time()), []
+    for p in d.get("products", []):
+        t = p.get("tileData", {})
+        text = norm(p.get("title", "") + " " + p.get("brandName", ""))
+        if worte and not all(w in text.replace("-", "") for w in worte):
+            continue
+        if DM_OHNE.get(begriff.lower(), "#") in text:
+            continue
+        try:
+            preis = float(t["price"]["price"]["current"]["value"].replace("€", "").replace(".", "").replace(",", ".").strip())
+        except Exception:
+            continue
+        dan = str(p.get("dan"))
+        alt = [x for x in preise.get(dan, []) if x[0] > jetzt - 30 * 86400]
+        if not alt or alt[-1][1] != preis:
+            alt.append([jetzt, preis])
+        preise[dan] = alt
+        hoch = max(x[1] for x in alt)
+        info = (t.get("price", {}).get("tileInfos") or [""])[0]
+        bild = ((t.get("images") or [{}])[0]).get("tileSrc", "")
+        treffer.append(json.dumps({"type": "OFFER", "id": "dm-" + dan, "publisherName": "dm",
+            "offerImages": {"url": {"normal": bild}}, "title": p.get("title", ""), "description": info,
+            "brand": p.get("brandName", ""), "mainPrice": preis, "secondaryPrice": hoch if hoch > preis else 0,
+            "link": "https://www.dm.de" + t.get("self", ""), "currencyCode": "EUR"}, ensure_ascii=False, separators=(",", ":")))
+        if len(treffer) >= DM_JE_BEGRIFF:
+            break
+    print(begriff, "(dm) ->", len(treffer))
+    return treffer
+
+
 def main():
     try:
         favs = [l.strip() for l in open("favoriten.txt", encoding="utf-8") if l.strip() and not l.startswith("#")]
     except FileNotFoundError:
         favs = []
+    try:
+        preise = json.load(open("dm_preise.json", encoding="utf-8"))
+    except Exception:
+        preise = {}
     teile = ["#stand %d" % int(time.time())]
     for zeile in [SPEZI] + [f for f in favs if f.lower() != SPEZI.lower()]:
         # Zeile: "Begriff" oder "Begriff | Laden" (Laden = nur diese Kette, filtert das Dashboard)
         b, _, laden = [x.strip() for x in zeile.partition("|")]
         teile.append("@@" + b + ("|" + laden if laden else ""))
-        teile.extend(suchen(b))
+        teile.extend(dm_suchen(b, preise) if laden.lower() == "dm" else suchen(b))
+    with open("dm_preise.json", "w", encoding="utf-8") as f:
+        json.dump(preise, f, separators=(",", ":"))
     with open("angebote.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(teile) + "\n")
 

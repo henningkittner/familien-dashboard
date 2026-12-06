@@ -3755,7 +3755,7 @@ window.MIT_ANGEBOTE = true;
     if (pfade) { var r = /"name":"([^"]*)"/g, m; while ((m = r.exec(pfade[1]))) kat.push(m[1]); }
     var preis = zahlFeld(z, "mainPrice"), statt = zahlFeld(z, "secondaryPrice"), idm = /\}\},"id":"([0-9a-f-]{36})"/.exec(z);
     if (!(preis > 0)) return null;
-    var bm = /"normal":"(https:\/\/content-media\.bonial\.biz\/[^"]+)"/.exec(z);
+    var bm = /"normal":"(https:\/\/(?:content-media\.bonial\.biz|products\.dm-static\.com)\/[^"]+)"/.exec(z); // dm-Bilder seit 6.12.
     return { id: idm ? idm[1] : feld(z, "title") + preis, haendler: feld(z, "publisherName"), name: feld(z, "title"), marke: feld(z, "brand"),
       besch: feld(z, "description").replace(/\n/g, " ").slice(0, 80), k1: kat[0] || "", k3: kat[2] || "", k4: kat[3] || "",
       preis: preis, statt: statt > preis ? statt : null, von: zeitKaufda(feld(z, "validFrom")), bis: zeitKaufda(feld(z, "validUntil")),
@@ -4151,7 +4151,7 @@ window.MIT_ANGEBOTE = true;
         if (f[i].laden && a.markt.name.toLowerCase() !== f[i].laden.toLowerCase()) continue; // Henning 6.12.: z. B. nur bei dm
         a.laeuft = !a.von || a.von <= jetzt; l.push(a); }
       l.sort(function (x, y) { return (y.laeuft - x.laeuft) || (x.preis - y.preis); });
-      r.push({ t: f[i].t, angebote: l });
+      r.push({ t: f[i].t, laden: f[i].laden || "", angebote: l });
     }
     for (j = 0; j < w.length; j++) if (!w[j].weg) { var schon = false; for (i = 0; i < r.length; i++) if (r[i].t.toLowerCase() === w[j].t.toLowerCase()) schon = true;
       if (!schon) r.push({ t: w[j].t, angebote: [], wartet: true }); }
@@ -4180,7 +4180,7 @@ window.MIT_ANGEBOTE = true;
     for (i = 0; i < liste.length; i++) if (liste[i].lp && (bestLp === null || liste[i].lp < bestLp)) { bestLp = liste[i].lp; bestId = liste[i].id; }
     if (liste.length < 2) bestId = null;
     var stand = d ? " · Stand " + (tagBeginn(d.zeit) === tagBeginn(Date.now()) ? "heute" : datum(d.zeit)) + " " + new Date(d.zeit).getHours() + ":" + ("0" + new Date(d.zeit).getMinutes()).slice(-2) : "";
-    h += '<div class="ag-titel">Angebote<small>bis ' + GRENZE_KM + " km · Quelle kaufDA" + stand + "</small></div>"; // Henning 6.12.: feste Liste, kein Suchfeld mehr
+    h += '<div class="ag-titel">Angebote<small>bis ' + GRENZE_KM + " km · Quelle kaufDA und dm.de" + stand + "</small></div>"; // Henning 6.12.: feste Liste, kein Suchfeld mehr
     h += '<div class="ag3-liste">';
     h += '<div class="ag3-kopf">Paulaner Spezi <small>nur Kasten, keine Dosen</small></div>';
     if (!d) h += '<div class="ag-leer">Wird geladen …</div>';
@@ -4193,7 +4193,7 @@ window.MIT_ANGEBOTE = true;
     }
     for (i = 0; i < fl.length; i++) {
       var f = fl[i];
-      h += '<div class="ag3-kopf">' + esc(f.t) + " <small>" + (f.wartet ? "wird gesucht … (1–2 Min.)" : f.angebote.length ? f.angebote.length + (f.angebote.length === 1 ? " Angebot" : " Angebote") : "gerade kein Angebot in der Nähe") +
+      h += '<div class="ag3-kopf">' + esc(f.t) + " <small>" + (f.wartet ? "wird gesucht … (1–2 Min.)" : f.laden === "dm" && f.angebote.length ? "Preise bei dm, durchgestrichen = vorher teurer" : f.angebote.length ? f.angebote.length + (f.angebote.length === 1 ? " Angebot" : " Angebote") : "gerade kein Angebot in der Nähe") +
         "</small></div>";
       if (f.angebote.length) { h += '<div class="ag3-reihe">'; for (j = 0; j < f.angebote.length && j < 12; j++) h += kachel3(f.angebote[j]); h += "</div>"; }
     }
@@ -4361,7 +4361,7 @@ window.MIT_ANGEBOTE = true;
   // Henning 3.12.: Badge zählt nur Favoriten (Merkliste inkl. Spezi), die gerade im Angebot sind
   window.AngeboteZahl = function () {
     if (NUR_SPEZI) { var sl = aktuelle(laden()), sn = 0, si, sj, fl = favListe(); for (si = 0; si < sl.length; si++) if (sl[si].laeuft) { sn++; break; }
-      for (si = 0; si < fl.length; si++) for (sj = 0; sj < fl[si].angebote.length; sj++) if (fl[si].angebote[sj].laeuft) { sn++; break; }
+      for (si = 0; si < fl.length; si++) for (sj = 0; sj < fl[si].angebote.length; sj++) if (fl[si].angebote[sj].laeuft && (fl[si].laden !== "dm" || fl[si].angebote[sj].statt)) { sn++; break; } // dm: nur wenn billiger als zuletzt
       return sn; }
     var mk = merkliste(), n = 0;
     for (var i = 0; i < mk.length; i++) for (var j = 0; j < mk[i].angebote.length; j++) if (mk[i].angebote[j].laeuft) { n++; break; }
@@ -4369,7 +4369,7 @@ window.MIT_ANGEBOTE = true;
   };
   window.AngeboteKurz = function () {
     var n = window.AngeboteZahl();
-    if (NUR_SPEZI) return n ? n + (n === 1 ? " Favorit" : " Favoriten") + " im Angebot" : "nichts im Angebot";
+    if (NUR_SPEZI) return n ? n + (n === 1 ? " Produkt" : " Produkte") + " im Angebot" : "nichts im Angebot";
     return n ? n + (n === 1 ? " Favorit" : " Favoriten") + " im Angebot" : "Merkliste: nichts";
   };
   var warOffen = false;
