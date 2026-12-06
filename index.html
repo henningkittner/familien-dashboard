@@ -2284,7 +2284,15 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-banner .sp-kl { font-size: 16px; color: #a9e9bd; }
   #sp-kach { display: -webkit-flex; display: flex; margin-top: 24px; text-align: left; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; }
   #sp-kach > div { -webkit-flex: 1; flex: 1; background: #0e131b; border-radius: 16px; padding: 14px 18px; border-top: 3px solid #c99bff; position: relative; overflow: visible; min-width: 0; }
-  #sp-kach > #sp-termine { -webkit-flex: .8; flex: .8; border-top-color: #30d158; margin-left: 34px; }
+  #sp-kach > #sp-rechts { -webkit-flex: .8 1 36px; flex: .8 1 36px; margin-left: 34px; background: none; padding: 0; border-top: 0; border-radius: 0; }
+  #sp-rechts > div { background: #0e131b; border-radius: 16px; padding: 14px 18px; position: relative; min-width: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  #sp-rechts > #sp-termine { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; border-top: 3px solid #30d158; }
+  /* Henning 6.12.: Angebote der Woche unter den Terminen (Entwurf D) */
+  #sp-rechts > #sp-ang { -webkit-flex: none; flex: none; margin-top: 16px; border-top: 3px solid #ff9f0a; }
+  #sp-ang .sp-az { display: -webkit-flex; display: flex; font-size: 16px; line-height: 1.6; white-space: nowrap; }
+  #sp-ang .sp-az b { font-weight: 400; color: #dfe6f2; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #sp-ang .sp-az i { font-style: normal; color: #8f9bb0; margin-left: 8px; -webkit-flex: none; flex: none; }
+  #sp-ang .sp-az em { font-style: normal; font-weight: 300; margin-left: auto; padding-left: 10px; -webkit-flex: none; flex: none; font-variant-numeric: tabular-nums; }
   #sp-kach h3 { font-size: 13px; font-weight: 500; color: #8f9bb0; letter-spacing: .4px; text-transform: uppercase; margin: 0 0 8px; }
   #sp-kach > div { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
   #sp-termine > p, .sp-zw { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow: hidden; } /* was nicht passt, wird abgeschnitten statt überzulaufen */
@@ -2432,7 +2440,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     '<div id="sp-reihe"><div id="sp-wetter" data-ziel="wetter"><div id="sp-wsym"></div><div id="sp-wwerte"></div><div id="sp-std"></div></div>' +
     '<div id="sp-trenn"></div><div id="sp-geraete" data-ziel="solar"></div></div>' +
     '<div id="sp-banner" data-ziel="solar"></div>' +
-    '<div id="sp-kach"><div id="sp-schule" data-ziel="vp"></div><div id="sp-termine" data-ziel="kal"></div></div>' +
+    '<div id="sp-kach"><div id="sp-schule" data-ziel="vp"></div><div id="sp-rechts"><div id="sp-termine" data-ziel="kal"></div><div id="sp-ang" data-ziel="ang"></div></div></div>' +
     '<div id="sp-abf" data-ziel="abf"></div></div>';
   ruhe.appendChild(sp);
   var schalter = document.getElementById("aod-schalter"); // Steckdose Schlafzimmer (Klick-Logik in ruhe.js), nur wenn MIT_STECKDOSE
@@ -2561,6 +2569,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     angleichen();
     while (zw && grenze > 1 && zw.scrollHeight > zw.clientHeight + 2) { grenze--; setze("sp-schule", bauen(grenze)); zw = $("sp-schule").querySelector(".sp-zw"); angleichen(); }
+  }
+
+  /* ---------- Angebote der Woche (Henning 6.12., Entwurf D) ---------- */
+  function preisText(x) { return x.toFixed(2).replace(".", ",") + " €"; }
+  function angebote() {
+    var el = $("sp-ang"), l = window.AngeboteWoche ? window.AngeboteWoche(4) : [], h = "";
+    if (!l.length) { el.style.display = "none"; return; }
+    el.style.display = "";
+    for (var i = 0; i < l.length; i++)
+      h += '<span class="sp-az"><b>' + esc(l[i].t) + "</b><i>" + esc(l[i].laden) + "</i><em>" + preisText(l[i].preis) + "</em></span>";
+    setze("sp-ang", "<h3>Angebote der Woche</h3><p>" + h + "</p>");
   }
 
   /* ---------- Termine ---------- */
@@ -2703,6 +2722,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     try { wetter(j); } catch (e) {}
     try { geraete(); } catch (e) {}
     try { schule(j); } catch (e) {}
+    try { angebote(); } catch (e) {}
     try { termine(j); } catch (e) {}
     try { abfahrten(d); } catch (e) {}
     if (d.getMinutes() !== letzteMinute) { // gegen Einbrennen leicht wandern
@@ -3681,6 +3701,9 @@ window.MIT_ANGEBOTE = true;
   function laden() { try { return JSON.parse(lies(SPEICHER)); } catch (e) { return null; } }
 
   // Aufbereitete Liste: abgelaufene raus, Markt dazu, über der Grenze raus, sortiert
+  // Henning 6.12. 13:29: nur die zuletzt festgelegten Läden, Lidl ganz raus
+  var NUR_LAEDEN = { "EDEKA": 1, "ALDI SÜD": 1, "dm": 1, "Orterer": 1 };
+  function erlaubt(m) { return !!(m && NUR_LAEDEN[m.name]); }
   function aktuelle(d) {
     var jetzt = Date.now(), r = [];
     var l = d && d.angebote || [];
@@ -3689,6 +3712,7 @@ window.MIT_ANGEBOTE = true;
       if (istDosenpack(a.anzahl, a.liter)) continue; // auch schon gespeicherte Daten
       a.markt = markt(a.haendler);
       if (a.markt && a.markt.km > GRENZE_KM) continue;
+      if (NUR_SPEZI && !erlaubt(a.markt)) continue;
       a.laeuft = !a.von || a.von <= jetzt;
       r.push(a);
     }
@@ -4147,7 +4171,7 @@ window.MIT_ANGEBOTE = true;
       if (weg) continue;
       var l = [];
       for (j = 0; j < f[i].angebote.length; j++) { var a = f[i].angebote[j]; if (a.bis && a.bis < jetzt) continue;
-        a.markt = markt(a.haendler); if (!a.markt || a.markt.km > GRENZE_KM) continue;
+        a.markt = markt(a.haendler); if (!a.markt || a.markt.km > GRENZE_KM || !erlaubt(a.markt)) continue;
         if (f[i].laden && a.markt.name.toLowerCase() !== f[i].laden.toLowerCase()) continue; // Henning 6.12.: z. B. nur bei dm
         a.laeuft = !a.von || a.von <= jetzt; l.push(a); }
       l.sort(function (x, y) { return (y.laeuft - x.laeuft) || (x.preis - y.preis); });
@@ -4366,6 +4390,24 @@ window.MIT_ANGEBOTE = true;
     var mk = merkliste(), n = 0;
     for (var i = 0; i < mk.length; i++) for (var j = 0; j < mk[i].angebote.length; j++) if (mk[i].angebote[j].laeuft) { n++; break; }
     return n;
+  };
+  // Henning 6.12.: „Angebote der Woche“ für die Sperrbildschirm-Kachel. Je Produkt das beste laufende Angebot,
+  // Spezi zuerst, dann nach Rabatt; dm nur, wenn der Preis gesunken ist.
+  window.AngeboteWoche = function (n) {
+    if (!NUR_SPEZI) return [];
+    var r = [], i, j, fl = favListe(), sl = aktuelle(laden()), bald = Date.now() + 36 * 3600e3; // sonntags schon die neue Woche
+    function ok(a) { return a.laeuft || (a.von && a.von <= bald); }
+    function rab(a) { var x = a.statt > a.preis ? (a.statt - a.preis) / a.statt : 0; return x > .6 ? 0 : x; } // über 60 % = meist Großpack-Preis, unglaubwürdig
+    var sp = null; for (i = 0; i < sl.length; i++) if (ok(sl[i]) && sl[i].markt && (!sp || sl[i].preis < sp.preis)) sp = sl[i];
+    if (sp) r.push({ t: SPEZI, preis: sp.preis, laden: sp.markt.name, rab: 2 });
+    for (i = 0; i < fl.length; i++) { var best = null;
+      for (j = 0; j < fl[i].angebote.length; j++) { var a = fl[i].angebote[j];
+        if (!ok(a) || (fl[i].laden === "dm" && !a.statt)) continue;
+        if (!best || rab(a) > rab(best) || (rab(a) === rab(best) && a.preis < best.preis)) best = a; }
+      if (best) r.push({ t: fl[i].t, preis: best.preis, laden: best.markt.name, rab: rab(best) });
+    }
+    r.sort(function (x, y) { return y.rab - x.rab; });
+    return r.slice(0, n || 4);
   };
   window.AngeboteKurz = function () {
     var n = window.AngeboteZahl();
