@@ -5037,8 +5037,22 @@ window.MIT_ANGEBOTE = true;
       info: m[1].length + " Zeichen, " + kinder.length + " Kind(er), " + text.length + " Text" };
   }
 
-  function speichern(d) { try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch (e) {} }
-  function laden() { try { return JSON.parse(localStorage.getItem(SPEICHER)); } catch (e) { return null; } }
+  // Henning 7.12.: Abruf blieb auf Do stehen → Speicherfehler nicht mehr verschlucken, neue Daten notfalls im Speicher halten
+  var letzte = null;
+  function belegtKB() { var n = 0; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || "").length; } } catch (e) {} return Math.round(n * 2 / 1024); }
+  function speichern(d) {
+    letzte = d;
+    var txt = JSON.stringify(d);
+    try { localStorage.setItem(SPEICHER, txt); return ""; } catch (e) {}
+    try { localStorage.removeItem(SPEICHER); localStorage.removeItem("angebote_v1"); localStorage.removeItem("angebote_v2"); localStorage.setItem(SPEICHER, txt); return ""; } // Angebote lädt sich neu
+    catch (e2) { return "Speichern ging nicht (" + (e2.name || e2) + ", " + belegtKB() + " KB belegt)"; }
+  }
+  function laden() {
+    var d = null; try { d = JSON.parse(localStorage.getItem(SPEICHER)); } catch (e) {}
+    if (letzte && (!d || !d.aktualisiert || letzte.aktualisiert > d.aktualisiert)) return letzte;
+    return d;
+  }
+  function diag(t) { try { localStorage.setItem("vertretung_diag", t); } catch (e) {} }
 
   function tagName(datum) {
     var h = new Date(), m = new Date(); m.setDate(m.getDate() + 1);
@@ -5109,15 +5123,16 @@ window.MIT_ANGEBOTE = true;
     var hhmm = (zeit.getHours() < 10 ? "0" : "") + zeit.getHours() + ":" + (zeit.getMinutes() < 10 ? "0" : "") + zeit.getMinutes();
     html += '<div class="vp-fuss' + (alter > 6 * 60 ? " vp-alt" : "") + '">Abgerufen ' +
       (iso(zeit) === heute ? "heute " : WT[zeit.getDay()] + " ") + hhmm +
-      (fehler ? " · Fehler: " + esc(fehler) : "") + (mitSA ? "" : " · ohne Schulaufgaben") + "</div>";
+      (fehler ? " · Fehler: " + esc(fehler) : "") + (mitSA ? "" : " · ohne Schulaufgaben") +
+      (function () { var t = ""; try { t = localStorage.getItem("vertretung_diag") || ""; } catch (e) {} return t ? "<br>" + esc(t) : ""; })() + "</div>";
     ziel.innerHTML = html;
     // Henning 7.12.: Abrufzeit auch dezent in der Überschrift der Schul-Kachel (Home + Detail)
     var titel = ziel.parentNode && ziel.parentNode.querySelector(".vp-titel");
     if (titel) {
       var sp = titel.querySelector(".vp-abruf");
       if (!sp) { sp = document.createElement("span"); sp.className = "vp-abruf"; titel.appendChild(sp); }
-      sp.className = "vp-abruf" + (alter > 6 * 60 ? " vp-alt" : "");
-      sp.textContent = "Stand " + (iso(zeit) === heute ? "" : WT[zeit.getDay()] + " ") + hhmm;
+      sp.className = "vp-abruf" + (alter > 6 * 60 || fehler ? " vp-alt" : "");
+      sp.textContent = "Stand " + (iso(zeit) === heute ? "" : WT[zeit.getDay()] + " ") + hhmm + (fehler ? " · Fehler" : "");
     }
   }
 
@@ -5153,11 +5168,19 @@ window.MIT_ANGEBOTE = true;
     }
     try {
       var neu = ausHash();
+      if (!neu && /[#&]kal=/.test(location.hash)) {
+        var j2 = new Date();
+        fehler = "Link ohne Vertretungsdaten (" + location.hash.length + " Zeichen)";
+        diag("Letzter Link " + WT[j2.getDay()] + " " + j2.getHours() + ":" + (j2.getMinutes() < 10 ? "0" : "") + j2.getMinutes() + ": ohne vp=, " + location.hash.length + " Zeichen");
+      }
       if (neu) {
         var alt = laden(); // Stundenplan behalten, wenn der Kurzbefehl diesmal keinen mitschickt
         if (alt && alt.kinder) for (var a = 0; a < neu.kinder.length; a++) for (var b = 0; b < alt.kinder.length; b++)
           if (!neu.kinder[a].stundenplan && alt.kinder[b].stundenplan && alt.kinder[b].name === neu.kinder[a].name) neu.kinder[a].stundenplan = alt.kinder[b].stundenplan;
-        speichern(neu);
+        var sf = speichern(neu);
+        var jetzt = new Date(), hm = (jetzt.getHours() < 10 ? "0" : "") + jetzt.getHours() + ":" + (jetzt.getMinutes() < 10 ? "0" : "") + jetzt.getMinutes();
+        if (sf) fehler = sf;
+        diag("Letzter Link " + WT[jetzt.getDay()] + " " + hm + ": " + neu.info + (sf ? ", " + sf : ", gespeichert"));
         if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
       }
     } catch (e) {
