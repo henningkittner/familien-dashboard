@@ -1558,6 +1558,18 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       out.push({ g: "spuel", a: A, b: B, start: a[i].start, ende: a[i].ende, laeuft: a[i].laeuft, prog: a[i].prog, farbe: GER_FARBE.spuel,
         kwh: a[i].laeuft ? null : kwhW != null ? kwhW : Math.round(mehr * 100) / 100, geschaetzt: kwhW == null, sonne: hausS > 0 ? Math.round(sonneS / hausS * 100) : null });
     }
+    // Waschmaschine und Trockner: Shelly-Stecker messen die kWh selbst (shelly.js, Henning 7.12.)
+    ["wasch", "trock"].forEach(function (g) {
+      var b = window.ShellyLaeufe ? window.ShellyLaeufe(g) : null;
+      for (var j = 0; b && j < b.length; j++) {
+        var A2 = Math.max(0, kIndex(b[j].start, m)), B2 = Math.min(n - 1, kIndex(b[j].ende, m));
+        if (!(B2 > A2) || B2 <= 0 || A2 >= n - 1) continue;
+        var hs = 0, ss = 0;
+        for (k = Math.floor(A2); k <= Math.ceil(B2) && k < n; k++) { hs += t.kHaus[k] || 0; ss += Math.min(t.kHaus[k] || 0, t.kSolar[k] || 0); }
+        out.push({ g: g, a: A2, b: B2, start: b[j].start, ende: b[j].ende, laeuft: b[j].laeuft, prog: "", farbe: GER_FARBE[g],
+          kwh: b[j].laeuft ? null : b[j].kwh, geschaetzt: false, sonne: hs > 0 ? Math.round(ss / hs * 100) : null });
+      }
+    });
     return out;
   }
   function geraeteSpur(laeufe, x, W, L, R) {
@@ -1567,8 +1579,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var yy = 4 + r * AB, g = reihen[r][1], meine = [];
       for (i = 0; i < laeufe.length; i++) if (laeufe[i].g === g) meine.push(laeufe[i]);
       s += '<rect x="' + L + '" y="' + yy + '" width="' + (W - L - R) + '" height="' + ZH + '" rx="6" fill="#1f2838"/>';
-      if (g !== "spuel") { s += '<text x="' + (L + 12) + '" y="' + (yy + 16) + '" font-size="14" fill="#5a667a">' + reihen[r][0] + " – kommt mit Shelly-Stecker</text>"; continue; }
-      if (!meine.length) { s += '<text x="' + (L + 12) + '" y="' + (yy + 16) + '" font-size="14" fill="#5a667a">' + reihen[r][0] + " – heute nicht gelaufen" + (window.SpuelLaeufe ? "" : " (Home Connect fehlt)") + "</text>"; continue; }
+      var quelle = g === "spuel" ? window.SpuelLaeufe : window.ShellyLaeufe && window.ShellyLaeufe(g);
+      if (!meine.length) { s += '<text x="' + (L + 12) + '" y="' + (yy + 16) + '" font-size="14" fill="#5a667a">' + reihen[r][0] + " – heute nicht gelaufen" + (quelle ? "" : g === "spuel" ? " (Home Connect fehlt)" : " (Shelly nicht eingerichtet)") + "</text>"; continue; }
       for (i = 0; i < meine.length; i++) {
         var M = meine[i], xa = x(M.a), xb = Math.max(xa + 6, x(M.b));
         s += '<rect x="' + xa.toFixed(1) + '" y="' + yy + '" width="' + (xb - xa).toFixed(1) + '" height="' + ZH + '" rx="6" fill="' + M.farbe + '"/>';
@@ -1682,7 +1694,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var r = progs[G.ring];
       out.push({ g: G, fuell: r.fuell, txt: r.txt, ok: r.ok, progs: progs, akku: akku, jetztUeber: jetztUeber, sonneRest: sonneRest });
     }
-    return mitSpuel(out);
+    return mitShelly(mitSpuel(out));
   }
   // Spülmaschine live aus Home Connect (homeconnect.js, Mina 2.12.): läuft → blauer Ring mit Fortschritt und „Fertig um HH:MM“
   function mitSpuel(out) {
@@ -1705,6 +1717,25 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig ✓"; }
       else if (S.fehler) { o.hcFehler = true; o.txt = "Home Connect: " + String(S.fehler).slice(0, 40); } // Henning 2.12.: Fehler sichtbar machen
+    }
+    return out;
+  }
+  // Waschmaschine und Trockner live über Shelly-Stecker (shelly.js, Henning 7.12.): läuft → Ring füllt sich über die
+  // übliche Programmdauer, Text „Läuft seit HH:MM“; danach 3 Std „Fertig um HH:MM“. Stecker aus → Hinweis.
+  var DAUER_MIN = { wasch: 150, trock: 210 };
+  function mitShelly(out) {
+    for (var i = 0; i < out.length; i++) {
+      var o = out[i], k = o.g.k; if (k !== "wasch" && k !== "trock") continue;
+      var S = window.Shelly ? window.Shelly(k) : null; if (!S) continue;
+      o.hc = S; o.shelly = true;
+      if (S.laeuft) {
+        o.laeuft = true; o.ok = false; o.gruen = null;
+        o.fuell = Math.max(0.03, Math.min(0.95, (Date.now() - S.start) / (DAUER_MIN[k] * 60000)));
+        o.txt = "Läuft seit " + hhmm(S.start);
+      } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig um " + hhmm(S.ende) + " ✓"; }
+      else if (S.an === false) o.txt = "Stecker ist aus";
+      else if (S.offline) o.txt = "Stecker offline";
+      else if (S.fehler) o.txt = "Shelly: " + String(S.fehler).slice(0, 40);
     }
     return out;
   }
@@ -1733,7 +1764,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraeteListe(d) {
     var st = geraeteStand(d); if (st) return st;
     var leer = []; for (var g = 0; g < GERAETE.length; g++) leer.push({ g: GERAETE[g], fuell: 0, txt: "keine aktuellen Werte", ok: false, leer: true });
-    return mitSpuel(leer);
+    return mitShelly(mitSpuel(leer));
   }
   function geraeteOben(d) {
     var st = geraeteListe(d), h = '<div class="sg-oben">';
@@ -1749,7 +1780,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var P = G.prog[p], S = s.progs[p];
       h += '<div class="sg-prog"><div class="sg-pn">' + esc(P.p) + '</div><div class="sg-pz"><b>ca. ' + kwhT(P.kwh) + "</b> pro Durchgang · " + P.dauer + '</div><div class="sg-pz">davon aus der Solaranlage möglich: <b>ca. ' + kwhT(deckbar(P)) + " (" + Math.round(deckbar(P) / P.kwh * 100) + " %)</b></div>" + '<div class="sg-ps' + (S.ok ? " sg-gruen" : "") + '">' + S.txt + "</div></div>";
     }
-    if (s.hc && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Home Connect)</div><div class="sg-pz"><b>' + esc(s.hc.programm || "Programm") + "</b> · " + esc(s.txt) + (s.hc.prozent != null && s.laeuft ? " · " + s.hc.prozent + " %" : "") + (s.hc.tuer ? " · Tür offen" : "") + "</div></div>";
+    if (s.shelly && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Shelly-Stecker)</div><div class="sg-pz"><b>' + esc(s.txt) + "</b>" + (s.laeuft && s.hc.watt != null ? " · jetzt " + watt(s.hc.watt) : "") + (s.hc.kwh != null ? " · bisher " + kwhT(s.hc.kwh) : "") + "</div></div>";
+    else if (s.hc && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Home Connect)</div><div class="sg-pz"><b>' + esc(s.hc.programm || "Programm") + "</b> · " + esc(s.txt) + (s.hc.prozent != null && s.laeuft ? " · " + s.hc.prozent + " %" : "") + (s.hc.tuer ? " · Tür offen" : "") + "</div></div>";
     h += '<div class="sg-zeilen"><div><span>Im Akku nutzbar</span><b>ca. ' + kwhT(s.akku) + "</b></div>" +
       (s.jetztUeber > 0 ? "<div><span>Sonnenüberschuss jetzt (2 Std.)</span><b>ca. " + kwhT(s.jetztUeber) + "</b></div>" : "") +
       "<div><span>Sonne bis 19 Uhr erwartet</span><b>ca. " + kwhT(s.sonneRest) + "</b></div>" +
@@ -1778,7 +1810,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (!immer) return null;
     // Mina 30.11.: Geräte immer auf dem Sperrbildschirm – ohne frische Solardaten leere Ringe
     var leer = []; for (var g = 0; g < GERAETE.length; g++) leer.push({ g: GERAETE[g], fuell: 0, txt: "", ok: false });
-    return { st: mitSpuel(leer), ring: ring, soc: null, pv: null, alt: true };
+    return { st: mitShelly(mitSpuel(leer)), ring: ring, soc: null, pv: null, alt: true };
   };
   /* ---------- Zeiträume: Woche, Monat, Jahr, Gesamt ---------- */
   var ANSICHT = "heute", TABS = [["heute", "Heute"], ["woche", "Woche"], ["monat", "Monat"], ["jahr", "Jahr"], ["gesamt", "Gesamt"]];
@@ -2199,6 +2231,111 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   stand = lies(STAND);
   setTimeout(abfragen, 1500);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && (!stand || Date.now() - stand.zeit > 2 * 60000)) abfragen(); });
+})();
+
+/* Shelly Plug S Gen3: Waschmaschine und Trockner (Henning 7.12.). Stecker messen Watt, daraus „läuft“ und „fertig“.
+   Zugang einmalig über shelly-einrichten.html (localStorage shelly_v1: server, key, wasch, trock = Geräte-IDs).
+   Die Shelly-Cloud erlaubt CORS. Eine Abfrage (/device/all_status) liefert beide Stecker.
+   Takt: 1 Min, wenn eine Maschine läuft, sonst 2 Min. Alle Safari-Tabs teilen sich die Abfrage (wie homeconnect.js).
+   Liefert window.Shelly("wasch"|"trock") → null oder { laeuft, fertig, ende, start, watt, an, kwh, zeit, fehler }
+   und window.ShellyLaeufe("wasch"|"trock") → [{ start, ende, kwh, laeuft }] für die Solar-Tageskurve. */
+(function () {
+  var KEY = "shelly_v1", STAND = "shelly_stand_v1", LAUF = "shelly_lauf_v1", LAEUFE = "shelly_laeufe_v1", ENDE = "shelly_fertig_v1";
+  // Schwellen: Start, wenn zweimal hintereinander über START Watt; Ende, wenn AUS_MIN Minuten lang unter AUS Watt.
+  // Waschmaschine pausiert beim Einweichen/Schleudern kurz → 6 Min. Trockner (Wärmepumpe) dreht nach dem Ende
+  // zum Knitterschutz kurz an; solche Spitzen starten keinen neuen Lauf (zweimal hintereinander nötig, mind. 10 Min).
+  var REGEL = { wasch: { start: 15, aus: 5, ausMin: 6 }, trock: { start: 60, aus: 20, ausMin: 4 } };
+  var FERTIG_ZEIGEN = 3 * 3600000, timer = null, stand = null;
+  function lies(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function schreib(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function zugang() { var h = lies(KEY); return h && h.server && h.key && (h.wasch || h.trock) ? h : null; }
+  function werte(st) { // Gen2/3 (switch:0) oder Gen1 (meters/relays)
+    var sw = st && st["switch:0"];
+    if (sw) return { w: sw.apower, an: sw.output, wh: sw.aenergy && sw.aenergy.total };
+    if (st && st.meters && st.meters[0]) return { w: st.meters[0].power, an: st.relays && st.relays[0] && st.relays[0].ison, wh: st.meters[0].total != null ? st.meters[0].total / 60 : null };
+    return null;
+  }
+  function abfragen() {
+    clearTimeout(timer);
+    var h = zugang(); if (!h) { stand = null; return; }
+    var s0 = lies(STAND), takt = laeuftEine() ? 60000 : 120000;
+    if (s0 && !s0.fehler && Date.now() - s0.zeit < takt - 15000) { stand = s0; naechste(); return; } // anderer Tab war schneller
+    var x = new XMLHttpRequest();
+    x.open("POST", h.server + "/device/all_status", true);
+    x.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+    x.timeout = 20000;
+    x.onload = function () {
+      var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
+      var neu = { zeit: Date.now(), fehler: null, g: {} };
+      if (!j || !j.isok) { neu.fehler = x.status === 401 ? "Schlüssel ungültig" : x.status === 429 ? "zu viele Abfragen" : "Fehler " + x.status; neu.g = (s0 && s0.g) || {}; }
+      else {
+        var ds = j.data && j.data.devices_status || {};
+        ["wasch", "trock"].forEach(function (k) {
+          if (!h[k]) return;
+          var st = ds[h[k]], v = werte(st);
+          if (!v) { neu.g[k] = { offline: true }; return; }
+          var online = !st._dev_info || st._dev_info.online !== false;
+          neu.g[k] = { w: v.w, an: v.an, wh: v.wh, offline: !online };
+          if (online) verfolgen(k, v);
+        });
+      }
+      stand = neu; schreib(STAND, neu); naechste();
+    };
+    x.onerror = x.ontimeout = function () { stand = s0 || { zeit: 0, g: {} }; stand.fehler = "keine Verbindung"; naechste(); };
+    x.send("auth_key=" + encodeURIComponent(h.key));
+  }
+  function laeuftEine() { var l = lies(LAUF) || {}; return !!((l.wasch && l.wasch.start) || (l.trock && l.trock.start)); }
+  // Zustand je Gerät: { hoch: Zeit erster Wert über Start-Schwelle, start, startWh, unter: seit wann unter Aus-Schwelle }
+  function verfolgen(k, v) {
+    var alle = lies(LAUF) || {}, l = alle[k] || {}, R = REGEL[k], jetzt = Date.now(), w = v.w || 0;
+    if (!l.start) {
+      if (w > R.start) {
+        if (l.hoch && jetzt - l.hoch < 5 * 60000) { l.start = l.hoch; l.startWh = l.hochWh; l.unter = 0; delete l.hoch; delete l.hochWh; }
+        else { l.hoch = jetzt; l.hochWh = v.wh; }
+      } else { delete l.hoch; delete l.hochWh; }
+    } else {
+      if (w >= R.aus) l.unter = 0;
+      else if (!l.unter) l.unter = jetzt;
+      else if (jetzt - l.unter >= R.ausMin * 60000) { // fertig
+        var ende = l.unter, kwh = l.startWh != null && v.wh != null && v.wh >= l.startWh ? Math.round((v.wh - l.startWh) / 10) / 100 : null;
+        if (ende - l.start >= 10 * 60000) {
+          var lf = lies(LAEUFE) || {}; lf[k] = lf[k] || []; lf[k].push({ start: l.start, ende: ende, kwh: kwh });
+          while (lf[k].length > 60) lf[k].shift();
+          schreib(LAEUFE, lf);
+          var f = lies(ENDE) || {}; f[k] = { zeit: ende, kwh: kwh, start: l.start }; schreib(ENDE, f);
+        }
+        l = {};
+      }
+      if (l.start && jetzt - l.start > 8 * 3600000) l = {}; // hängt: verwerfen
+    }
+    alle[k] = l; schreib(LAUF, alle);
+  }
+  function naechste() {
+    if (window.SpuelGeaendert) try { window.SpuelGeaendert(); } catch (e) {}
+    clearTimeout(timer); timer = setTimeout(abfragen, laeuftEine() ? 60000 : 120000);
+  }
+  window.Shelly = function (k) {
+    var h = zugang(); if (!h || !h[k]) return null;
+    var s = stand || lies(STAND), g = s && s.g && s.g[k], l = (lies(LAUF) || {})[k] || {}, f = (lies(ENDE) || {})[k];
+    if (!s || Date.now() - s.zeit > 15 * 60000) return { zeit: s ? s.zeit : 0, fehler: (s && s.fehler) || "keine aktuellen Daten" };
+    var o = { zeit: s.zeit, fehler: s.fehler, watt: g && g.w, an: g && g.an, offline: g && g.offline };
+    if (l.start) {
+      o.laeuft = true; o.start = l.start;
+      if (l.startWh != null && g && g.wh != null) o.kwh = Math.max(0, (g.wh - l.startWh) / 1000);
+    } else if (f && Date.now() - f.zeit < FERTIG_ZEIGEN) { o.fertig = true; o.ende = f.zeit; o.kwh = f.kwh; }
+    return o;
+  };
+  window.ShellyLaeufe = function (k) {
+    if (!zugang()) return null;
+    var a = ((lies(LAEUFE) || {})[k] || []).slice(), l = (lies(LAUF) || {})[k];
+    if (l && l.start) a.push({ start: l.start, ende: Date.now(), kwh: null, laeuft: true });
+    return a;
+  };
+  window.ShellyFertig = function () { return lies(ENDE) || {}; };
+  window.ShellyNeu = abfragen;
+  stand = lies(STAND);
+  setTimeout(abfragen, 2000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && (!stand || Date.now() - stand.zeit > 60000)) abfragen(); });
 })();
 
 </script>
@@ -4674,7 +4811,7 @@ window.MIT_ANGEBOTE = true;
    3) Solarbank voll (Akku 100 %): einmal am Tag.
    2) Genug Sonne für ein Gerät (window.SolarGeraete, ok = genug Akku/Sonne): je Gerät einmal am Tag.
    4) Geburtstag heute (Kalender, window.Kalender.geburtstage): einmal am Tag, steht vorne.
-   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =spuelerinnerung, =sonne, =akku, =geburtstag oder =angebote */
+   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =spuelerinnerung, =sonne, =akku, =geburtstag, =angebote, =wasch oder =trock */
 (function () {
   var KEY = "popups_v1", TEST = (location.search.match(/[?&]popup=(\w+)/) || [])[1];
   var el = null, offen = null, ERINNERN = 60 * 60000; // Spülmaschine: Erinnerung nach 60 Min
@@ -4715,6 +4852,21 @@ window.MIT_ANGEBOTE = true;
     var erinnerung = m.spuelWeg || Date.now() - m.spuelSeit >= ERINNERN || TEST === "spuelerinnerung"; // Henning 2.12.: offenes Fertig-Popup wird nach 60 Min zur Erinnerung
     return { id: "spuel", icon: "spuel", farbe: "#30d158", titel: erinnerung ? "Erinnerung" : "Spülmaschine", haupt: erinnerung ? "Spülmaschine ist noch nicht ausgeräumt" : "Fertig – kann ausgeräumt werden",
       zusatz: (S.programm || m.spuelProg ? (S.programm || m.spuelProg) + " · " : "") + "fertig seit " + hhmm(m.spuelSeit) };
+  }
+  // Henning 7.12.: Waschmaschine / Trockner fertig (Shelly-Stecker, shelly.js). Ohne Türsignal: einmal je Lauf zeigen,
+  // weggeklickt bleibt weg; neuer Lauf oder 3 Std nach dem Ende → verschwindet von selbst.
+  function waeschePopup(m) {
+    var T = { wasch: ["Waschmaschine", "Fertig – Wäsche kann raus"], trock: ["Trockner", "Fertig – Wäsche kann raus"] };
+    var ks = TEST === "wasch" || TEST === "trock" ? [TEST] : ["wasch", "trock"];
+    for (var i = 0; i < ks.length; i++) {
+      var k = ks[i], S = window.Shelly ? window.Shelly(k) : null;
+      if (TEST === k) S = { fertig: true, ende: Date.now() - 6 * 60000, kwh: k === "wasch" ? 0.9 : 1.4 };
+      if (!S || !S.fertig) continue;
+      if ((m.waescheWeg || {})[k] === S.ende && TEST !== k) continue;
+      return { id: "waesche", k: k, ende: S.ende, icon: k, farbe: "#30d158", titel: T[k][0], haupt: T[k][1],
+        zusatz: "fertig seit " + hhmm(S.ende) + (S.kwh != null ? " · " + String(Math.round(S.kwh * 10) / 10).replace(".", ",") + " kWh" : "") };
+    }
+    return null;
   }
   function sonnePopup(m) {
     var sg = window.SolarGeraete ? window.SolarGeraete() : null, ok = [], i;
@@ -4774,6 +4926,7 @@ window.MIT_ANGEBOTE = true;
     var m = lies();
     if (offen && offen.id === "spuel") { m.spuelWeg = true; m.spuelWegZeit = Date.now(); }
     if (offen && offen.id === "akku") m.akkuTag = tag();
+    if (offen && offen.id === "waesche") { m.waescheWeg = m.waescheWeg || {}; m.waescheWeg[offen.k] = offen.ende; }
     if (offen && offen.id === "geb") m.gebTag = tag();
     if (offen && offen.id === "ang") m.angGesehen = offen.alle;
     if (offen && offen.id === "sonne") { if (m.sonneTag !== tag()) { m.sonneTag = tag(); m.sonneWeg = []; } m.sonneWeg = (m.sonneWeg || []).concat(offen.ks); }
@@ -4783,7 +4936,7 @@ window.MIT_ANGEBOTE = true;
     setTimeout(pruefen, 400);
   }
   function pruefen() {
-    var m = lies(), p = gebPopup(m) || spuelPopup(m) || sonnePopup(m) || akkuPopup(m) || angPopup(m);
+    var m = lies(), p = gebPopup(m) || spuelPopup(m) || waeschePopup(m) || sonnePopup(m) || akkuPopup(m) || angPopup(m);
     if (!el) {
       el = document.createElement("div"); el.id = "popup";
       el.addEventListener("touchend", zu, false); el.addEventListener("click", zu, false);
