@@ -2155,6 +2155,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var s = j.data.status || [], op = wert(s, "BSH.Common.Status.OperationState"), tuer = wert(s, "BSH.Common.Status.DoorState");
       neu.zustand = kurz(op && op.value); neu.tuer = kurz(tuer && tuer.value) === "Open";
       neu.laeuft = /^(Run|DelayedStart|Pause|ActionRequired)$/.test(neu.zustand); neu.fertig = neu.zustand === "Finished";
+      var fs = wert(s, "BSH.Common.Status.RemoteControlStartAllowed"); neu.fernstart = !!(fs && fs.value === true); // Henning 7.12.: Start bei Sonne
       if (!neu.laeuft) { endeErkannt(neu, s0); stand = neu; schreib(STAND, stand); merkeLauf(neu); naechste(); return; }
       holen("/api/homeappliances/" + g.haId + "/programs/active", function (st2, j2) {
         var o = j2 && j2.data && j2.data.options || [], rest = wert(o, "BSH.Common.Option.RemainingProgramTime"), pr = wert(o, "BSH.Common.Option.ProgramProgress"), start = wert(o, "BSH.Common.Option.StartInRelative");
@@ -2228,6 +2229,20 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return s;
   };
   window.SpuelNeu = abfragen;
+  /* Henning 7.12.: Spülmaschine per Fernstart starten (Eco 50°), sek = Startverzögerung in Sekunden (0 = sofort).
+     Geht nur, wenn an der Maschine Fernstart freigegeben ist und die Anmeldung das Recht „Control“ hat. */
+  window.SpuelStarten = function (sek, fertig) {
+    var g = spuelmaschine(); if (!g) return fertig("Spülmaschine nicht eingerichtet");
+    var opt = sek > 0 ? [{ key: "BSH.Common.Option.StartInRelative", value: Math.min(86340, Math.round(sek / 60) * 60), unit: "seconds" }] : [];
+    token(function (t, fehler) {
+      if (!t) return fertig(fehler);
+      anfrage("PUT", "/api/homeappliances/" + g.haId + "/programs/active", { Authorization: "Bearer " + t, "Content-Type": "application/vnd.bsh.sdk.v1+json", Accept: "application/vnd.bsh.sdk.v1+json", "Accept-Language": "de-DE" },
+        JSON.stringify({ data: { key: "Dishcare.Dishwasher.Program.Eco50", options: opt } }), function (st, j) {
+          if (st === 204 || st === 200) { try { localStorage.removeItem(STAND); } catch (e) {} setTimeout(abfragen, 3000); return fertig(null); }
+          fertig((j && j.error && (j.error.description || j.error.key)) || "Fehler " + st);
+        });
+    });
+  };
   stand = lies(STAND);
   setTimeout(abfragen, 1500);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && (!stand || Date.now() - stand.zeit > 2 * 60000)) abfragen(); });
@@ -4804,6 +4819,7 @@ window.MIT_ANGEBOTE = true;
   .pp-h { font-size: 34px; font-weight: 300; margin: 8px 0 6px; line-height: 1.15; }
   .pp-s { font-size: 17px; color: #9aa6b8; }
   .pp-hint { margin-top: 22px; font-size: 13px; color: #6b7689; }
+  .pp-ks { margin-top: 20px; } .pp-k { margin-top: 10px; padding: 14px; border-radius: 12px; background: #ffd60a; color: #1b1b1b; font-size: 19px; font-weight: 600; } .pp-k2 { background: rgba(255,255,255,.1); color: #f2f4f7; font-weight: 500; } /* Henning 7.12.: Knöpfe Fernstart-Popup */
 </style><script>
 /* Popups mittig (Mina 2.12., Entwurf A): große Karte, Hintergrund abgedunkelt, Antippen schließt.
    1) Spülmaschine fertig (Home Connect, window.Spuel): bleibt weggeklickt, bis die Spülmaschine
@@ -4811,7 +4827,7 @@ window.MIT_ANGEBOTE = true;
    3) Solarbank voll (Akku 100 %): einmal am Tag.
    2) Genug Sonne für ein Gerät (window.SolarGeraete, ok = genug Akku/Sonne): je Gerät einmal am Tag.
    4) Geburtstag heute (Kalender, window.Kalender.geburtstage): einmal am Tag, steht vorne.
-   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =spuelerinnerung, =sonne, =akku, =geburtstag, =angebote, =wasch oder =trock */
+   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =spuelerinnerung, =sonne, =akku, =geburtstag, =angebote, =wasch, =trock oder =fern */
 (function () {
   var KEY = "popups_v1", TEST = (location.search.match(/[?&]popup=(\w+)/) || [])[1];
   var el = null, offen = null, ERINNERN = 60 * 60000; // Spülmaschine: Erinnerung nach 60 Min
@@ -4830,7 +4846,7 @@ window.MIT_ANGEBOTE = true;
   function karte(p) {
     return '<div class="pp-karte" style="border-top-color:' + p.farbe + ';--pp:' + p.farbe + '"><div class="pp-x">×</div><svg viewBox="0 0 48 48" width="76" height="76" fill="none" color="' + p.farbe + '" stroke="' + p.farbe +
       '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + SVG[p.icon] + '</svg><div class="pp-t" style="color:' + p.farbe + '">' + p.titel +
-      '</div><div class="pp-h">' + p.haupt + '</div><div class="pp-s">' + p.zusatz + '</div><div class="pp-hint">Antippen zum Schließen</div></div>';
+      '</div><div class="pp-h">' + p.haupt + '</div><div class="pp-s">' + p.zusatz + "</div>" + (p.knoepfe ? '<div class="pp-ks">' + p.knoepfe + '</div><div class="pp-hint" id="pp-meld">Daneben tippen zum Schließen</div>' : '<div class="pp-hint">Antippen zum Schließen</div>') + "</div>";
   }
   function spuelPopup(m) {
     var S = window.Spuel ? window.Spuel() : null;
@@ -4867,6 +4883,33 @@ window.MIT_ANGEBOTE = true;
         zusatz: "fertig seit " + hhmm(S.ende) + (S.kwh != null ? " · " + String(Math.round(S.kwh * 10) / 10).replace(".", ",") + " kWh" : "") };
     }
     return null;
+  }
+  /* Henning 7.12.: Fernstart gedrückt (Spülmaschine bereit, Tür zu) → Popup mit Knopf „Bei Sonne starten“.
+     Startzeit aus dem Geräte-Ring (Akku + Sonnenprognose). Erst nach Antippen wird gestartet (Mina-Wahl: mit Knopf). */
+  function startZiel() {
+    var sg = window.SolarGeraete ? window.SolarGeraete(true) : null, s = null, i;
+    for (i = 0; sg && sg.st && i < sg.st.length; i++) if (sg.st[i].g.k === "spuel") s = sg.st[i];
+    if (TEST === "fern") s = { ok: false, txt: "Morgen ab ca. 11 Uhr" };
+    if (!s || !s.txt || s.leer || s.hcFehler) return undefined; // keine frischen Solardaten
+    if (s.ok) return 0;
+    var mm = /(Morgen )?ab ca\. (\d+) Uhr/i.exec(s.txt || ""); if (!mm) return null;
+    var z = new Date(); z.setHours(parseInt(mm[2], 10), 0, 0, 0); if (mm[1]) z.setDate(z.getDate() + 1);
+    var sek = (z.getTime() - Date.now()) / 1000;
+    return sek > 60 && sek < 86000 ? sek : 0;
+  }
+  function fernPopup(m) {
+    var S = window.Spuel ? window.Spuel() : null;
+    if (TEST === "fern") S = { fernstart: true, zustand: "Ready", zeit: Date.now() };
+    if (!S || !S.fernstart || S.laeuft || S.tuer || !/^(Ready|Inactive)$/.test(S.zustand || "")) { if (m.fernWeg) { m.fernWeg = false; schreib(m); } return null; }
+    if (m.fernWeg && TEST !== "fern") return null;
+    var sek = startZiel(), knoepfe, um = sek ? new Date(Date.now() + sek * 1000) : null;
+    var umT = um ? (um.getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(um.getTime()) : "";
+    if (sek === 0) knoepfe = '<div class="pp-k" data-start="0">Jetzt starten – genug Sonne</div>';
+    else if (sek) knoepfe = '<div class="pp-k" data-start="' + Math.round(sek) + '">Bei Sonne starten · ' + umT + "</div>" +
+      '<div class="pp-k pp-k2" data-start="0">Sofort starten</div>';
+    else knoepfe = '<div class="pp-k pp-k2" data-start="0">Sofort starten</div>';
+    return { id: "fern", icon: "spuel", farbe: "#ffd60a", titel: "Spülmaschine bereit", haupt: sek === 0 ? "Genug Sonne – jetzt spülen?" : sek ? "Mit Sonnenstrom spülen?" : sek === undefined ? "Jetzt spülen?" : "Heute reicht die Sonne nicht mehr",
+      zusatz: "Eco 50°" + (sek ? " · startet " + (umT.indexOf("morgen") ? "um " : "") + umT : ""), knoepfe: knoepfe };
   }
   function sonnePopup(m) {
     var sg = window.SolarGeraete ? window.SolarGeraete() : null, ok = [], i;
@@ -4921,11 +4964,27 @@ window.MIT_ANGEBOTE = true;
       haupt: und(heute) + (heute.length > 1 ? " haben" : " hat") + " heute Geburtstag",
       zusatz: morgen.length ? "Morgen: " + und(morgen) : "Gratulieren nicht vergessen \ud83c\udf89" };
   }
+  var startet = false;
   function zu(ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    var k = ev && ev.target && ev.target.getAttribute ? ev.target.getAttribute("data-start") : null;
+    if (k != null && offen && offen.id === "fern") { // Knopf im Fernstart-Popup
+      if (startet) return; startet = true;
+      var meld = document.getElementById("pp-meld"); if (meld) meld.textContent = "Wird gestartet …";
+      if (TEST === "fern") { startet = false; if (meld) meld.textContent = "Test: würde in " + Math.round(k / 60) + " Min starten"; return; }
+      window.SpuelStarten(parseInt(k, 10), function (fehler) {
+        startet = false;
+        if (fehler) { if (meld) { meld.textContent = "Ging nicht: " + fehler; meld.style.color = "#ff5d6c"; } return; }
+        var m2 = lies(); m2.fernWeg = true; schreib(m2); offen = null; if (el) el.style.display = "none";
+      });
+      return;
+    }
+    if (offen && offen.id === "fern" && ev && ev.target && ev.target.closest && ev.target.closest(".pp-karte") && !ev.target.closest(".pp-x")) return; // Tippen auf die Karte schließt hier nicht
+    if (startet) return;
     var m = lies();
     if (offen && offen.id === "spuel") { m.spuelWeg = true; m.spuelWegZeit = Date.now(); }
     if (offen && offen.id === "akku") m.akkuTag = tag();
+    if (offen && offen.id === "fern") m.fernWeg = true;
     if (offen && offen.id === "waesche") { m.waescheWeg = m.waescheWeg || {}; m.waescheWeg[offen.k] = offen.ende; }
     if (offen && offen.id === "geb") m.gebTag = tag();
     if (offen && offen.id === "ang") m.angGesehen = offen.alle;
@@ -4936,7 +4995,7 @@ window.MIT_ANGEBOTE = true;
     setTimeout(pruefen, 400);
   }
   function pruefen() {
-    var m = lies(), p = gebPopup(m) || spuelPopup(m) || waeschePopup(m) || sonnePopup(m) || akkuPopup(m) || angPopup(m);
+    var m = lies(), p = gebPopup(m) || spuelPopup(m) || fernPopup(m) || waeschePopup(m) || sonnePopup(m) || akkuPopup(m) || angPopup(m);
     if (!el) {
       el = document.createElement("div"); el.id = "popup";
       el.addEventListener("touchend", zu, false); el.addEventListener("click", zu, false);
