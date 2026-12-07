@@ -5166,6 +5166,7 @@ window.MIT_ANGEBOTE = true;
       var st = document.createElement("style"); st.id = "vp-css"; st.appendChild(document.createTextNode(CSS));
       document.head.appendChild(st);
     }
+    if (/[#&](vp|kal)=/.test(location.hash)) fehler = ""; // Henning 7.12.: alten Fehler bei neuem Link vergessen
     try {
       var neu = ausHash();
       if (!neu && /[#&]kal=/.test(location.hash)) {
