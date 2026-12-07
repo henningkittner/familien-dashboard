@@ -1954,7 +1954,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var ger = [];
     for (i = 0; i < (d.geraete || []).length; i++) ger.push('<span class="' + (d.geraete[i].an ? "sd-an" : "sd-aus") + '">●</span> ' + esc(d.geraete[i].name) + (d.geraete[i].an ? "" : " (offline)"));
     if (t && d.erzeugt != null) ger.push("Gesamt " + tausend(d.erzeugt, 0) + " kWh erzeugt, " + (d.gespart != null ? tausend(d.gespart, 2) + " " + esc(d.waehrung || "€") + " gespart" : ""));
-    html += '<div class="sd-fuss">' + ger.join(" &nbsp; ") + (ger.length ? " &nbsp;·&nbsp; " : "") + "Abgerufen " + hhmm(d.zeit) + (d.anker ? " · Anker-Stand " + esc(d.anker.slice(11, 16)) : "") + (d.fehler ? ' · <span class="sd-aus">Anker: ' + esc(d.fehler) + "</span>" : "") + (tagInfo ? ' · <span class="sd-aus">' + esc(tagInfo) + "</span>" : "") + "</div>";
+    html += '<div class="sd-fuss">' + ger.join(" &nbsp; ") + (ger.length ? " &nbsp;·&nbsp; " : "") + "Abgerufen " + hhmm(d.zeit) + (d.anker ? " · Anker-Stand " + esc(d.anker.slice(11, 16)) : "") + (d.fehler ? ' · <span class="sd-aus">Anker: ' + esc(d.fehler) + "</span>" : "") + (tagInfo ? ' · <span class="sd-aus">' + esc(tagInfo) + "</span>" : "") + "</div>" + lauflogText();
     el.innerHTML = html;
   }
 
@@ -1980,6 +1980,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     for (var i = 0; i < l.length; i++) l[i].setAttribute("stroke-dashoffset", versatz);
   }, 50);
 
+  // Henning 7.12.: „token error“ steht dauernd da → Protokoll der letzten Kurzbefehl-Läufe (✓/✗) im Fuß der Solar-Seite
+  var LAUFLOG = "solar_lauflog_v1";
+  function lauflog() { try { return JSON.parse(lies(LAUFLOG)) || []; } catch (e) { return []; } }
+  function merkeLauf(fehler) { var l = lauflog(); l.push({ t: Date.now(), f: fehler || "" }); while (l.length > 40) l.shift(); schreib(LAUFLOG, JSON.stringify(l)); }
+  function lauflogText() {
+    var l = lauflog(), heute = [], i, ok = 0, fe = 0; if (!l.length) return "";
+    for (i = 0; i < l.length; i++) if (Date.now() - l[i].t < 12 * 3600000) { heute.push(l[i]); if (l[i].f) fe++; else ok++; }
+    if (!fe) return "";
+    var z = []; for (i = Math.max(0, heute.length - 8); i < heute.length; i++) z.push(hhmm(heute[i].t) + (heute[i].f ? ' <span class="sd-aus">✗</span>' : " ✓"));
+    return '<div class="sd-fuss">Läufe (12 Std.): ' + ok + " ok, " + fe + " Fehler · zuletzt " + z.join(", ") + "</div>";
+  }
   function start() {
     var neu = null;
     try {
@@ -1988,13 +1999,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var alt = laden(); if (neu && lies(KENNUNG) === kennung && alt && alt.zrInfo) neu = null; // derselbe Link wurde nur neu geladen (z. B. Safari-Tab)
       if (neu) {
         schreib(KENNUNG, kennung);
+        merkeLauf(neu.fehler);
         if (neu.fehler) { var a = laden(); if (a) { a.fehler = neu.fehler; neu = a; } }
         if (!neu.zr) { var vorher = laden(); if (vorher && vorher.zr) neu.zr = vorher.zr; }
         merkeJahre(neu.zr);
         speichern(neu); merkeVerlauf(neu);
       }
     } catch (e) { if (/[#&]pv=/.test(location.hash)) { var f = "Daten unlesbar (" + location.hash.length + " Zeichen): " + e.message, va = laden(); // Henning 2.12.: alte Werte behalten
-      if (va && va.pv !== undefined) { va.fehler = f; speichern(va); } else speichern({ zeit: Date.now(), fehler: f }); } }
+      merkeLauf(f); if (va && va.pv !== undefined) { va.fehler = f; speichern(va); } else speichern({ zeit: Date.now(), fehler: f }); } }
     zeichnen();
     var auf = parseInt(lies(WIEDER_AUF), 10);
     if (neu && auf && Date.now() - auf < 3 * 60000) {
