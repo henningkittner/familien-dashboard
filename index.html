@@ -4912,7 +4912,11 @@ window.MIT_ANGEBOTE = true;
   function fernPopup(m) {
     var S = window.Spuel ? window.Spuel() : null;
     if (TEST === "fern") S = { fernstart: true, zustand: "Ready", zeit: Date.now() };
+    // Henning 7.12.: nach einem Spülgang (auch abgebrochen) erst wieder, wenn die Tür offen war (= neu eingeräumt)
+    if (S && S.laeuft && !m.fernGelaufen) { m.fernGelaufen = true; schreib(m); }
+    if (S && S.tuer && m.fernGelaufen) { m.fernGelaufen = false; schreib(m); }
     if (!S || !S.fernstart || S.laeuft || S.tuer || !/^(Ready|Inactive)$/.test(S.zustand || "")) { if (m.fernWeg) { m.fernWeg = false; schreib(m); } return null; }
+    if (m.fernGelaufen && TEST !== "fern") return null;
     // Henning 7.12.: weggeklickt gilt nur 2 Std (Fernstart kann länger an bleiben, z. B. Test am Abend)
     if (m.fernWeg && TEST !== "fern" && Date.now() - (m.fernWegZeit || 0) < 2 * 3600000) return null;
     var sek = startZiel(), knoepfe, um = sek ? new Date(Date.now() + sek * 1000) : null;
