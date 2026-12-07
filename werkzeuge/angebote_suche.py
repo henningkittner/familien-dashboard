@@ -49,6 +49,10 @@ def passt(z, begriff):
 
 # Anzeige-Name -> Suchwörter bei kaufDA (eines muss passen), Henning 6.12.
 ALIAS = {"majo": ["Mayonnaise"], "süßigkeiten": ["Fruchtgummi", "Haribo"], "oatly barista edition": ["Oatly"]}
+# Begriff -> (kaufDA-Seiten, Wort, das im Angebot stehen muss); Henning 7.12.: Pulver statt Tabs
+SEITEN = {"spülmaschinenpulver": (["Geschirrspuelmittel", "Spuelmaschinentabs", "Somat", "Finish", "Calgonit"], "pulver")}
+# Diese Begriffe sucht GitHub bei kaufDA UND bei dm
+AUCH_DM = {"spülmaschinenpulver"}
 
 
 def suchen(begriff):
@@ -59,6 +63,19 @@ def suchen(begriff):
                 if z not in ids:
                     ids.add(z)
                     treffer.append(z)
+        return treffer
+    if begriff.lower() in SEITEN:
+        seiten, wort = SEITEN[begriff.lower()]
+        treffer, gesehen = [], set()
+        for s in seiten:
+            for m in OFFER.finditer(holen(s)):
+                z = m.group(0).replace("\n", " ")
+                idm = re.search(r'\}\},"id":"([^"]+)"', z)
+                k = idm.group(1) if idm else z
+                if k not in gesehen and passt(z, wort):
+                    gesehen.add(k)
+                    treffer.append(z)
+        print(begriff, "->", len(treffer))
         return treffer
     seiten = ["Paulaner", "Spezi"] if begriff == SPEZI else [slug(begriff)]
     if begriff.lower() == "glutenfrei":
@@ -86,7 +103,8 @@ def suchen(begriff):
 # Henning 6.12.: dm-Artikel über die (inoffizielle) dm-Produktsuche, wie sie dm.de selbst nutzt.
 # dm hat Dauerpreise; als "Angebot" gilt: aktueller Preis unter dem höchsten Preis der letzten 30 Tage (dm_preise.json).
 DM_URL = "https://product-search.services.dmtech.com/de/search/crawl?searchType=product&pageSize=30&query="
-DM_SUCHE = {"klopapier": "Toilettenpapier", "küchenrollen": "Küchentücher", "taschentücher-boxen": "Taschentücher Box"}
+DM_SUCHE = {"klopapier": "Toilettenpapier", "küchenrollen": "Küchentücher", "taschentücher-boxen": "Taschentücher Box",
+            "spülmaschinenpulver": "Spülmaschinen Pulver"}
 DM_JE_BEGRIFF = 4
 DM_OHNE = {"taschentücher": "box"}  # Päckchen, die Boxen haben eine eigene Zeile
 
@@ -146,6 +164,8 @@ def main():
         b, _, laden = [x.strip() for x in zeile.partition("|")]
         teile.append("@@" + b + ("|" + laden if laden else ""))
         teile.extend(dm_suchen(b, preise) if laden.lower() == "dm" else suchen(b))
+        if not laden and b.lower() in AUCH_DM:
+            teile.extend(dm_suchen(b, preise))
     with open("dm_preise.json", "w", encoding="utf-8") as f:
         json.dump(preise, f, separators=(",", ":"))
     with open("angebote.txt", "w", encoding="utf-8") as f:
