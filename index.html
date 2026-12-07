@@ -4913,7 +4913,8 @@ window.MIT_ANGEBOTE = true;
     var S = window.Spuel ? window.Spuel() : null;
     if (TEST === "fern") S = { fernstart: true, zustand: "Ready", zeit: Date.now() };
     if (!S || !S.fernstart || S.laeuft || S.tuer || !/^(Ready|Inactive)$/.test(S.zustand || "")) { if (m.fernWeg) { m.fernWeg = false; schreib(m); } return null; }
-    if (m.fernWeg && TEST !== "fern") return null;
+    // Henning 7.12.: weggeklickt gilt nur 2 Std (Fernstart kann länger an bleiben, z. B. Test am Abend)
+    if (m.fernWeg && TEST !== "fern" && Date.now() - (m.fernWegZeit || 0) < 2 * 3600000) return null;
     var sek = startZiel(), knoepfe, um = sek ? new Date(Date.now() + sek * 1000) : null;
     var umT = um ? (um.getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(um.getTime()) : "";
     if (sek === 0) knoepfe = '<div class="pp-k" data-start="0">Jetzt starten – genug Sonne</div>';
@@ -4987,7 +4988,7 @@ window.MIT_ANGEBOTE = true;
       window.SpuelStarten(parseInt(k, 10), function (fehler) {
         startet = false;
         if (fehler) { if (meld) { meld.textContent = "Ging nicht: " + fehler; meld.style.color = "#ff5d6c"; } return; }
-        var m2 = lies(); m2.fernWeg = true; schreib(m2); offen = null; if (el) el.style.display = "none";
+        var m2 = lies(); m2.fernWeg = true; m2.fernWegZeit = Date.now(); schreib(m2); offen = null; if (el) el.style.display = "none";
       });
       return;
     }
@@ -4996,7 +4997,7 @@ window.MIT_ANGEBOTE = true;
     var m = lies();
     if (offen && offen.id === "spuel") { m.spuelWeg = true; m.spuelWegZeit = Date.now(); }
     if (offen && offen.id === "akku") m.akkuTag = tag();
-    if (offen && offen.id === "fern") m.fernWeg = true;
+    if (offen && offen.id === "fern") { m.fernWeg = true; m.fernWegZeit = Date.now(); }
     if (offen && offen.id === "waesche") { m.waescheWeg = m.waescheWeg || {}; m.waescheWeg[offen.k] = offen.ende; }
     if (offen && offen.id === "geb") m.gebTag = tag();
     if (offen && offen.id === "ang") m.angGesehen = offen.alle;
