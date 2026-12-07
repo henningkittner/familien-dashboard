@@ -3596,6 +3596,15 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .kn-rab { position: absolute; left: 0; top: 10px; background: #ffd60a; color: #1a1a1a; font-weight: 900; font-size: 14px; padding: 3px 10px 3px 8px; border-radius: 0 8px 8px 0; z-index: 1; }
   .kn-app { position: absolute; right: 6px; top: 8px; background: #1a1a1a; color: #ffd60a; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; z-index: 1; }
   .kn-fuss, .kn-leer { font-size: 13px; color: #666; padding: 6px 14px 18px; }
+  .kn-pop { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(0,0,0,.7); z-index: 60; }
+  .kn-pi { position: absolute; left: 50%; top: 50%; width: 460px; margin-left: -230px; -webkit-transform: translateY(-50%); transform: translateY(-50%); background: #fff; color: #1a1a1a; border-radius: 18px; border-top: 8px solid #e30613; padding: 18px 22px 20px; box-sizing: border-box; }
+  .kn-px { position: absolute; right: 14px; top: 8px; font-size: 26px; color: #888; padding: 4px 8px; }
+  .kn-pb { position: relative; height: 300px; text-align: center; margin: 14px 0 12px; } .kn-pb img { max-width: 100%; max-height: 300px; }
+  .kn-pb .ag3-app { position: absolute; left: 0; top: 0; font-size: 14px; }
+  .kn-pt { font-size: 22px; font-weight: 700; line-height: 1.2; } .kn-pd { font-size: 15px; color: #555; margin-top: 4px; }
+  .kn-pp { margin-top: 10px; } .kn-pz { display: inline-block; background: #e30613; color: #fff; font-size: 34px; font-weight: 800; padding: 2px 14px; border-radius: 8px; -webkit-transform: rotate(-3deg); transform: rotate(-3deg); }
+  .kn-pp .ag2-st { margin-left: 12px; font-size: 18px; color: #888; }
+  .kn-pf { margin-top: 14px; font-size: 15px; color: #444; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; } .kn-pf .ag2-km, .kn-pf .ag2-bis { margin-left: 10px; color: #444; }
   .kn-blatt { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(0,0,0,.55); z-index: 50; }
   .kn-bi { position: absolute; left: 0; right: 0; bottom: 0; background: #11161f; border-radius: 18px 18px 0 0; padding: 16px 20px 24px; }
   .kn-bk { font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 12px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
@@ -4268,15 +4277,15 @@ window.MIT_ANGEBOTE = true;
     // Henning 6.12.: GitHubs Issue-Seite geht im iOS-15-Safari nicht → Kurzbefehl „Favorit“ schickt es an GitHub („-“ davor = entfernen)
     zeichnen(); location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent("Favorit") + "&input=text&text=" + encodeURIComponent((weg ? "-" : "") + begriff);
   }
-  function kachel3(a) {
-    return '<div class="ag3-k" style="border-top-color:' + farbe(a.markt.name) + '"><div class="ag3-b">' + (bildUrl(a) ? '<img src="' + esc(bildUrl(a)) + '" alt="">' : "") + (a.app ? '<span class="ag3-app">nur mit App</span>' : "") + "</div>" +
+  function kachel3(a, nr) {
+    return '<div class="ag3-k"' + (nr != null ? ' data-einzel="' + nr + '"' : "") + ' style="border-top-color:' + farbe(a.markt.name) + '"><div class="ag3-b">' + (bildUrl(a) ? '<img src="' + esc(bildUrl(a)) + '" alt="">' : "") + (a.app ? '<span class="ag3-app">nur mit App</span>' : "") + "</div>" +
       '<div class="ag2-p"><span class="ag3-z">' + euro(a.preis) + '</span><span class="ag2-e">€</span>' + (a.statt ? '<span class="ag2-st">' + euro(a.statt) + "</span>" : "") + "</div>" +
       '<div class="ag3-t">' + esc(titel(a)) + "</div>" +
       '<div class="ag2-f">' + logoKlein(a.markt, 18) + '<span class="ag2-km">' + kmText(a.markt.km) + '</span><span class="ag2-bis">' + bisText(a) + "</span></div></div>";
   }
   var suchText = "";
   // Henning 6.12. 15:35: Angebotsseite als fiktiver Prospekt „Wochen-Knüller“ (Entwurf P1)
-  var PROSPEKT = true, prodOffen = null;
+  var PROSPEKT = true, prodOffen = null, einzelOffen = null;
   var LOGO_DATEI = { "EDEKA": "edeka", "dm": "dm", "ALDI SÜD": "aldi", "Orterer": "orterer" };
   function kwInfo() { // Woche von „bald“ (sonntags schon die neue)
     var d = new Date(Date.now() + 36 * 3600e3), mo = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
@@ -4307,8 +4316,15 @@ window.MIT_ANGEBOTE = true;
     h += "</div>";
     if (prodOffen && alle[prodOffen]) { var ao = alle[prodOffen].slice(0).sort(function (a, b) { return a.preis - b.preis; });
       h += '<div class="kn-blatt" data-zu3="1"><div class="kn-bi"><div class="kn-bk">' + esc(prodOffen) + " <small>" + ao.length + (ao.length === 1 ? " Angebot" : " Angebote") + '</small><b data-zu3="1">✕</b></div><div class="ag3-reihe">';
-      for (i = 0; i < ao.length && i < 12; i++) h += kachel3(ao[i]);
-      h += "</div></div></div>"; }
+      for (i = 0; i < ao.length && i < 12; i++) h += kachel3(ao[i], i);
+      h += "</div></div></div>";
+      var e = einzelOffen != null && ao[einzelOffen]; // Henning 7.12.: ein Angebot antippen → groß als Popup
+      if (e) { var eu = bildUrl(e).replace("h_320,w_320", "h_800,w_800");
+        h += '<div class="kn-pop" data-zu4="1"><div class="kn-pi">' + '<b class="kn-px" data-zu4="1">✕</b>' +
+          '<div class="kn-pb">' + (eu ? '<img src="' + esc(eu) + '" alt="">' : "") + (e.app ? '<span class="ag3-app">nur mit App</span>' : "") + "</div>" +
+          '<div class="kn-pt">' + esc(titel(e)) + "</div>" + (e.besch ? '<div class="kn-pd">' + esc(e.besch) + "</div>" : "") +
+          '<div class="kn-pp"><span class="kn-pz">' + euro(e.preis) + ' €</span>' + (e.statt ? '<span class="ag2-st">' + euro(e.statt) + " €</span>" : "") + "</div>" +
+          '<div class="kn-pf">' + logoKlein(e.markt, 26) + '<span class="ag2-km">' + kmText(e.markt.km) + '</span><span class="ag2-bis">' + bisText(e) + "</span></div></div></div>"; } }
     el.innerHTML = h;
     var kn = el.querySelector(".kn"); if (kn) kn.style.height = Math.max(240, (window.innerHeight || 768) - kn.getBoundingClientRect().top) + "px";
   }
@@ -4426,7 +4442,9 @@ window.MIT_ANGEBOTE = true;
     var a;
     while (t && t !== el) {
       if (t.getAttribute("data-ans")) { ansicht = t.getAttribute("data-ans"); seite = 0; gewaehlt = null; schreib(ANSICHT, ansicht); zeichnen(); return; }
-      if (t.getAttribute("data-zu3")) { prodOffen = null; zeichnen(); return; }
+      if (t.getAttribute("data-zu4")) { einzelOffen = null; zeichnen(); return; }
+      if (t.getAttribute("data-einzel")) { einzelOffen = +t.getAttribute("data-einzel"); zeichnen(); return; }
+      if (t.getAttribute("data-zu3")) { prodOffen = null; einzelOffen = null; zeichnen(); return; }
       if (t.getAttribute("data-prod")) { prodOffen = t.getAttribute("data-prod"); zeichnen(); return; }
       if (t.getAttribute("data-weg3")) { merken(t.getAttribute("data-weg3"), true); return; }
       if (t.getAttribute("data-pros")) { var pp = aktPros[+t.getAttribute("data-pros")]; if (pp) vollbild(pp); return; }
