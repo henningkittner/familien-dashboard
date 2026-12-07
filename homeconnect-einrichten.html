@@ -85,7 +85,7 @@ function holen(pfad) {
 var geraetCode = null, warteTimer = null;
 $("start").onclick = function () {
   meld("m-start", "Einen Moment …");
-  post("/security/oauth/device_authorization", { client_id: CLIENT_ID }).then(function (j) {
+  post("/security/oauth/device_authorization", { client_id: CLIENT_ID, scope: "IdentifyAppliance Monitor Control Settings" }).then(function (j) {
     if (!j.device_code) { meld("m-start", "Fehler: " + (j.error_description || j.error || j._status), false); return; }
     geraetCode = j.device_code;
     $("code").textContent = j.user_code;
@@ -124,8 +124,15 @@ function geraete() {
     }).join("");
     l.forEach(function (g) {
       holen("/api/homeappliances/" + g.haId + "/status").then(function (s) {
-        var st = (s.data && s.data.status || []).map(function (x) { return esc((x.displayvalue || x.value) + ""); }).join(" · ");
-        var e = document.getElementById("st-" + g.haId); if (e) e.innerHTML = '<p>' + (st || esc(JSON.stringify(s.error || "").slice(0, 120))) + "</p>";
+        var NAMEN = { RemoteControlActive: "Fernsteuerung", RemoteControlStartAllowed: "Fernstart erlaubt", LocalControlActive: "wird gerade bedient", DoorState: "Tür", OperationState: "Zustand" };
+        var st = (s.data && s.data.status || []).map(function (x) { var n = NAMEN[String(x.key).split(".").pop()] || String(x.key).split(".").pop(); var v = x.value === true ? "ja" : x.value === false ? "nein" : (x.displayvalue || x.value); return esc(n + ": " + v); }).join(" · ");
+        var e = document.getElementById("st-" + g.haId); if (e) e.innerHTML = '<p>' + (st || esc(JSON.stringify(s.error || "").slice(0, 120))) + '</p><p id="re-' + esc(g.haId) + '"></p>';
+        // Henning 7.12.: Darf die Anmeldung steuern (für Start bei Sonne)? Nur lesen, nichts starten.
+        holen("/api/homeappliances/" + g.haId + "/programs/available").then(function (a) {
+          var r = document.getElementById("re-" + g.haId); if (!r) return;
+          if (a && a.data) r.innerHTML = '<span class="gut">Steuern erlaubt ✓</span>';
+          else { var k = a && a.error && a.error.key || ""; r.innerHTML = /scope|forbidden|insufficient/i.test(k) ? '<span class="schlecht">Steuern nicht erlaubt – bitte oben „Anmeldung starten“ einmal neu machen</span>' : '<span>Steuern: ' + esc(k || "unbekannt") + "</span>"; }
+        });
       });
     });
   }).catch(function (e) { meld("m-geraete", e.message, false); });
