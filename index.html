@@ -2460,6 +2460,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
    unten Mo–Fr 06:00–07:24 vier Countdown-Ringe der festen Verbindungen, sonst Abfahrten wie auf der Startseite.
    Antippen eines Bereichs öffnet gleich dessen Detailseite. Läuft in #ruhe (ruhe.js steuert Ein/Aus). ES5. */
 (function () {
+  var MIT_SPERR_ANG = false; // Henning 7.12.: Angebote-Kachel auf dem Sperrbildschirm wieder raus (Code bleibt)
   var ruhe = document.getElementById("ruhe");
   if (!ruhe) return;
   window.SperrNeu = true;
@@ -2473,7 +2474,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     '<div id="sp-reihe"><div id="sp-wetter" data-ziel="wetter"><div id="sp-wsym"></div><div id="sp-wwerte"></div><div id="sp-std"></div></div>' +
     '<div id="sp-trenn"></div><div id="sp-geraete" data-ziel="solar"></div></div>' +
     '<div id="sp-banner" data-ziel="solar"></div>' +
-    '<div id="sp-kach"><div id="sp-schule" data-ziel="vp"></div><div id="sp-rechts"><div id="sp-termine" data-ziel="kal"></div><div id="sp-ang" data-ziel="ang"></div></div></div>' +
+    '<div id="sp-kach"><div id="sp-schule" data-ziel="vp"></div><div id="sp-rechts"><div id="sp-termine" data-ziel="kal"></div>' + (MIT_SPERR_ANG ? '<div id="sp-ang" data-ziel="ang"></div>' : "") + '</div></div>' +
     '<div id="sp-abf" data-ziel="abf"></div></div>';
   ruhe.appendChild(sp);
   var schalter = document.getElementById("aod-schalter"); // Steckdose Schlafzimmer (Klick-Logik in ruhe.js), nur wenn MIT_STECKDOSE
@@ -2608,7 +2609,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function preisText(x) { return x.toFixed(2).replace(".", ",") + " €"; }
   var angAlt = "";
   function angebote() { // Henning 6.12. 15:35: drei Angebote mit Bild, wechseln alle 8 s, damit man alle mal sieht
-    var el = $("sp-ang"), l = window.AngeboteWoche ? window.AngeboteWoche(60) : [], h = "", i;
+    var el = $("sp-ang"); if (!el) return;
+    var l = window.AngeboteWoche ? window.AngeboteWoche(60) : [], h = "", i;
     if (!l.length) { el.style.display = "none"; angAlt = ""; return; }
     el.style.display = "";
     var seiten = Math.ceil(l.length / 3), s = Math.floor(Date.now() / 8000) % seiten;
