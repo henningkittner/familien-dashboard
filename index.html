@@ -2811,7 +2811,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var b = "";
     if (ok.length) {
       var gs = window.GeraeteSatz(s.st); // Henning 8.12.: auch sagen, wann die anderen Geräte so weit sind
-      b = s.ring(ok[0], 58) + '<div><div class="sp-gross">Jetzt ' + esc(gs.verben) + '</div><div class="sp-kl">Genug Strom für ' + esc(gs.namen) +
+      b = s.ring(ok[0], 58) + '<div><div class="sp-gross">Jetzt ' + esc(gs.verben) + '</div><div class="sp-kl">Jetzt genug Solarstrom für ' + esc(gs.namen) +
         (s.soc != null ? " · Akku " + Math.round(s.soc) + " %" : "") + "</div></div>";
     }
     $("sp-banner").style.display = b ? "" : "none";
