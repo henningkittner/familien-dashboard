@@ -1722,7 +1722,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
           S.ende ? (S.ende - Date.now() < 60000 ? "Gleich fertig" : "Fertig um " + hhmm(S.ende)) : "Läuft";
         if (o.gruen != null && S.ende && S.ende - Date.now() >= 60000 && o.fuell < 1) {
           var anteil = (o.gruen - o.fuell) / (1 - o.fuell);
-          o.txt += anteil >= 0.99 ? " · ganz mit Solarstrom" : anteil <= 0.01 ? " · Strom aus Netz" : " · Solarstrom bis " + hhmm(Date.now() + anteil * (S.ende - Date.now()));
+          o.txt += anteil >= 0.99 ? " · Solarstrom" : anteil <= 0.01 ? " · Strom aus Netz" : " · Solarstrom bis " + hhmm(Date.now() + anteil * (S.ende - Date.now()));
         }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig ✓"; }
       else if (S.fehler) { o.hcFehler = true; o.txt = "Home Connect: " + String(S.fehler).slice(0, 40); } // Henning 2.12.: Fehler sichtbar machen
@@ -1745,7 +1745,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         o.gruen = sonne == null ? null : Math.min(1, o.fuell + sonne * (1 - o.fuell));
         o.txt = "Läuft seit " + hhmm(S.start);
         if (o.gruen != null) { var ende = S.start + DAUER_MIN[k] * 60000, anteil = sonne;
-          o.txt += anteil >= 0.99 ? " · ganz mit Solarstrom" : anteil <= 0.01 ? " · Strom aus Netz" : " · Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now())); }
+          o.txt += anteil >= 0.99 ? " · Solarstrom" : anteil <= 0.01 ? " · Strom aus Netz" : " · Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now())); }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig um " + hhmm(S.ende) + " ✓"; }
       else if (S.wartet) { o.wartet = S.wartet; o.txt = "Wartet auf Sonne · spätestens " + (new Date(S.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(S.wartet.spaet); }
       else if (S.an === false) o.txt = "Stecker ist aus";
