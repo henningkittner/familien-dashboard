@@ -1730,7 +1730,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return out;
   }
   // Waschmaschine und Trockner live über Shelly-Stecker (shelly.js, Henning 7.12.): läuft → Ring füllt sich über die
-  // übliche Programmdauer, Text „Läuft seit HH:MM“; danach 3 Std „Fertig um HH:MM“. Stecker aus → Hinweis.
+  // übliche Programmdauer, Text „Solarstrom …“; danach 3 Std „Fertig um HH:MM“. Stecker aus → Hinweis.
   var DAUER_MIN = { wasch: 150, trock: 210 };
   function mitShelly(out) {
     for (var i = 0; i < out.length; i++) {
@@ -1743,9 +1743,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         o.fuell = Math.max(0.03, Math.min(0.95, (Date.now() - S.start) / (DAUER_MIN[k] * 60000)));
         // Henning 8.12.: Grün schließt an Blau an = so weit tragen Akku/Sonne den Rest (wie Spülmaschine, PR #208)
         o.gruen = sonne == null ? null : Math.min(1, o.fuell + sonne * (1 - o.fuell));
-        o.txt = "Läuft seit " + hhmm(S.start);
+        o.txt = "Läuft"; // Henning 8.12.: „Läuft seit HH:MM“ überall raus
         if (o.gruen != null) { var ende = S.start + DAUER_MIN[k] * 60000, anteil = sonne;
-          o.txt += anteil >= 0.99 ? " · Solarstrom" : anteil <= 0.01 ? " · Strom aus Netz" : " · Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now())); }
+          o.txt = anteil >= 0.99 ? "Solarstrom" : anteil <= 0.01 ? "Strom aus Netz" : "Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now())); }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig um " + hhmm(S.ende) + " ✓"; }
       else if (S.wartet) { o.wartet = S.wartet; o.txt = "Wartet auf Sonne · spätestens " + (new Date(S.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(S.wartet.spaet); }
       else if (S.an === false) o.txt = "Stecker ist aus";
