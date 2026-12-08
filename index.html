@@ -1597,7 +1597,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         // Text dort, wo mehr Platz ist; reicht er nicht, fallen Teile weg (erst Sonne, dann Programm, dann Name)
         var zeit = hhmm(M.start) + "–" + (M.laeuft ? "läuft" : hhmm(M.ende)), kw = M.kwh != null ? " · " + (M.geschaetzt ? "ca. " : "") + kwhT(M.kwh) : "",
           so = M.sonne != null ? " · " + M.sonne + " % Sonne" : "", pr = M.prog ? M.prog + " · " : "", nm = reihen[r][0];
-        var platzR = W - R - (xb + 10), platzL = xa - 10 - L, rechts = platzR >= platzL, platz = Math.max(platzR, platzL);
+        var platzR = W - R - (xb + 10), platzL = xa - 10 - (i ? Math.max(x(meine[i - 1].a) + 6, x(meine[i - 1].b)) + 10 : L), // Henning 8.12.: nicht über frühere Läufe schreiben
+          rechts = platzR >= platzL, platz = Math.max(platzR, platzL);
         var wahl = [[nm, pr + zeit + kw + so], [nm, zeit + kw + so], [nm, pr + zeit + kw], [nm, zeit + kw], ["", zeit + kw], ["", zeit]], w0;
         for (w0 = 0; w0 < wahl.length - 1; w0++) if (7.8 * (wahl[w0][0].length + 1 + wahl[w0][1].length) <= platz) break;
         s += '<text x="' + (rechts ? xb + 10 : xa - 10).toFixed(1) + '" y="' + (yy + 16) + '" font-size="15" fill="#e8edf5" text-anchor="' + (rechts ? "start" : "end") + '">' + (wahl[w0][0] ? '<tspan font-weight="600" fill="' + M.farbe + '">' + wahl[w0][0] + "</tspan> " : "") + esc(wahl[w0][1]) + "</text>";
@@ -1683,7 +1684,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var jetztUeber = ueberW / 1000 * PROGRAMM_H, basis = akku + jetztUeber;
     function status(kwh) {
       var fuell = Math.min(1, basis / kwh), txt, ab = null, sum = akku, k;
-      if (fuell >= 1) txt = "Jetzt genug Strom";
+      if (fuell >= 1) txt = "Jetzt genug Solarstrom";
       else {
         for (k = 0; k < stunden.length; k++) { sum += stunden[k][1]; if (sum >= kwh) { ab = Math.max(stunden[k][0], now.getHours() + 1); break; } }
         if (ab != null && ab <= 19) txt = "Ab ca. " + ab + " Uhr";
