@@ -1608,7 +1608,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         var platzR = W - R - (xb + 10), platzL = xa - 10 - (i ? Math.max(x(meine[i - 1].a) + 6, x(meine[i - 1].b)) + 10 : L), // Henning 8.12.: nicht über frühere Läufe schreiben
           rechts = platzR >= platzL, platz = Math.max(platzR, platzL);
         var wahl = [[nm, pr + zeit + kw + so], [nm, zeit + kw + so], [nm, pr + zeit + kw], [nm, zeit + kw], ["", zeit + kw], ["", zeit]], w0;
-        if (7.8 * (wahl[3][0].length + 1 + wahl[3][1].length) <= vorne) { platz = vorne; links = true; } else links = false;
+        if (7.8 * (wahl[3][0].length + 1 + wahl[3][1].length) <= vorne) { platz = vorne; links = true; } else {
+          links = false;
+          // Henning 8.12.: Passt nicht alles nach vorne, steht wenigstens der Name ganz links, die Zeiten beim Lauf
+          if (7.8 * nm.length <= vorne) {
+            s += '<text x="' + (L + 12) + '" y="' + (yy + 16) + '" font-size="15" font-weight="600" fill="' + M.farbe + '">' + nm + "</text>";
+            wahl = [["", pr + zeit + kw + so], ["", zeit + kw + so], ["", pr + zeit + kw], ["", zeit + kw], ["", zeit]];
+          }
+        }
         for (w0 = 0; w0 < wahl.length - 1; w0++) if (7.8 * (wahl[w0][0].length + 1 + wahl[w0][1].length) <= platz) break;
         s += '<text x="' + (links ? L + 12 : rechts ? xb + 10 : xa - 10).toFixed(1) + '" y="' + (yy + 16) + '" font-size="15" fill="#e8edf5" text-anchor="' + (links || rechts ? "start" : "end") + '">' + (wahl[w0][0] ? '<tspan font-weight="600" fill="' + M.farbe + '">' + wahl[w0][0] + "</tspan> " : "") + esc(wahl[w0][1]) + "</text>";
       }
