@@ -2190,6 +2190,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var l = lies(LAUF);
     if (vorher && vorher.fertig && neu.zustand === "Ready") neu.ausgeraeumt = true;
     if (!l || !l.start || Date.now() - l.start > 6 * 3600000 || neu.tuer) return;
+    if (Date.now() - l.start < 20 * 60000) return; // Henning 8.12.: abgebrochener Kurzlauf (Test) ist kein „fertig“
     schreib(ENDE, { zeit: Date.now(), prog: l.prog || "" });
   }
   function merkeLauf(neu) {
@@ -2215,6 +2216,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     if (!l) return;
     var ende = l.endeSoll && l.endeSoll <= jetzt && l.endeSoll > l.start ? l.endeSoll : jetzt;
+    if (ende - l.start < 20 * 60000) { try { localStorage.removeItem(LAUF); } catch (e) {} return; } // abgebrochen: nicht in die Tageskurve
     var alle = lies(LAEUFE) || [];
     alle.push({ start: l.start, ende: ende, prog: l.prog || "", key: l.key || "" });
     while (alle.length > 60) alle.shift();
@@ -4917,6 +4919,7 @@ window.MIT_ANGEBOTE = true;
     if (S && S.tuer && m.fernGelaufen) { m.fernGelaufen = false; schreib(m); }
     if (!S || !S.fernstart || S.laeuft || S.tuer || !/^(Ready|Inactive)$/.test(S.zustand || "")) { if (m.fernWeg) { m.fernWeg = false; schreib(m); } return null; }
     if (m.fernGelaufen && TEST !== "fern") return null;
+    if (m.spuelOffen && TEST !== "fern") return null; // Henning 8.12.: noch nicht ausgeräumt → kein Start anbieten
     // Henning 7.12.: weggeklickt gilt nur 2 Std (Fernstart kann länger an bleiben, z. B. Test am Abend)
     if (m.fernWeg && TEST !== "fern" && Date.now() - (m.fernWegZeit || 0) < 2 * 3600000) return null;
     var sek = startZiel(), knoepfe, um = sek ? new Date(Date.now() + sek * 1000) : null;
