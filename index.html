@@ -2370,6 +2370,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     x.onload = function () {
       var j = null; try { j = JSON.parse(x.responseText); } catch (e) {}
       var neu = { zeit: Date.now(), fehler: null, g: {} };
+      // Henning 8.12.: „zu viele Abfragen“ (429) nur kurz – alte Werte behalten, nicht als Fehler zeigen, 3 Min Pause
+      if (x.status === 429 && s0 && s0.g && Date.now() - s0.zeit < 10 * 60000) { stand = s0; pruefeWarten(); clearTimeout(timer); timer = setTimeout(abfragen, 180000); return; }
       if (!j || !j.isok) { neu.fehler = x.status === 401 ? "Schlüssel ungültig" : x.status === 429 ? "zu viele Abfragen" : "Fehler " + x.status; neu.g = (s0 && s0.g) || {}; }
       else {
         var ds = j.data && j.data.devices_status || {};
