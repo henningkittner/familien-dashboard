@@ -498,6 +498,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .wd-temp { font-size: 64px; font-weight: 300; line-height: 1.05; letter-spacing: -1px; }
   .wd-text { font-size: 18px; font-weight: 500; color: #e8edf5; }
   .wd-ht { font-size: 16px; color: #b9c4d6; margin-top: 2px; }
+  #wd-hinweise { font-size: 16px; margin-top: 6px; line-height: 1.4; } /* Henning 8.12.: Regen-/Warnhinweis wie im Sperrbildschirm */
+  #wd-hinweise .aod-nieder { color: #9fd0ff; }
+  #wd-hinweise .aod-warn { display: block; }
+  #wd-hinweise .aod-warn-zeit { font-weight: 400; opacity: .85; }
   .wd-kacheln { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: -4px; }
   .wd-kachel { width: -webkit-calc(33.33% - 8px); width: calc(33.33% - 8px); margin: 4px; box-sizing: border-box; background: #1b2433; border-radius: 14px; padding: 9px 12px; }
   .wd-k-titel { font-size: 12px; font-weight: 600; color: #8f9bb0; text-transform: uppercase; letter-spacing: .5px; }
@@ -1138,7 +1142,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     // Jetzt
     html += '<div class="wd-oben"><div class="wd-jetzt">' + symbolG(c.weather_code, c.is_day, 120) +
       '<div><div class="wd-ort">Unterhaching</div><div class="wd-temp">' + r(c.temperature_2m) + '</div><div class="wd-text">' + text(c.weather_code, c.is_day) +
-      '</div><div class="wd-ht">H: ' + r(t.temperature_2m_max[0]) + " &nbsp;T: " + r(t.temperature_2m_min[0]) + "</div></div></div>";
+      '</div><div class="wd-ht">H: ' + r(t.temperature_2m_max[0]) + " &nbsp;T: " + r(t.temperature_2m_min[0]) + "</div>" +
+      '<div id="wd-hinweise">' + (document.getElementById("aod-hinweise") ? document.getElementById("aod-hinweise").innerHTML : "") + "</div></div></div>"; // Henning 8.12.: Hinweis hinter dem „!“ auch hier
     // Kacheln
     function kachel(titel, wert, klein) { return '<div class="wd-kachel"><div class="wd-k-titel">' + titel + '</div><div class="wd-k-wert">' + wert + "</div>" + (klein ? '<div class="wd-k-klein">' + klein + "</div>" : "") + "</div>"; }
     html += '<div class="wd-kacheln">' +
@@ -3406,6 +3411,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var n = niederschlag(), html = (n ? '<div class="aod-nieder">' + n + "</div>" : "");
     var w = warnTexte(); if (w) html += '<div class="aod-warnungen">' + w + "</div>";
     if (el.innerHTML !== html) el.innerHTML = html;
+    var wd = document.getElementById("wd-hinweise"); if (wd && wd.innerHTML !== html) wd.innerHTML = html; // Wetter-Detailseite
   }
   function laden() {
     holen(URL_RADAR, function (d) { if (d && d.radar) { radar = d.radar; zeigen(); } });
