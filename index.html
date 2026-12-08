@@ -1701,7 +1701,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var G = GERAETE[g], progs = [];
       for (var p = 0; p < G.prog.length; p++) progs.push(status(deckbar(G.prog[p])));
       var r = progs[G.ring];
-      out.push({ g: G, fuell: r.fuell, txt: r.txt, ok: r.ok, progs: progs, akku: akku, jetztUeber: jetztUeber, sonneRest: sonneRest });
+      out.push({ g: G, fuell: r.fuell, txt: r.txt, ok: r.ok, progs: progs, akku: akku, jetztUeber: jetztUeber, sonneRest: sonneRest, bedarf: deckbar(G.prog[G.ring]), basis: basis });
     }
     return mitShelly(mitSpuel(out));
   }
@@ -1824,7 +1824,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var t = o.txt.charAt(0).toLowerCase() + o.txt.slice(1);
       rest.push(o.g.n + (o.fuell >= 0.85 && /^Ab /.test(o.txt) ? " fast, " + t : " " + t));
     }
-    return { ok: ok, verben: und(v, w), namen: und(n, w), rest: rest };
+    // Henning 8.12.: „&“ nur, wenn Akku + Sonne für alle bereiten Geräte ZUSAMMEN reichen, sonst „oder“
+    var summe = 0; for (i = 0; i < ok.length; i++) summe += ok[i].bedarf || 99;
+    var zus = ok.length > 1 && ok[0].basis != null && summe <= ok[0].basis;
+    w = zus ? " & " : " oder ";
+    return { ok: ok, verben: und(v, w), namen: und(n, w), rest: rest, zusammen: zus };
   }
   window.GeraeteSatz = geraeteSatz;
   // Sperrbildschirm (sperr.js, Mina 29.11.): Geräte-Ringe und Akku
@@ -4990,7 +4994,7 @@ window.MIT_ANGEBOTE = true;
     var ks = [];
     for (i = 0; i < neu.length; i++) ks.push(neu[i].g.k);
     // Henning 8.12.: alle Geräte nennen, die genug Strom haben, und wann die übrigen so weit sind
-    var gs = window.GeraeteSatz && TEST !== "sonne" ? window.GeraeteSatz(sg.st, " oder ") : { verben: ok[0].g.verb, namen: ok[0].g.n, ok: ok };
+    var gs = window.GeraeteSatz && TEST !== "sonne" ? window.GeraeteSatz(sg.st) : { verben: ok[0].g.verb, namen: ok[0].g.n, ok: ok };
     var haupt = "Jetzt " + gs.verben;
     var z = [];
     if (sg.soc != null) z.push("Akku " + Math.round(sg.soc) + " %");
