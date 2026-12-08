@@ -4773,6 +4773,7 @@ window.MIT_ANGEBOTE = true;
   .ni { width: 66px; height: 62px; margin-left: 8px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .ni svg { display: block; margin: 0 auto; }
   .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
+  .ni-ok { width: auto; min-width: 66px; -webkit-flex-shrink: 0; flex-shrink: 0; padding-left: 9px; padding-right: 9px; border-color: #30d158 !important; } .ni-ok span { color: #30d158; font-weight: 600; } /* Henning 8.12.: genug Strom */
   .ni-spuel { border-color: #64b5f6 !important; } .ni-spuel span { color: #64b5f6; font-weight: 600; } /* Henning 2.12.: Spülmaschine läuft */
   #sp-icons { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
   .sp-ik { position: relative; width: 124px; border-radius: 16px; padding: 16px 4px 14px; text-align: center; background: -webkit-linear-gradient(top, rgba(255,255,255,.07), rgba(255,255,255,.025)); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.10); box-sizing: border-box; }
@@ -4822,6 +4823,17 @@ window.MIT_ANGEBOTE = true;
     if (k.className !== c) { k.className = c; k.style.boxShadow = ""; }
     var sp = k.querySelector("span"); if (sp && sp.textContent !== t) sp.textContent = t;
   }
+  // Henning 8.12.: genug Strom für ein Gerät → Solar-Knopf auf Home grün mit „Jetzt spülen“ (alle bereiten Geräte)
+  function solarOk() {
+    var k = reihe.querySelector('.ni[data-ziel="solar"]'); if (!k || (MIT_SPUEL_HOME && k.className.indexOf("ni-spuel") >= 0)) return;
+    var sg = null; try { sg = window.SolarGeraete ? window.SolarGeraete() : null; } catch (e) {}
+    var gs = sg && window.GeraeteSatz ? window.GeraeteSatz(sg.st) : null, ok = gs && gs.ok.length;
+    var c = ok ? "ni ni-ok" : "ni", t = ok ? "Jetzt " + gs.verben : "Solar";
+    if (k.className !== c) k.className = c;
+    var sp = k.querySelector("span"); if (sp && sp.textContent !== t) sp.textContent = t;
+  }
+  setTimeout(solarOk, 1500); setInterval(solarOk, 30000);
+  window.addEventListener("hashchange", function () { setTimeout(solarOk, 500); }, false);
   // Henning 3.12.: rotes Badge am Angebote-Icon, wenn es ein Angebot gibt
   function angBadge() {
     var k = reihe.querySelector('.ni[data-ziel="ang"]'); if (!k || !window.AngeboteZahl) return;
