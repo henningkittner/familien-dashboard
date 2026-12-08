@@ -3481,7 +3481,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #kalender { bottom: 124px; } /* Ersatzwert, startseite.js setzt die echte Höhe */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #raster .zeile + .zeile + .zeile + .zeile { display: none; } /* Henning 8.12.: mit Strom-Streifen nur 3 Abfahrten, damit Termine Platz haben */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; position: absolute; left: 10px; right: 10px; bottom: 12px; text-align: center; } /* Henning 8.12.: exakt wie die Geräte oben rechts im Sperrbildschirm */
-  #ue-strom .sp-g { white-space: nowrap; }
+  #ue-strom .sp-g { white-space: nowrap; -webkit-flex: 1; flex: 1; width: 0; margin: 0; font-size: 13px; } /* gleich breite Spalten → Ringe gleichmäßig verteilt */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
   /* Mina 29.11.: doch einzeilig, dafür kleinere Schrift und breitere Kachel */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { font-size: 14px; padding: 2px 0; }
