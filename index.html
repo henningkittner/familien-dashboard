@@ -2579,7 +2579,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .sp-g { margin: 0 9px; font-size: 15px; color: #8f9bb0; }
   .sp-g svg { display: block; margin: 0 auto 4px; }
   .sp-g-ok { color: #30d158; }
-  #sp-geraete .sp-g { width: 140px; margin: 0 4px; text-align: center; } /* Henning 8.12.: gleich breite Spalten, Laufzeit-Text verschiebt die Ringe nicht */
+  #sp-geraete .sp-g { width: 118px; margin: 0 2px; text-align: center; } /* Henning 8.12.: gleich breite Spalten, Laufzeit-Text verschiebt die Ringe nicht */
   #sp-banner { margin: 24px auto 0; width: 720px; background: -webkit-linear-gradient(left, rgba(48,209,88,.25), rgba(48,209,88,.08)); background: linear-gradient(90deg, rgba(48,209,88,.25), rgba(48,209,88,.08)); border: 1px solid rgba(48,209,88,.6); border-radius: 20px; padding: 10px 22px; text-align: left; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   #sp-banner svg { margin-right: 18px; -webkit-flex-shrink: 0; flex-shrink: 0; }
   #sp-banner .sp-gross { font-size: 32px; font-weight: 300; color: #fff; }
@@ -2803,7 +2803,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:140px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:118px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
