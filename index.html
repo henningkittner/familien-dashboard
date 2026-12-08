@@ -2069,7 +2069,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function start() {
     var neu = null;
     try {
-      var kennung = location.hash.length + ":" + location.hash.slice(-40);
+      var hs = location.hash, hz = 5381; for (var hi = 0; hi < hs.length; hi++) hz = (hz * 33 + hs.charCodeAt(hi)) % 2147483647; // Henning 8.12.: ganzer Link zählt (vorher nur Länge + Ende = Zeitraum-Daten, die sich tagsüber nicht ändern → Läufe verschluckt)
+      var kennung = hs.length + ":" + hz;
       neu = ausHash();
       var alt = laden(); if (neu && lies(KENNUNG) === kennung && alt && alt.zrInfo) neu = null; // derselbe Link wurde nur neu geladen (z. B. Safari-Tab)
       if (neu) {
