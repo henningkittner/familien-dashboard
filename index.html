@@ -3827,8 +3827,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function strom() {
     var el = document.getElementById("ue-strom"); if (!el) return;
     var sg = null; try { sg = window.SolarGeraete ? window.SolarGeraete(true) : null; } catch (e) {}
-    var zeigen = false; // Henning 8.12.: Kachel auch, solange eine Maschine läuft oder fertig ist
-    for (var z = 0; sg && z < sg.st.length; z++) if (sg.st[z].ok || sg.st[z].laeuft || sg.st[z].fertig) zeigen = true;
+    var zeigen = !!(sg && sg.st && sg.st.length); // Henning 8.12.: Maschinen-Kachel dauerhaft
     var h = "";
     if (zeigen) {
       for (var i = 0; i < sg.st.length; i++) { var g = sg.st[i]; // gleiche Darstellung wie sperr.js geraete()
