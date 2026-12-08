@@ -1738,10 +1738,16 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var S = window.Shelly ? window.Shelly(k) : null; if (!S) continue;
       o.hc = S; o.shelly = true;
       if (S.laeuft) {
-        o.laeuft = true; o.ok = false; o.gruen = null;
+        var sonne = o.leer || o.akku == null ? null : o.fuell; // Anteil, den Akku + Sonne decken (wie bei der Spülmaschine)
+        o.laeuft = true; o.ok = false;
         o.fuell = Math.max(0.03, Math.min(0.95, (Date.now() - S.start) / (DAUER_MIN[k] * 60000)));
+        // Henning 8.12.: Grün schließt an Blau an = so weit tragen Akku/Sonne den Rest (wie Spülmaschine, PR #208)
+        o.gruen = sonne == null ? null : Math.min(1, o.fuell + sonne * (1 - o.fuell));
         o.txt = "Läuft seit " + hhmm(S.start);
+        if (o.gruen != null) { var ende = S.start + DAUER_MIN[k] * 60000, anteil = sonne;
+          o.txt += anteil >= 0.99 ? " · ganz mit Solarstrom" : anteil <= 0.01 ? " · Strom aus Netz" : " · Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now())); }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig um " + hhmm(S.ende) + " ✓"; }
+      else if (S.wartet) { o.wartet = S.wartet; o.txt = "Wartet auf Sonne · spätestens " + (new Date(S.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(S.wartet.spaet); }
       else if (S.an === false) o.txt = "Stecker ist aus";
       else if (S.offline) o.txt = "Stecker offline";
       else if (S.fehler) o.txt = "Shelly: " + String(S.fehler).slice(0, 40);
@@ -1788,6 +1794,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     for (var p = 0; p < G.prog.length; p++) {
       var P = G.prog[p], S = s.progs[p];
       h += '<div class="sg-prog"><div class="sg-pn">' + esc(P.p) + '</div><div class="sg-pz"><b>ca. ' + kwhT(P.kwh) + "</b> pro Durchgang · " + P.dauer + '</div><div class="sg-pz">davon aus der Solaranlage möglich: <b>ca. ' + kwhT(deckbar(P)) + " (" + Math.round(deckbar(P) / P.kwh * 100) + " %)</b></div>" + '<div class="sg-ps' + (S.ok ? " sg-gruen" : "") + '">' + S.txt + "</div></div>";
+    }
+    // Henning 8.12.: bei Sonne einschalten (Stecker aus, Dashboard schaltet bei vollem Ring wieder ein)
+    if (s.shelly && window.ShellyWarten && (!s.laeuft || Date.now() - s.hc.start < 15 * 60000)) { // gerade gestartet zählt noch
+      if (s.wartet) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz"><b>' + esc(s.txt) + '</b></div><div class="sg-ks"><span class="sg-knopf" data-sh="an:' + G.k + '">Jetzt einschalten</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
+      else if (!s.fertig && s.hc && s.hc.an !== false && (!s.ok || s.laeuft)) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz">Programm an der Maschine starten, dann tippen: Stecker geht aus und bei genug Strom wieder an, spätestens 15 Uhr.</div><div class="sg-ks"><span class="sg-knopf" data-sh="warten:' + G.k + '">Bei Sonne starten</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
     }
     if (s.shelly && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Shelly-Stecker)</div><div class="sg-pz"><b>' + esc(s.txt) + "</b>" + (s.laeuft && s.hc.watt != null ? " · jetzt " + watt(s.hc.watt) : "") + (s.hc.kwh != null ? " · bisher " + kwhT(s.hc.kwh) : "") + "</div></div>";
     else if (s.hc && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Home Connect)</div><div class="sg-pz"><b>' + esc(s.hc.programm || "Programm") + "</b> · " + esc(s.txt) + (s.hc.prozent != null && s.laeuft ? " · " + s.hc.prozent + " %" : "") + (s.hc.tuer ? " · Tür offen" : "") + "</div></div>";
@@ -1952,6 +1963,18 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         while (t && t !== el) {
           var a = t.getAttribute && t.getAttribute("data-a");
           if (a) { e.stopPropagation(); ANSICHT = a; detail(); return; }
+          var sh = t.getAttribute && t.getAttribute("data-sh");
+          if (sh) { // Henning 8.12.: Shelly-Knöpfe in der Infokarte
+            e.stopPropagation();
+            var teil = sh.split(":"), m = document.getElementById("sg-sh-meld");
+            if (m) m.textContent = "Schalte …";
+            (teil[0] === "warten" ? window.ShellyWarten : window.ShellyEinschalten)(teil[1], function (ok, f) {
+              var m2 = document.getElementById("sg-sh-meld");
+              if (!ok) { if (m2) m2.textContent = "Hat nicht geklappt: " + (f || "Fehler"); return; }
+              detail();
+            });
+            return;
+          }
           var gi = t.getAttribute && t.getAttribute("data-g");
           if (gi != null) { e.stopPropagation(); GERAET_OFFEN = gi === "zu" || String(GERAET_OFFEN) === gi ? -1 : parseInt(gi, 10); detail(); return; }
           t = t.parentNode;
@@ -2088,6 +2111,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     ".se-wz { font-size: 30px; font-weight: 300; margin-top: 2px; } .se-wz small { font-size: 15px; color: #8f9bb0; }" +
     ".se-kurve { padding: 10px 10px 4px; margin-bottom: 12px; } .se-svg { display: block; }" +
     ".sg-k { cursor: pointer; } .sg-info { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.55); z-index: 50; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }" +
+    ".sg-karte { max-height: 560px; overflow-y: auto; -webkit-overflow-scrolling: touch; box-sizing: border-box; } .sg-ks { margin: 10px 0 4px; } .sg-knopf { display: inline-block; background: #30d158; color: #0b1a10; font-weight: 700; font-size: 17px; border-radius: 12px; padding: 10px 18px; cursor: pointer; } #sg-sh-meld { color: #ff8a80; }" +
     ".sg-karte { width: 560px; background: #1c2433; border-radius: 20px; padding: 22px 26px; box-shadow: 0 10px 40px rgba(0,0,0,.5); } .sg-kopf { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-bottom: 10px; } .sg-kopf svg { margin-right: 14px; } .sg-titel { font-size: 26px; font-weight: 700; } .sg-modell { font-size: 16px; color: #8f9bb0; margin-top: 2px; }" +
     ".sg-prog { background: #243045; border-radius: 12px; padding: 10px 14px; margin-top: 10px; } .sg-pn { font-size: 18px; font-weight: 600; } .sg-pz { font-size: 16px; color: #dfe6f2; margin-top: 3px; } .sg-ps { font-size: 16px; color: #b9c4d6; margin-top: 3px; } .sg-gruen { color: #30d158; font-weight: 600; }" +
     ".sg-zeilen { margin-top: 12px; font-size: 16px; } .sg-zeilen div { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; padding: 5px 2px; border-bottom: 1px solid #2b3547; } .sg-zeilen span { color: #8f9bb0; } .sg-zeilen b { font-weight: 600; text-align: right; }" +
@@ -2341,7 +2365,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     x.onerror = x.ontimeout = function () { stand = s0 || { zeit: 0, g: {} }; stand.fehler = "keine Verbindung"; naechste(); };
     x.send("auth_key=" + encodeURIComponent(h.key));
   }
-  function laeuftEine() { var l = lies(LAUF) || {}; return !!((l.wasch && l.wasch.start) || (l.trock && l.trock.start)); }
+  function laeuftEine() { var l = lies(LAUF) || {}, w = lies(WARTE) || {}; return !!((l.wasch && l.wasch.start) || (l.trock && l.trock.start) || (w.wasch && w.wasch.seit) || (w.trock && w.trock.seit)); }
   // Zustand je Gerät: { hoch: Zeit erster Wert über Start-Schwelle, start, startWh, unter: seit wann unter Aus-Schwelle }
   function verfolgen(k, v) {
     var alle = lies(LAUF) || {}, l = alle[k] || {}, R = REGEL[k], jetzt = Date.now(), w = v.w || 0;
@@ -2368,6 +2392,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     alle[k] = l; schreib(LAUF, alle);
   }
   function naechste() {
+    pruefeWarten();
     if (window.SpuelGeaendert) try { window.SpuelGeaendert(); } catch (e) {}
     clearTimeout(timer); timer = setTimeout(abfragen, laeuftEine() ? 60000 : 120000);
   }
@@ -2379,7 +2404,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (l.start) {
       o.laeuft = true; o.start = l.start;
       if (l.startWh != null && g && g.wh != null) o.kwh = Math.max(0, (g.wh - l.startWh) / 1000);
-    } else if (f && Date.now() - f.zeit < FERTIG_ZEIGEN && !weggetippt(k, f.zeit)) { o.fertig = true; o.ende = f.zeit; o.kwh = f.kwh; }
+    } else if (window.ShellyWartet(k)) o.wartet = window.ShellyWartet(k);
+    else if (f && Date.now() - f.zeit < FERTIG_ZEIGEN && !weggetippt(k, f.zeit)) { o.fertig = true; o.ende = f.zeit; o.kwh = f.kwh; }
     return o;
   };
   // Henning 8.12.: Popup „Wäsche kann raus“ weggetippt → Wäsche ist raus, Ring nicht mehr voll zeigen
@@ -2390,6 +2416,61 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (l && l.start) a.push({ start: l.start, ende: Date.now(), kwh: null, laeuft: true });
     return a;
   };
+  /* Henning 8.12.: „Bei Sonne starten“. Maschine wird gestartet, dann schaltet das Dashboard den Stecker aus und
+     wieder an, sobald Akku + Sonne reichen (Ring voll), spätestens um SPAET_H Uhr. Die Waschmaschine läuft nach
+     Strom-Wiederkehr weiter (getestet 8.12.). Zustand in shelly_warte_v1 { wasch: { seit, spaet } }. */
+  var WARTE = "shelly_warte_v1", SPAET_H = 15;
+  function schalten(k, an, fertig) {
+    var h = zugang(); if (!h || !h[k]) { if (fertig) fertig(false, "nicht eingerichtet"); return; }
+    var x = new XMLHttpRequest();
+    x.open("POST", h.server + "/device/relay/control", true);
+    x.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+    x.timeout = 20000;
+    x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) {} if (fertig) fertig(!!(j && j.isok), j && !j.isok ? "Fehler " + x.status : null); };
+    x.onerror = x.ontimeout = function () { if (fertig) fertig(false, "keine Verbindung"); };
+    x.send("id=" + encodeURIComponent(h[k]) + "&channel=0&turn=" + (an ? "on" : "off") + "&auth_key=" + encodeURIComponent(h.key));
+  }
+  function spaetZeit() {
+    var d = new Date(); d.setHours(SPAET_H, 0, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  window.ShellyWarten = function (k, fertig) {
+    schalten(k, false, function (ok, f) {
+      if (ok) {
+        var w = lies(WARTE) || {}; w[k] = { seit: Date.now(), spaet: spaetZeit() }; schreib(WARTE, w);
+        var l = lies(LAUF) || {}; l[k] = {}; schreib(LAUF, l); // schon erkannter Start zählt nicht, der echte Lauf kommt nach dem Einschalten
+      }
+      if (fertig) fertig(ok, f); setTimeout(abfragen, 3000);
+    });
+  };
+  window.ShellyEinschalten = function (k, fertig) { // „Jetzt einschalten“ und „Abbrechen“
+    schalten(k, true, function (ok, f) {
+      if (ok) { var w = lies(WARTE) || {}; delete w[k]; schreib(WARTE, w); }
+      if (fertig) fertig(ok, f); setTimeout(abfragen, 3000);
+    });
+  };
+  window.ShellyWartet = function (k) { var w = (lies(WARTE) || {})[k]; return w && w.seit ? w : null; };
+  var pruefeLaeuft = false;
+  function pruefeWarten() {
+    var w = lies(WARTE) || {}, sg = null, k;
+    if (pruefeLaeuft) return;
+    for (k in w) if (w[k] && w[k].seit) {
+      var ok = Date.now() >= w[k].spaet, grund = "spät";
+      if (!ok) {
+        try { sg = sg || (window.SolarGeraete ? window.SolarGeraete() : null); } catch (e) {}
+        for (var i = 0; sg && i < sg.st.length; i++) if (sg.st[i].g.k === k && sg.st[i].ok) { ok = true; grund = "sonne"; }
+      }
+      if (ok) {
+        pruefeLaeuft = true;
+        (function (k2, g) { schalten(k2, true, function (erfolg) {
+          pruefeLaeuft = false;
+          if (erfolg) { var w2 = lies(WARTE) || {}; if (w2[k2]) { w2[k2] = { an: Date.now(), grund: g }; schreib(WARTE, w2); } }
+        }); })(k, grund);
+        return;
+      }
+    }
+  }
   window.ShellyFertig = function () { return lies(ENDE) || {}; };
   window.ShellyNeu = abfragen;
   stand = lies(STAND);
