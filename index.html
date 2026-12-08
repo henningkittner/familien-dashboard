@@ -3397,9 +3397,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-bereich { position: relative; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
   #ue-strom { display: none; } /* Henning 8.12.: genug Strom → Geräte-Ringe unten in der Termine-Kachel */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #kalender { bottom: 70px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; position: absolute; left: 10px; right: 10px; bottom: 10px; height: 52px; background: rgba(48,209,88,.12); border-radius: 12px; padding: 0 6px 0 10px; box-sizing: border-box; } /* Henning 8.12.: klein, damit Termine Platz haben */
-  #ue-strom .us-h { -webkit-flex: 1; flex: 1; min-width: 0; font-size: 14.5px; color: #30d158; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #kalender { bottom: 82px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #raster .zeile + .zeile + .zeile + .zeile { display: none; } /* Henning 8.12.: mit Strom-Streifen nur 3 Abfahrten, damit Termine Platz haben */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; position: absolute; left: 10px; right: 10px; bottom: 10px; height: 64px; background: rgba(48,209,88,.12); border-radius: 12px; padding: 0 6px 0 10px; box-sizing: border-box; } /* Henning 8.12.: klein, damit Termine Platz haben */
+  #ue-strom .us-h { -webkit-flex: 1; flex: 1; min-width: 0; font-size: 15px; line-height: 1.2; max-height: 36px; color: #30d158; font-weight: 600; overflow: hidden; }
   #ue-strom .us-rr { display: -webkit-flex; display: flex; -webkit-flex-shrink: 0; flex-shrink: 0; } #ue-strom .us-r { margin-left: 3px; } #ue-strom .us-r svg { display: block; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
   /* Mina 29.11.: doch einzeilig, dafür kleinere Schrift und breitere Kachel */
@@ -3717,12 +3718,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var gs = sg && window.GeraeteSatz ? window.GeraeteSatz(sg.st) : null, h = "";
     if (gs && gs.ok.length) {
       h = '<div class="us-h">' + (gs.ok.length > 1 ? gs.verben.charAt(0).toUpperCase() + gs.verben.slice(1) : "Jetzt " + gs.verben) + '</div><div class="us-rr">'; // zwei Geräte: ohne „Jetzt“, sonst zu lang
-      for (var i = 0; i < sg.st.length; i++) h += '<div class="us-r">' + sg.ring(sg.st[i], 34) + "</div>";
+      for (var i = 0; i < sg.st.length; i++) h += '<div class="us-r">' + sg.ring(sg.st[i], 48) + "</div>";
       h += "</div>";
     }
     if (el.innerHTML !== h) el.innerHTML = h;
     var an = /\bue-strom\b/.test(document.body.className);
-    if (!!h !== an) { document.body.className = h ? document.body.className + " ue-strom" : document.body.className.replace(/\s*ue-strom/g, ""); setTimeout(kalKuerzen, 50); }
+    if (!!h !== an) { document.body.className = h ? document.body.className + " ue-strom" : document.body.className.replace(/\s*ue-strom/g, ""); if (window.Einpassen) window.Einpassen(); setTimeout(kalKuerzen, 50); }
   }
   var stEl = document.getElementById("ue-strom");
   if (stEl) stEl.addEventListener("click", function (e) { e.stopPropagation(); if (window.Fokus) window.Fokus("solar"); if (window.SolarGeoeffnet) window.SolarGeoeffnet(); }, false);
