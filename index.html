@@ -2359,9 +2359,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (l.start) {
       o.laeuft = true; o.start = l.start;
       if (l.startWh != null && g && g.wh != null) o.kwh = Math.max(0, (g.wh - l.startWh) / 1000);
-    } else if (f && Date.now() - f.zeit < FERTIG_ZEIGEN) { o.fertig = true; o.ende = f.zeit; o.kwh = f.kwh; }
+    } else if (f && Date.now() - f.zeit < FERTIG_ZEIGEN && !weggetippt(k, f.zeit)) { o.fertig = true; o.ende = f.zeit; o.kwh = f.kwh; }
     return o;
   };
+  // Henning 8.12.: Popup „Wäsche kann raus“ weggetippt → Wäsche ist raus, Ring nicht mehr voll zeigen
+  function weggetippt(k, zeit) { var m = lies("popups_v1") || {}; return !!(m.waescheWeg && m.waescheWeg[k] === zeit); }
   window.ShellyLaeufe = function (k) {
     if (!zugang()) return null;
     var a = ((lies(LAEUFE) || {})[k] || []).slice(), l = (lies(LAUF) || {})[k];
