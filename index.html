@@ -3830,8 +3830,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var zeigen = !!(sg && sg.st && sg.st.length); // Henning 8.12.: Maschinen-Kachel dauerhaft
     var h = "";
     if (zeigen) {
-      for (var i = 0; i < sg.st.length; i++) { var g = sg.st[i]; // gleiche Darstellung wie sperr.js geraete()
-        h += '<div class="sp-g' + (g.ok ? " sp-g-ok" : "") + '">' + sg.ring(g, 70) + "<div" + (g.laeuft ? ' style="color:#30d158"' : "") + ">" + g.g.n + "</div>" + (g.laeuft || g.fertig || g.hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:110px;margin:0 auto;line-height:1.25;color:' + (g.hcFehler ? "#ff8a80" : "#64b5f6") + '">' + g.txt + "</div>" : "") + "</div>"; }
+      for (var i = 0; i < sg.st.length; i++) { var g = sg.st[i]; h += '<div class="sp-g' + (g.ok ? " sp-g-ok" : "") + '">' + sg.ring(g, 70) + "<div" + (g.laeuft ? ' style="color:#30d158"' : "") + ">" + g.g.n + "</div></div>"; } // Henning 8.12.: ohne „Solarstrom …“-Text darunter
     }
     if (h) h = '<div class="ue-st-ringe">' + h + "</div>"; // Henning 8.12.: eigene Kachel, ohne Überschrift
     if (el.innerHTML !== h) { el.innerHTML = h; setTimeout(kalKuerzen, 50); }
