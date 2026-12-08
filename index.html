@@ -110,6 +110,7 @@
 </div><div class="kal-bereich">
   <h2 class="vp-titel kal-titel">Termine</h2>
   <div id="kalender"></div>
+  <div id="ue-strom"></div>
 </div></div>
 <style>
   .vp-bereich { clear: both; padding: 0 24px 8px; overflow: hidden; }
@@ -3391,6 +3392,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   /* Kachel kürzt per JS (startseite.js kalKuerzen), was nicht passt → „+ x weitere“ */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-bereich { position: relative; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
+  #ue-strom { display: none; } /* Henning 8.12.: genug Strom → Geräte-Ringe unten in der Termine-Kachel */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #kalender { bottom: 128px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: block; position: absolute; left: 10px; right: 10px; bottom: 10px; height: 110px; background: rgba(48,209,88,.12); border-radius: 12px; padding: 8px 10px 0; box-sizing: border-box; text-align: center; }
+  #ue-strom .us-h { font-size: 18px; color: #30d158; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ue-strom .us-rr { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; margin-top: 6px; } #ue-strom .us-r { margin: 0 9px; } #ue-strom .us-r svg { display: block; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
   /* Mina 29.11.: doch einzeilig, dafür kleinere Schrift und breitere Kachel */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { font-size: 14px; padding: 2px 0; }
@@ -3700,6 +3706,24 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     } catch (e) {}
     kalLaeuft = false;
   }
+  // Henning 8.12.: Genug Strom für ein Gerät → unten in der Termine-Kachel die drei Geräte-Ringe + „Jetzt spülen“
+  function strom() {
+    var el = document.getElementById("ue-strom"); if (!el) return;
+    var sg = null; try { sg = window.SolarGeraete ? window.SolarGeraete() : null; } catch (e) {}
+    var gs = sg && window.GeraeteSatz ? window.GeraeteSatz(sg.st) : null, h = "";
+    if (gs && gs.ok.length) {
+      h = '<div class="us-h">Jetzt ' + gs.verben + '</div><div class="us-rr">';
+      for (var i = 0; i < sg.st.length; i++) h += '<div class="us-r">' + sg.ring(sg.st[i], 58) + "</div>";
+      h += "</div>";
+    }
+    if (el.innerHTML !== h) el.innerHTML = h;
+    var an = /\bue-strom\b/.test(document.body.className);
+    if (!!h !== an) { document.body.className = h ? document.body.className + " ue-strom" : document.body.className.replace(/\s*ue-strom/g, ""); setTimeout(kalKuerzen, 50); }
+  }
+  var stEl = document.getElementById("ue-strom");
+  if (stEl) stEl.addEventListener("click", function (e) { e.stopPropagation(); if (window.Fokus) window.Fokus("solar"); if (window.SolarGeoeffnet) window.SolarGeoeffnet(); }, false);
+  setTimeout(strom, 1500); setInterval(strom, 30000);
+  window.addEventListener("hashchange", function () { setTimeout(strom, 500); }, false);
   var kalEl = document.getElementById("kalender");
   if (kalEl && window.MutationObserver) new MutationObserver(function () { setTimeout(kalKuerzen, 0); }).observe(kalEl, { childList: true });
   setTimeout(kalKuerzen, 300);
@@ -4773,7 +4797,6 @@ window.MIT_ANGEBOTE = true;
   .ni { width: 66px; height: 62px; margin-left: 8px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .ni svg { display: block; margin: 0 auto; }
   .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
-  .ni-ok { border-color: #30d158 !important; } .ni-ok span { margin-top: 2px; line-height: 0; } .ni-ok span svg { display: inline-block; margin: 0 1px; } /* Henning 8.12.: genug Strom */
   .ni-spuel { border-color: #64b5f6 !important; } .ni-spuel span { color: #64b5f6; font-weight: 600; } /* Henning 2.12.: Spülmaschine läuft */
   #sp-icons { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
   .sp-ik { position: relative; width: 124px; border-radius: 16px; padding: 16px 4px 14px; text-align: center; background: -webkit-linear-gradient(top, rgba(255,255,255,.07), rgba(255,255,255,.025)); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.10); box-sizing: border-box; }
@@ -4823,27 +4846,6 @@ window.MIT_ANGEBOTE = true;
     if (k.className !== c) { k.className = c; k.style.boxShadow = ""; }
     var sp = k.querySelector("span"); if (sp && sp.textContent !== t) sp.textContent = t;
   }
-  // Henning 8.12.: genug Strom für ein Gerät → Solar-Knopf auf Home grün mit „Jetzt spülen“ (alle bereiten Geräte)
-  var GER = {
-    spuel: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><path d="M15 22h18M15 28h18M15 34h18"/>',
-    wasch: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="24" cy="28" r="9"/>',
-    trock: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="24" cy="28" r="9"/><path d="M22 25c2 2-2 4 0 6"/>'
-  };
-  function solarOk() {
-    var k = reihe.querySelector('.ni[data-ziel="solar"]'); if (!k || (MIT_SPUEL_HOME && k.className.indexOf("ni-spuel") >= 0)) return;
-    var sg = null; try { sg = window.SolarGeraete ? window.SolarGeraete() : null; } catch (e) {}
-    var gs = sg && window.GeraeteSatz ? window.GeraeteSatz(sg.st) : null, ok = gs && gs.ok.length;
-    // Henning 8.12.: statt Text die drei Geräte-Icons, bereite grün
-    var c = ok ? "ni ni-ok" : "ni", t = "Solar";
-    if (ok) {
-      t = "";
-      for (var i = 0; i < sg.st.length; i++) t += '<svg viewBox="0 0 48 48" width="17" height="17" fill="none" stroke="' + (sg.st[i].ok ? "#30d158" : "#5a6577") + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + (GER[sg.st[i].g.k] || "") + "</svg>";
-    }
-    if (k.className !== c) k.className = c;
-    var sp = k.querySelector("span"); if (sp && sp.innerHTML !== t) sp.innerHTML = t;
-  }
-  setTimeout(solarOk, 1500); setInterval(solarOk, 30000);
-  window.addEventListener("hashchange", function () { setTimeout(solarOk, 500); }, false);
   // Henning 3.12.: rotes Badge am Angebote-Icon, wenn es ein Angebot gibt
   function angBadge() {
     var k = reihe.querySelector('.ni[data-ziel="ang"]'); if (!k || !window.AngeboteZahl) return;
