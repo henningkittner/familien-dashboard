@@ -3397,10 +3397,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-bereich { position: relative; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
   #ue-strom { display: none; } /* Henning 8.12.: genug Strom → Geräte-Ringe unten in der Termine-Kachel */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #kalender { bottom: 128px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: block; position: absolute; left: 10px; right: 10px; bottom: 10px; height: 110px; background: rgba(48,209,88,.12); border-radius: 12px; padding: 8px 10px 0; box-sizing: border-box; text-align: center; }
-  #ue-strom .us-h { font-size: 18px; color: #30d158; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #ue-strom .us-rr { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; margin-top: 6px; } #ue-strom .us-r { margin: 0 9px; } #ue-strom .us-r svg { display: block; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #kalender { bottom: 70px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; position: absolute; left: 10px; right: 10px; bottom: 10px; height: 52px; background: rgba(48,209,88,.12); border-radius: 12px; padding: 0 6px 0 10px; box-sizing: border-box; } /* Henning 8.12.: klein, damit Termine Platz haben */
+  #ue-strom .us-h { -webkit-flex: 1; flex: 1; min-width: 0; font-size: 14.5px; color: #30d158; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ue-strom .us-rr { display: -webkit-flex; display: flex; -webkit-flex-shrink: 0; flex-shrink: 0; } #ue-strom .us-r { margin-left: 3px; } #ue-strom .us-r svg { display: block; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
   /* Mina 29.11.: doch einzeilig, dafür kleinere Schrift und breitere Kachel */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { font-size: 14px; padding: 2px 0; }
@@ -3716,8 +3716,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var sg = null; try { sg = window.SolarGeraete ? window.SolarGeraete() : null; } catch (e) {}
     var gs = sg && window.GeraeteSatz ? window.GeraeteSatz(sg.st) : null, h = "";
     if (gs && gs.ok.length) {
-      h = '<div class="us-h">Jetzt ' + gs.verben + '</div><div class="us-rr">';
-      for (var i = 0; i < sg.st.length; i++) h += '<div class="us-r">' + sg.ring(sg.st[i], 58) + "</div>";
+      h = '<div class="us-h">' + (gs.ok.length > 1 ? gs.verben.charAt(0).toUpperCase() + gs.verben.slice(1) : "Jetzt " + gs.verben) + '</div><div class="us-rr">'; // zwei Geräte: ohne „Jetzt“, sonst zu lang
+      for (var i = 0; i < sg.st.length; i++) h += '<div class="us-r">' + sg.ring(sg.st[i], 34) + "</div>";
       h += "</div>";
     }
     if (el.innerHTML !== h) el.innerHTML = h;
@@ -4984,6 +4984,7 @@ window.MIT_ANGEBOTE = true;
     return { id: "fern", icon: "spuel", farbe: "#ffd60a", titel: "Spülmaschine bereit", haupt: sek === 0 ? "Genug Sonne – jetzt spülen?" : sek ? "Mit Sonnenstrom spülen?" : sek === undefined ? "Jetzt spülen?" : "Heute reicht die Sonne nicht mehr",
       zusatz: "Eco 50°" + (sek ? " · startet " + (umT.indexOf("morgen") ? "um " : "") + umT : ""), knoepfe: knoepfe };
   }
+  var MIT_SONNE_POPUP = false; // Henning 8.12.: kein „Genug Sonne“-Popup mehr, Sperrbildschirm + Home reichen (Test ?popup=sonne geht weiter)
   function sonnePopup(m) {
     var sg = window.SolarGeraete ? window.SolarGeraete() : null, ok = [], i;
     if (sg && sg.st) for (i = 0; i < sg.st.length; i++) if (sg.st[i].ok) ok.push(sg.st[i]);
@@ -5071,7 +5072,7 @@ window.MIT_ANGEBOTE = true;
     setTimeout(pruefen, 400);
   }
   function pruefen() {
-    var m = lies(), p = gebPopup(m) || spuelPopup(m) || fernPopup(m) || waeschePopup(m) || sonnePopup(m) || akkuPopup(m) || angPopup(m);
+    var m = lies(), p = gebPopup(m) || spuelPopup(m) || fernPopup(m) || waeschePopup(m) || (MIT_SONNE_POPUP || TEST === "sonne" ? sonnePopup(m) : null) || akkuPopup(m) || angPopup(m);
     if (!el) {
       el = document.createElement("div"); el.id = "popup";
       el.addEventListener("touchend", zu, false); el.addEventListener("click", zu, false);
