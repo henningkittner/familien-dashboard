@@ -1683,9 +1683,22 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     // Akku 9 %, 100 W Sonne – da darf nicht „jetzt“ stehen).
     var ueberW = Math.max(0, (d.pv || 0) - GRUNDLAST * 1000);
     if (stunden.length && stunden[0][0] === now.getHours()) ueberW = Math.min(ueberW, stunden[0][1] * 1000);
-    var jetztUeber = ueberW / 1000 * PROGRAMM_H, basis = akku + jetztUeber;
+    var jetztUeber = ueberW / 1000 * PROGRAMM_H, basis0 = akku + jetztUeber, basis = basis0;
+    // Henning 8.12.: was laufende Maschinen noch brauchen, steht den anderen nicht mehr zur Verfügung
+    var rest = {}, gg, S2;
+    for (gg = 0; gg < GERAETE.length; gg++) {
+      var kk = GERAETE[gg].k, anteil = null;
+      try {
+        if (kk === "spuel") { S2 = window.Spuel ? window.Spuel() : null; if (S2 && S2.laeuft && S2.zustand === "Run") anteil = S2.prozent != null ? S2.prozent / 100 : 0.5; }
+        else { S2 = window.Shelly ? window.Shelly(kk) : null; if (S2 && S2.laeuft && S2.start) anteil = Math.min(0.95, (Date.now() - S2.start) / (((DAUER_MIN || {})[kk] || 150) * 60000)); }
+      } catch (e) {}
+      if (anteil != null) rest[kk] = deckbar(GERAETE[gg].prog[GERAETE[gg].ring]) * Math.max(0.05, 1 - anteil);
+    }
+    function belegt(ohne) { var x = 0; for (var r in rest) if (r !== ohne) x += rest[r]; return x; }
+    var minus = 0;
     function status(kwh) {
-      var fuell = Math.min(1, basis / kwh), txt, ab = null, sum = akku, k;
+      basis = Math.max(0, basis0 - minus);
+      var fuell = Math.min(1, basis / kwh), txt, ab = null, sum = akku - minus, k;
       if (fuell >= 1) txt = "Jetzt genug Solarstrom";
       else {
         for (k = 0; k < stunden.length; k++) { sum += stunden[k][1]; if (sum >= kwh) { ab = Math.max(stunden[k][0], now.getHours() + 1); break; } }
@@ -1702,6 +1715,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var out = [];
     for (var g = 0; g < GERAETE.length; g++) {
       var G = GERAETE[g], progs = [];
+      minus = belegt(G.k);
       for (var p = 0; p < G.prog.length; p++) progs.push(status(deckbar(G.prog[p])));
       var r = progs[G.ring];
       out.push({ g: G, fuell: r.fuell, txt: r.txt, ok: r.ok, progs: progs, akku: akku, jetztUeber: jetztUeber, sonneRest: sonneRest, bedarf: deckbar(G.prog[G.ring]), basis: basis });
