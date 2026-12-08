@@ -176,14 +176,16 @@ function isoMs(s) {
   return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
 }
 
+// Echtzeit mehr als 1 Min VOR Plan = Fehlprognose der MVV (8.12.: Bus 16:04 stand als „in 5 min“ vor dem 15:54er) -> Planzeit
+function frueh(plan, echt) { return (plan && echt && echt < plan - 60000) ? plan : echt; }
 // Einheitliches Format: {linie, ziel, plan, echt, ausfall, steig, sbahn}
 function vonMvv(daten) {
   var ev = daten.stopEvents || [], raus = [];
   for (var i = 0; i < ev.length; i++) {
     var e = ev[i], t = e.transportation || {}, p = (e.location && e.location.properties) || {};
     raus.push({ linie: String(t.number || t.disassembledName || ""), ziel: (t.destination && t.destination.name) || "",
-      plan: isoMs(e.departureTimePlanned), echt: isoMs(e.departureTimeEstimated), ausfall: !!e.isCancelled,
-      steig: p.platform ? String(p.platform) : "", sbahn: !!(t.product && t.product.class === 1) });
+      plan: isoMs(e.departureTimePlanned), echt: frueh(isoMs(e.departureTimePlanned), isoMs(e.departureTimeEstimated)), ausfall: !!e.isCancelled,
+      steig: (/^\d+$/.test(p.platform) ? String(p.platform) : String((/\d+/.exec(p.platformName || p.plannedPlatformName || "") || [p.platform || ""])[0])), /* MVV seit 8.12.: S-Bahn platform="SEinw"/"SAusw", Gleis in platformName */ sbahn: !!(t.product && t.product.class === 1) });
   }
   return raus;
 }
@@ -622,7 +624,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var st = d.locations && d.locations[0] && d.locations[0].id, ev = d.stopEvents || [], liste = [];
       for (var i = 0; i < ev.length; i++) {
         var e = ev[i], t = e.transportation || {}, p = (e.location && e.location.properties) || {};
-        if (e.infos && e.infos.length) liste.push({ linie: String(t.number || ""), steig: p.platform ? String(p.platform) : "",
+        if (e.infos && e.infos.length) liste.push({ linie: String(t.number || ""), steig: (/^\d+$/.test(p.platform) ? String(p.platform) : String((/\d+/.exec(p.platformName || p.plannedPlatformName || "") || [p.platform || ""])[0])), /* MVV seit 8.12.: S-Bahn platform="SEinw"/"SAusw", Gleis in platformName */
           ziel: (t.destination && t.destination.name) || "", sbahn: !!(t.product && t.product.class === 1), infos: e.infos });
       }
       if (st) { proStation[st] = liste; sammeln(); }
@@ -3510,7 +3512,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #ue-strom { display: none; } /* Henning 8.12.: genug Strom → eigene Geräte-Kachel unter Termine */
   .kal-spalte { display: contents; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-spalte { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex: 1; flex: 1; min-width: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #raster .zeile + .zeile + .zeile + .zeile { display: none; } /* Henning 8.12.: mit Geräte-Kachel nur 3 Abfahrten, damit Termine Platz haben */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #raster .zeile + .zeile + .zeile + .zeile, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #raster .hinweis + .zeile + .zeile + .zeile { display: none; } /* Henning 8.12.: mit Geräte-Kachel nur 3 Abfahrten, damit Termine Platz haben */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; margin-top: 12px; background: #1b2433; border-radius: 14px; border-top: 3px solid #30d158; padding: 12px 10px 12px; cursor: pointer; }
   #ue-strom .ue-st-titel { font-size: 15px; color: #b9c4d6; margin: 0 6px 6px; }
   #ue-strom .ue-st-titel:before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #30d158; margin-right: 8px; vertical-align: 1px; }
