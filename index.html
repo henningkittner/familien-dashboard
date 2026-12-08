@@ -1629,13 +1629,13 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
      (Open-Meteo-Einstrahlung, mit den echten Tageswerten auf diese Anlage geeicht). */
   // Programme laut Mina (28.11.); Werte sind typische Herstellerangaben für volle Beladung (geschätzt, „ca.“).
   // Der Ring rechnet mit dem Programm „ring“ (Waschmaschine: 60 °C, damit es auch dafür sicher reicht).
-  var GERAETE = [
+  var GERAETE = [ // Henning 8.12.: Reihenfolge Waschmaschine, Trockner, Spülmaschine (überall)
     { n: "Waschmaschine", k: "wasch", verb: "waschen", modell: "Bosch Serie 4", ring: 1, spitze: "bis ca. 2.000 W beim Aufheizen",
       prog: [{ p: "Baumwolle 30 °C", kwh: 0.5, heiz: 0.25, heizW: 2000, dauer: "ca. 2 Std." }, { p: "Baumwolle 60 °C", kwh: 1.2, heiz: 0.9, heizW: 2000, dauer: "ca. 2½ Std." }] },
-    { n: "Spülmaschine", k: "spuel", verb: "spülen", modell: "Bosch SMI6ZCS16E", ring: 0, spitze: "2.000–2.400 W beim Aufheizen (Typenschild)",
-      prog: [{ p: "Eco 50 °C", kwh: 0.645, heiz: 0.55, heizW: 2200, dauer: "ca. 4 Std." }] },
     { n: "Trockner", k: "trock", verb: "trocknen", modell: "Siemens iQ700 (Wärmepumpe)", ring: 0, spitze: "ca. 600–800 W, gleichmäßig",
-      prog: [{ p: "Baumwolle Schranktrocken plus", kwh: 1.7, heiz: 1.7, heizW: 700, dauer: "ca. 3½ Std." }] }
+      prog: [{ p: "Baumwolle Schranktrocken plus", kwh: 1.7, heiz: 1.7, heizW: 700, dauer: "ca. 3½ Std." }] },
+    { n: "Spülmaschine", k: "spuel", verb: "spülen", modell: "Bosch SMI6ZCS16E", ring: 0, spitze: "2.000–2.400 W beim Aufheizen (Typenschild)",
+      prog: [{ p: "Eco 50 °C", kwh: 0.645, heiz: 0.55, heizW: 2200, dauer: "ca. 4 Std." }] }
   ];
   var GERAET_OFFEN = -1;
   // Die Solarbank gibt höchstens 800 W ins Haus (Mina 28.11.), davon braucht die Grundlast ca. 200 W.
