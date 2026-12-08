@@ -1590,17 +1590,20 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var quelle = g === "spuel" ? window.SpuelLaeufe : window.ShellyLaeufe && window.ShellyLaeufe(g);
       if (!meine.length) { s += '<text x="' + (L + 12) + '" y="' + (yy + 16) + '" font-size="14" fill="#5a667a">' + reihen[r][0] + " – heute nicht gelaufen" + (quelle ? "" : g === "spuel" ? " (Home Connect fehlt)" : " (Shelly nicht eingerichtet)") + "</text>"; continue; }
       for (i = 0; i < meine.length; i++) {
-        var M = meine[i], xa = x(M.a), xb = Math.max(xa + 6, x(M.b));
+        var links, M = meine[i], xa = x(M.a), xb = Math.max(xa + 6, x(M.b));
         s += '<rect x="' + xa.toFixed(1) + '" y="' + yy + '" width="' + (xb - xa).toFixed(1) + '" height="' + ZH + '" rx="6" fill="' + M.farbe + '"/>';
         if (i !== meine.length - 1) continue; // Text nur beim letzten Lauf des Tages
         // Text dort, wo mehr Platz ist; reicht er nicht, fallen Teile weg (erst Sonne, dann Programm, dann Name)
         var zeit = hhmm(M.start) + "–" + (M.laeuft ? "läuft" : hhmm(M.ende)), kw = M.kwh != null ? " · " + (M.geschaetzt ? "ca. " : "") + kwhT(M.kwh) : "",
           so = M.sonne != null ? " · " + M.sonne + " % Sonne" : "", pr = M.prog ? M.prog + " · " : "", nm = reihen[r][0];
+        // Henning 8.12.: Text ganz links wie bei „heute nicht gelaufen“, wenn vor dem ersten Lauf Platz ist
+        var vorne = x(meine[0].a) - 10 - (L + 12);
         var platzR = W - R - (xb + 10), platzL = xa - 10 - (i ? Math.max(x(meine[i - 1].a) + 6, x(meine[i - 1].b)) + 10 : L), // Henning 8.12.: nicht über frühere Läufe schreiben
           rechts = platzR >= platzL, platz = Math.max(platzR, platzL);
         var wahl = [[nm, pr + zeit + kw + so], [nm, zeit + kw + so], [nm, pr + zeit + kw], [nm, zeit + kw], ["", zeit + kw], ["", zeit]], w0;
+        if (7.8 * (wahl[3][0].length + 1 + wahl[3][1].length) <= vorne) { platz = vorne; links = true; } else links = false;
         for (w0 = 0; w0 < wahl.length - 1; w0++) if (7.8 * (wahl[w0][0].length + 1 + wahl[w0][1].length) <= platz) break;
-        s += '<text x="' + (rechts ? xb + 10 : xa - 10).toFixed(1) + '" y="' + (yy + 16) + '" font-size="15" fill="#e8edf5" text-anchor="' + (rechts ? "start" : "end") + '">' + (wahl[w0][0] ? '<tspan font-weight="600" fill="' + M.farbe + '">' + wahl[w0][0] + "</tspan> " : "") + esc(wahl[w0][1]) + "</text>";
+        s += '<text x="' + (links ? L + 12 : rechts ? xb + 10 : xa - 10).toFixed(1) + '" y="' + (yy + 16) + '" font-size="15" fill="#e8edf5" text-anchor="' + (links || rechts ? "start" : "end") + '">' + (wahl[w0][0] ? '<tspan font-weight="600" fill="' + M.farbe + '">' + wahl[w0][0] + "</tspan> " : "") + esc(wahl[w0][1]) + "</text>";
       }
     }
     return s + "</svg>";
