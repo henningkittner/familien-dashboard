@@ -3486,7 +3486,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .kal-spalte { display: contents; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-spalte { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex: 1; flex: 1; min-width: 0; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #raster .zeile + .zeile + .zeile + .zeile { display: none; } /* Henning 8.12.: mit Geräte-Kachel nur 3 Abfahrten, damit Termine Platz haben */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; margin-top: 12px; background: #1b2433; border-radius: 14px; border-top: 3px solid #30d158; padding: 10px 10px 12px; cursor: pointer; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; margin-top: 12px; background: #1b2433; border-radius: 14px; border-top: 3px solid #30d158; padding: 12px 10px 12px; cursor: pointer; }
   #ue-strom .ue-st-titel { font-size: 15px; color: #b9c4d6; margin: 0 6px 6px; }
   #ue-strom .ue-st-titel:before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #30d158; margin-right: 8px; vertical-align: 1px; }
   #ue-strom .ue-st-ringe { display: -webkit-flex; display: flex; text-align: center; }
@@ -3809,7 +3809,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       for (var i = 0; i < sg.st.length; i++) { var g = sg.st[i]; // gleiche Darstellung wie sperr.js geraete()
         h += '<div class="sp-g' + (g.ok ? " sp-g-ok" : "") + '">' + sg.ring(g, 70) + "<div" + (g.laeuft ? ' style="color:#30d158"' : "") + ">" + g.g.n + "</div>" + (g.laeuft || g.fertig || g.hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:110px;margin:0 auto;line-height:1.25;color:' + (g.hcFehler ? "#ff8a80" : "#64b5f6") + '">' + g.txt + "</div>" : "") + "</div>"; }
     }
-    if (h) h = '<div class="ue-st-titel">Jetzt genug Solarstrom</div><div class="ue-st-ringe">' + h + "</div>"; // Henning 8.12.: eigene Kachel
+    if (h) h = '<div class="ue-st-ringe">' + h + "</div>"; // Henning 8.12.: eigene Kachel, ohne Überschrift
     if (el.innerHTML !== h) { el.innerHTML = h; setTimeout(kalKuerzen, 50); }
     var an = /\bue-strom\b/.test(document.body.className);
     if (!!h !== an) { document.body.className = h ? document.body.className + " ue-strom" : document.body.className.replace(/\s*ue-strom/g, ""); if (window.Einpassen) window.Einpassen(); setTimeout(kalKuerzen, 50); }
