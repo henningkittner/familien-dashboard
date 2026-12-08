@@ -785,6 +785,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (!html) html = '<div class="kal-leer">Keine Termine in den nächsten Tagen</div>';
     if (rest) html += '<div class="kal-mehr">+ ' + rest + " weitere" + (fokus ? "" : " · antippen") + "</div>";
     el.innerHTML = html;
+    // Henning 8.12.: Stand des letzten Abrufs in der Überschrift (wie Schul-Kachel)
+    var titel = el.parentNode && el.parentNode.querySelector(".kal-titel");
+    if (titel && d.zeit) {
+      var sp = titel.querySelector(".vp-abruf"), z = new Date(d.zeit), alt = jetzt - d.zeit > 6 * 3600000;
+      if (!sp) { sp = document.createElement("span"); titel.appendChild(sp); }
+      sp.className = "vp-abruf" + (alt ? " vp-alt" : "");
+      sp.textContent = "Stand " + (tagBeginn(d.zeit) === heute ? "" : WT[z.getDay()] + " ") + zwei(z.getHours()) + ":" + zwei(z.getMinutes());
+    }
   }
   function uebernehmen() {
     try {
