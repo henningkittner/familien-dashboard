@@ -2725,7 +2725,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (ok.length) {
       var gs = window.GeraeteSatz(s.st); // Henning 8.12.: auch sagen, wann die anderen Geräte so weit sind
       b = s.ring(ok[0], 58) + '<div><div class="sp-gross">Jetzt ' + esc(gs.verben) + '</div><div class="sp-kl">Genug Strom für ' + esc(gs.namen) +
-        (s.soc != null ? " · Akku " + Math.round(s.soc) + " %" : "") + (gs.rest.length ? "<br>" + esc(gs.rest.join(" · ")) : "") + "</div></div>";
+        (s.soc != null ? " · Akku " + Math.round(s.soc) + " %" : "") + "</div></div>";
     }
     $("sp-banner").style.display = b ? "" : "none";
     setze("sp-banner", b);
@@ -4881,8 +4881,10 @@ window.MIT_ANGEBOTE = true;
     trock: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="24" cy="28" r="9"/><path d="M21 24c2 2-2 4 0 6M27 24c2 2-2 4 0 6"/>'
   };
   function karte(p) {
-    return '<div class="pp-karte" style="border-top-color:' + p.farbe + ';--pp:' + p.farbe + '"><div class="pp-x">×</div><svg viewBox="0 0 48 48" width="76" height="76" fill="none" color="' + p.farbe + '" stroke="' + p.farbe +
-      '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + SVG[p.icon] + '</svg><div class="pp-t" style="color:' + p.farbe + '">' + p.titel +
+    var ic = p.icons || [p.icon], svg = ""; // Henning 8.12.: mehrere Geräte bereit → alle Icons nebeneinander
+    for (var n = 0; n < ic.length; n++) svg += '<svg viewBox="0 0 48 48" width="76" height="76"' + (n ? ' style="margin-left:14px"' : "") + ' fill="none" color="' + p.farbe + '" stroke="' + p.farbe +
+      '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + SVG[ic[n]] + "</svg>";
+    return '<div class="pp-karte" style="border-top-color:' + p.farbe + ';--pp:' + p.farbe + '"><div class="pp-x">×</div>' + (ic.length > 1 ? '<div style="display:-webkit-flex;display:flex;-webkit-justify-content:center;justify-content:center">' + svg + "</div>" : svg) + '<div class="pp-t" style="color:' + p.farbe + '">' + p.titel +
       '</div><div class="pp-h">' + p.haupt + '</div><div class="pp-s">' + p.zusatz + "</div>" + (p.knoepfe ? '<div class="pp-ks">' + p.knoepfe + '</div><div class="pp-hint" id="pp-meld">Daneben tippen zum Schließen</div>' : '<div class="pp-hint">Antippen zum Schließen</div>') + "</div>";
   }
   function spuelPopup(m) {
@@ -4964,12 +4966,13 @@ window.MIT_ANGEBOTE = true;
     var ks = [];
     for (i = 0; i < neu.length; i++) ks.push(neu[i].g.k);
     // Henning 8.12.: alle Geräte nennen, die genug Strom haben, und wann die übrigen so weit sind
-    var gs = window.GeraeteSatz && TEST !== "sonne" ? window.GeraeteSatz(sg.st, " oder ") : { verben: ok[0].g.verb, namen: ok[0].g.n, rest: ["Trockner ab ca. 14 Uhr"] };
+    var gs = window.GeraeteSatz && TEST !== "sonne" ? window.GeraeteSatz(sg.st, " oder ") : { verben: ok[0].g.verb, namen: ok[0].g.n, ok: ok };
     var haupt = "Jetzt " + gs.verben;
     var z = [];
     if (sg.soc != null) z.push("Akku " + Math.round(sg.soc) + " %");
     if (sg.pv != null && sg.pv > 30) z.push("Sonne " + (Math.round(sg.pv / 10) * 10).toLocaleString("de-DE") + " W");
-    return { id: "sonne", ks: ks, icon: neu[0].g.k, farbe: "#ffd60a", titel: "Genug Sonne", haupt: haupt, zusatz: esc("Genug Strom für " + gs.namen.replace(" oder ", " & ")) + (gs.rest.length ? "<br>" + esc(gs.rest.join("\n")).replace(/\n/g, "<br>") : "") + (z.length ? "<br>" + z.join(" · ") : "") };
+    var icons = []; for (i = 0; i < gs.ok.length; i++) icons.push(gs.ok[i].g.k);
+    return { id: "sonne", ks: ks, icon: neu[0].g.k, icons: icons, farbe: "#ffd60a", titel: "Genug Sonne", haupt: haupt, zusatz: esc("Genug Strom für " + gs.namen.replace(" oder ", " & ")) + (z.length ? "<br>" + z.join(" · ") : "") };
   }
   function akkuPopup(m) {
     var sg = window.SolarGeraete ? window.SolarGeraete() : null, soc = sg && sg.soc;
