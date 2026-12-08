@@ -2581,7 +2581,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .sp-g-ok { color: #30d158; }
   #sp-geraete .sp-g { width: 118px; margin: 0 2px; text-align: center; } /* Henning 8.12.: gleich breite Spalten, Laufzeit-Text verschiebt die Ringe nicht */
   #sp-banner { margin: 24px auto 0; width: 720px; background: -webkit-linear-gradient(left, rgba(48,209,88,.25), rgba(48,209,88,.08)); background: linear-gradient(90deg, rgba(48,209,88,.25), rgba(48,209,88,.08)); border: 1px solid rgba(48,209,88,.6); border-radius: 20px; padding: 10px 22px; text-align: left; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-  #sp-banner svg { margin-right: 18px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  #sp-banner .sp-bringe { display: -webkit-flex; display: flex; margin-right: 18px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  #sp-banner .sp-bringe svg { margin-right: 8px; }
+  #sp-banner .sp-bringe svg:last-child { margin-right: 0; }
   #sp-banner .sp-gross { font-size: 32px; font-weight: 300; color: #fff; }
   #sp-banner .sp-kl { font-size: 16px; color: #a9e9bd; }
   #sp-kach { display: -webkit-flex; display: flex; margin-top: 24px; text-align: left; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; }
@@ -2811,8 +2813,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var b = "";
     if (ok.length) {
       var gs = window.GeraeteSatz(s.st); // Henning 8.12.: auch sagen, wann die anderen Geräte so weit sind
-      b = s.ring(ok[0], 58) + '<div><div class="sp-gross">Jetzt genug Solarstrom für ' + esc(gs.namen) + '</div>' +
-        (s.soc != null ? '<div class="sp-kl">Akku ' + Math.round(s.soc) + " %</div>" : "") + "</div>";
+      var rg = ""; // Henning 8.12.: Ringe aller passenden Geräte im Banner
+      for (var j = 0; j < gs.ok.length; j++) rg += s.ring(gs.ok[j], 58);
+      b = '<div class="sp-bringe">' + rg + '</div><div><div class="sp-gross">Jetzt genug Solarstrom</div>' +
+        '<div class="sp-kl">für ' + esc(gs.namen) + (s.soc != null ? " · Akku " + Math.round(s.soc) + " %" : "") + "</div></div>";
     }
     $("sp-banner").style.display = b ? "" : "none";
     setze("sp-banner", b);
