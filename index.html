@@ -3478,11 +3478,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-bereich { position: relative; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
   #ue-strom { display: none; } /* Henning 8.12.: genug Strom → Geräte-Ringe unten in der Termine-Kachel */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #kalender { bottom: 124px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #kalender { bottom: 124px; } /* Ersatzwert, startseite.js setzt die echte Höhe */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #raster .zeile + .zeile + .zeile + .zeile { display: none; } /* Henning 8.12.: mit Strom-Streifen nur 3 Abfahrten, damit Termine Platz haben */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: block; position: absolute; left: 10px; right: 10px; bottom: 10px; height: 106px; background: rgba(48,209,88,.12); border-radius: 12px; padding: 13px 8px 0; box-sizing: border-box; text-align: center; } /* Henning 8.12.: Ringe groß, Text darunter */
-  #ue-strom .us-rr { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; } #ue-strom .us-r { margin: 0 10px; } #ue-strom .us-r svg { display: block; }
-  #ue-strom .us-h { font-size: 16px; color: #30d158; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; position: absolute; left: 10px; right: 10px; bottom: 12px; text-align: center; } /* Henning 8.12.: exakt wie die Geräte oben rechts im Sperrbildschirm */
+  #ue-strom .sp-g { white-space: nowrap; }
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
   /* Mina 29.11.: doch einzeilig, dafür kleinere Schrift und breitere Kachel */
   body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { font-size: 14px; padding: 2px 0; }
@@ -3798,11 +3797,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var sg = null; try { sg = window.SolarGeraete ? window.SolarGeraete() : null; } catch (e) {}
     var gs = sg && window.GeraeteSatz ? window.GeraeteSatz(sg.st) : null, h = "";
     if (gs && gs.ok.length) {
-      h = '<div class="us-rr">';
-      for (var i = 0; i < sg.st.length; i++) h += '<div class="us-r">' + sg.ring(sg.st[i], 64) + "</div>";
-      h += '</div><div class="us-h">Jetzt ' + gs.verben + "</div>";
+      for (var i = 0; i < sg.st.length; i++) { var g = sg.st[i]; // gleiche Darstellung wie sperr.js geraete()
+        h += '<div class="sp-g' + (g.ok ? " sp-g-ok" : "") + '">' + sg.ring(g, 70) + "<div" + (g.laeuft ? ' style="color:#30d158"' : "") + ">" + g.g.n + "</div>" + (g.laeuft || g.fertig || g.hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:110px;margin:0 auto;line-height:1.25;color:' + (g.hcFehler ? "#ff8a80" : "#64b5f6") + '">' + g.txt + "</div>" : "") + "</div>"; }
     }
     if (el.innerHTML !== h) el.innerHTML = h;
+    var kal = document.getElementById("kalender"); // Termine enden über dem Banner (Höhe hängt vom Text ab)
+    if (kal) { var unten = h && el.offsetHeight ? (el.offsetHeight + 20) + "px" : ""; if (kal.style.bottom !== unten) { kal.style.bottom = unten; setTimeout(kalKuerzen, 50); } }
     var an = /\bue-strom\b/.test(document.body.className);
     if (!!h !== an) { document.body.className = h ? document.body.className + " ue-strom" : document.body.className.replace(/\s*ue-strom/g, ""); if (window.Einpassen) window.Einpassen(); setTimeout(kalKuerzen, 50); }
   }
