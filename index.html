@@ -1814,7 +1814,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   // Henning 8.12.: Meldung unterscheiden – welche Geräte jetzt genug Strom haben, und wann die anderen so weit sind.
   // Liefert { ok: [Gerät…], verben: "spülen & waschen", namen: "Spülmaschine & Waschmaschine", rest: ["Trockner ab ca. 14 Uhr", …] }
-  function und(l, w) { return l.length > 1 ? l.slice(0, -1).join(", ") + (w || " & ") + l[l.length - 1] : l[0] || ""; }
+  function und(l, w) { return l.length > 1 ? l.slice(0, -1).join(", ") + (w || " oder ") + l[l.length - 1] : l[0] || ""; }
   function geraeteSatz(st, w) {
     var ok = [], v = [], n = [], rest = [];
     for (var i = 0; st && i < st.length; i++) {
@@ -4996,7 +4996,7 @@ window.MIT_ANGEBOTE = true;
     if (sg.soc != null) z.push("Akku " + Math.round(sg.soc) + " %");
     if (sg.pv != null && sg.pv > 30) z.push("Sonne " + (Math.round(sg.pv / 10) * 10).toLocaleString("de-DE") + " W");
     var icons = []; for (i = 0; i < gs.ok.length; i++) icons.push(gs.ok[i].g.k);
-    return { id: "sonne", ks: ks, icon: neu[0].g.k, icons: icons, farbe: "#ffd60a", titel: "Genug Sonne", haupt: haupt, zusatz: esc("Genug Strom für " + gs.namen.replace(" oder ", " & ")) + (z.length ? "<br>" + z.join(" · ") : "") };
+    return { id: "sonne", ks: ks, icon: neu[0].g.k, icons: icons, farbe: "#ffd60a", titel: "Genug Sonne", haupt: haupt, zusatz: esc("Genug Strom für " + gs.namen) + (z.length ? "<br>" + z.join(" · ") : "") };
   }
   function akkuPopup(m) {
     var sg = window.SolarGeraete ? window.SolarGeraete() : null, soc = sg && sg.soc;
