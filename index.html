@@ -1704,7 +1704,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var kk = GERAETE[gg].k, anteil = null;
       try {
         if (kk === "spuel") { S2 = window.Spuel ? window.Spuel() : null; if (S2 && S2.laeuft && S2.zustand === "Run") anteil = S2.prozent != null ? S2.prozent / 100 : 0.5; }
-        else { S2 = window.Shelly ? window.Shelly(kk) : null; if (S2 && S2.laeuft && S2.start) anteil = Math.min(0.95, (Date.now() - S2.start) / (((DAUER_MIN || {})[kk] || 150) * 60000)); }
+        else { S2 = window.Shelly ? window.Shelly(kk) : null; if (S2 && S2.laeuft && S2.start) anteil = Math.min(0.95, (Date.now() - S2.start) / (dauerMin(kk) * 60000)); }
       } catch (e) {}
       if (anteil != null) rest[kk] = deckbar(GERAETE[gg].prog[GERAETE[gg].ring]) * Math.max(0.05, 1 - anteil);
     }
@@ -1763,6 +1763,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   // Waschmaschine und Trockner live über Shelly-Stecker (shelly.js, Henning 7.12.): läuft → Ring füllt sich über die
   // übliche Programmdauer, Text „Solarstrom …“; danach 3 Std „Fertig um HH:MM“. Stecker aus → Hinweis.
   var DAUER_MIN = { wasch: 150, trock: 210 };
+  function dauerMin(k) { var d = window.ShellyDauer ? window.ShellyDauer(k, DAUER_MIN[k]) : null; return d && d.min > 0 ? d.min : DAUER_MIN[k]; } // gelernt (shelly.js), Henning 9.12.
   function mitShelly(out) {
     for (var i = 0; i < out.length; i++) {
       var o = out[i], k = o.g.k; if (k !== "wasch" && k !== "trock") continue;
@@ -1771,11 +1772,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       if (S.laeuft) {
         var sonne = o.leer || o.akku == null ? null : o.fuell; // Anteil, den Akku + Sonne decken (wie bei der Spülmaschine)
         o.laeuft = true; o.ok = false;
-        o.fuell = Math.max(0.03, Math.min(0.95, (Date.now() - S.start) / (DAUER_MIN[k] * 60000)));
+        o.fuell = Math.max(0.03, Math.min(0.95, (Date.now() - S.start) / (dauerMin(k) * 60000)));
         // Henning 8.12.: Grün schließt an Blau an = so weit tragen Akku/Sonne den Rest (wie Spülmaschine, PR #208)
         o.gruen = sonne == null ? null : Math.min(1, o.fuell + sonne * (1 - o.fuell));
         o.txt = "Läuft"; // Henning 8.12.: „Läuft seit HH:MM“ überall raus
-        if (o.gruen != null) { var ende = S.start + DAUER_MIN[k] * 60000, anteil = sonne;
+        if (o.gruen != null) { var ende = S.start + dauerMin(k) * 60000, anteil = sonne;
           o.txt = anteil >= 0.99 ? "Solarstrom" : anteil <= 0.01 ? "Strom aus Netz" : "Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now())); }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig um " + hhmm(S.ende) + " ✓"; }
       else if (S.wartet) { o.wartet = S.wartet; o.txt = "Wartet auf Sonne · spätestens " + (new Date(S.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(S.wartet.spaet); }
@@ -2409,13 +2410,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         else { l.hoch = jetzt; l.hochWh = v.wh; }
       } else { delete l.hoch; delete l.hochWh; }
     } else {
+      // Henning 9.12.: Stromkurve mitschreiben (Minute seit Start, Watt), um später das Programm zu erkennen
+      l.prof = l.prof || []; var mi = Math.round((jetzt - l.start) / 60000);
+      if (!l.prof.length || l.prof[l.prof.length - 1][0] < mi) { l.prof.push([mi, Math.round(w)]); if (l.prof.length > 400) l.prof.shift(); }
       if (w >= R.aus) l.unter = 0;
       else if (!l.unter) l.unter = jetzt;
       else if (jetzt - l.unter >= R.ausMin * 60000) { // fertig
         var ende = l.unter, kwh = l.startWh != null && v.wh != null && v.wh >= l.startWh ? Math.round((v.wh - l.startWh) / 10) / 100 : null;
         if (ende - l.start >= 10 * 60000) {
-          var lf = lies(LAEUFE) || {}; lf[k] = lf[k] || []; lf[k].push({ start: l.start, ende: ende, kwh: kwh });
+          var lf = lies(LAEUFE) || {}; lf[k] = lf[k] || []; lf[k].push({ start: l.start, ende: ende, kwh: kwh, prof: l.prof || [] });
           while (lf[k].length > 60) lf[k].shift();
+          for (var q = 0; q < lf[k].length - 20; q++) delete lf[k][q].prof; // Kurven nur von den letzten 20 Läufen (Speicher)
           schreib(LAEUFE, lf);
           var f = lies(ENDE) || {}; f[k] = { zeit: ende, kwh: kwh, start: l.start }; schreib(ENDE, f);
         }
@@ -2505,6 +2510,29 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       }
     }
   }
+  /* Henning 9.12.: Ring war halb voll, als die Maschine fertig war (feste 150 Min). Jetzt lernt das Dashboard die Dauer:
+     nach 15 Min wird die bisherige Stromkurve mit früheren Läufen verglichen (gleiches Programm = ähnliche Heizphase
+     am Anfang), der ähnlichste Lauf gibt die Dauer vor. Ohne passende Kurve: Mittelwert (Median) der letzten Läufe. */
+  function wattBei(prof, m) { // Watt zur Minute m (letzter Wert davor)
+    var w = null; for (var i = 0; i < prof.length && prof[i][0] <= m; i++) w = prof[i][1]; return w;
+  }
+  window.ShellyDauer = function (k, std) {
+    var alle = ((lies(LAEUFE) || {})[k] || []).filter(function (r) { return r.ende - r.start >= 10 * 60000; });
+    var l = (lies(LAUF) || {})[k] || {}, jetzt = Date.now(), seit = l.start ? (jetzt - l.start) / 60000 : 0, best = null, i, m;
+    if (l.start && l.prof && seit >= 15) {
+      var bis = Math.min(60, Math.floor(seit));
+      for (i = 0; i < alle.length; i++) {
+        var r = alle[i], d = (r.ende - r.start) / 60000; if (!r.prof || r.prof.length < 5 || d < seit - 5) continue;
+        var sum = 0, n = 0;
+        for (m = 1; m <= bis; m++) { var a = wattBei(l.prof, m), b = wattBei(r.prof, m); if (a == null || b == null) continue; sum += Math.abs(a - b); n++; }
+        if (n >= 10 && (!best || sum / n < best.ab)) best = { ab: sum / n, min: d, lauf: r };
+      }
+      if (best && best.ab <= 250) return { min: best.min, quelle: "wie am " + new Date(best.lauf.start).getDate() + "." + (new Date(best.lauf.start).getMonth() + 1) + "." };
+    }
+    if (alle.length >= 2) { var ds = alle.slice(-10).map(function (r) { return (r.ende - r.start) / 60000; }).sort(function (a, b) { return a - b; });
+      return { min: ds[Math.floor(ds.length / 2)], quelle: "Mittel der letzten Läufe" }; }
+    return { min: std, quelle: "Schätzwert" };
+  };
   window.ShellyFertig = function () { return lies(ENDE) || {}; };
   window.ShellyNeu = abfragen;
   stand = lies(STAND);
