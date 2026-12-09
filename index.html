@@ -4963,6 +4963,13 @@ window.MIT_ANGEBOTE = true;
   #sp-kach > #sp-schule { background: -webkit-linear-gradient(top, rgba(175,120,255,.13), rgba(175,120,255,.04)) #0b0f16; background: linear-gradient(180deg, rgba(175,120,255,.13), rgba(175,120,255,.04)) #0b0f16; }
   #sp-rechts > #sp-termine { background: -webkit-linear-gradient(top, rgba(48,209,88,.11), rgba(48,209,88,.035)) #0b0f16; background: linear-gradient(180deg, rgba(48,209,88,.11), rgba(48,209,88,.035)) #0b0f16; }
   .sp-sp { background: -webkit-linear-gradient(top, rgba(10,132,255,.13), rgba(10,132,255,.04)) #0b0f16; background: linear-gradient(180deg, rgba(10,132,255,.13), rgba(10,132,255,.04)) #0b0f16; }
+  /* Henning 9.12.: Wetter und Maschinen oben auch als farbige Kacheln */
+  #sp-reihe { -webkit-align-items: stretch !important; align-items: stretch !important; } #sp-reihe > #sp-wetter, #sp-reihe > #sp-geraete { -webkit-align-self: stretch; align-self: stretch; }
+  #sp-reihe > #sp-trenn { width: 34px; background: none; margin: 0; }
+  #sp-reihe > #sp-wetter, #sp-reihe > #sp-geraete { border-radius: 16px; padding: 16px 18px 14px; box-sizing: border-box; -webkit-align-content: center; align-content: center; -webkit-align-items: center; align-items: center; }
+  #sp-reihe > #sp-wetter { background: -webkit-linear-gradient(top, rgba(100,210,255,.15), rgba(100,210,255,.045)) #0b0f16; background: linear-gradient(180deg, rgba(100,210,255,.15), rgba(100,210,255,.045)) #0b0f16; border-top: 3px solid #64d2ff; }
+  #sp-reihe > #sp-geraete { background: -webkit-linear-gradient(top, rgba(255,90,160,.13), rgba(255,90,160,.04)) #0b0f16; background: linear-gradient(180deg, rgba(255,90,160,.13), rgba(255,90,160,.04)) #0b0f16; border-top: 3px solid #ff5aa0; }
+  #sp-reihe > #sp-geraete { -webkit-flex: .8 1 36px; flex: .8 1 36px; } #sp-reihe > #sp-wetter { -webkit-flex: 1 1 0; flex: 1 1 0; } /* gleiche Spalten wie Schule/Termine */
 </style><script>
 /* Icons im Stil „HomeBoard“ (Mina 30.11., Entwurf B): dünne Linien mit Farbverlauf auf dunklen Glaskacheln.
    Home: kleine Icon-Reihe oben statt Akku/Wetter. Sperrbildschirm: Kacheln unten (sperr.js nutzt NavIcons). ES5. */
