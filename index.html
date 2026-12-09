@@ -137,8 +137,8 @@ var CONFIG = {
   karten: [
     // Busse: Haltestelle Unterhaching, Goerdelerstraße.
     // Steig 2 = Richtung Bahnhof Unterhaching (217 nach "Unterhaching (S)", 220 über Bahnhof nach Winning/Brunnthal).
-    { titel: "Bus 220 → Giesing", unter: "ab Goerdelerstraße, Steig 1", quelle: "mvv",
-      station: "de:09184:2374", linien: ["220"], steig: "1" },
+    { titel: "Bus 220 → Giesing · 217 → Neuperlach Süd", unter: "ab Goerdelerstraße, Steig 1", quelle: "mvv",
+      station: "de:09184:2374", linien: ["220", "217"], steig: "1" }, // 217 Neuperlach Süd dazu (Henning 9.12.)
     { titel: "Bus 217 → Bahnhof", unter: "ab Goerdelerstraße · morgens auch 220V", quelle: "mvv",
       station: "de:09184:2374", linien: ["217", "220V"], ziel: /Unterhaching \(S\)/ },
     // S3: S-Bahnhof Unterhaching, Gleis 2 = Holzkirchen, Gleis 1 = Mammendorf.
@@ -3012,7 +3012,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       }
       if (!z) z = '<div class="sp-z sp-gr">keine Abfahrten</div>';
       var s = k && k.linien[0].charAt(0) === "S";
-      h += '<div class="sp-sp"><div class="sp-kopf">' + schild(i === 1 ? "217 · 220V" : s ? "S3" : "220", s) + SPALTEN[i][1] + "</div>" + z + "</div>";
+      h += '<div class="sp-sp"><div class="sp-kopf">' + schild(i === 1 ? "217 · 220V" : s ? "S3" : "220 · 217", s) + SPALTEN[i][1] + "</div>" + z + "</div>";
     }
     return '<div id="sp-tafel">' + h + "</div>";
   }
@@ -3633,7 +3633,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
    Ergänzt nur Elemente (ue-…), die Detailansichten bleiben unverändert. ES5. */
 (function () {
   var KOPF = [
-    { linie: "220", s: false, ziel: "Giesing", ort: "Goerdelerstr. · Steig 1" },
+    { linie: "220 · 217", s: false, ziel: "Giesing", ort: "Goerdelerstr. · Steig 1" },
     { linie: "217 · 220V", s: false, ziel: "Bahnhof", ort: "Goerdelerstr. · Steig 2" },
     { linie: "S3", s: true, ziel: "Holzkirchen", ort: "Unterhaching · Gleis 2" },
     { linie: "S3", s: true, ziel: "Mammendorf", ort: "Unterhaching · Gleis 1" }
