@@ -3650,29 +3650,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   };
 
 
-  /* Feste Verbindungen rot umranden (Mina 29.11.): Kinder Bus 07:11 Steig 2 + die S3 Richtung Holzkirchen, die sie damit erreichen;
-     Mina Bus 07:24 Steig 1 und S3 Richtung Mammendorf 07:37. Gilt in Übersicht und Detailansicht. */
-  var MARKE = { kinderBus: "07:11", minaBus: "07:24", minaBahn: "07:37" }, FAHRT_UMSTIEG_MIN = 7; // Goerdelerstr. → Bahnhof + Umsteigen (angenommen)
-  var kinderAnkunft = null;
-  function heuteUm(hm) { var d = new Date(), p = hm.split(":"); d.setHours(+p[0], +p[1], 0, 0); return d.getTime(); }
+  /* Feste Verbindungen umranden (Mina 29.11.): Kinder Bus 07:11 Steig 2 + S3 Richtung Holzkirchen 07:24;
+     Mina Bus 07:24 Steig 1 und S3 Richtung Mammendorf 07:37. Gilt in Übersicht, Detailansicht und Sperrbildschirm.
+     Henning 9.12.: S3 Holzkirchen fest nach Planzeit 07:24 (vorher aus Busankunft berechnet, dabei wurde eine verspätete 07:04 markiert). */
+  var MARKE = { kinderBus: "07:11", kinderBahn: "07:24", minaBus: "07:24", minaBahn: "07:37" };
   var altFiltere = filtere;
   filtere = function (k, liste) { // ganze Liste merken (Sperrbildschirm braucht auch spätere feste Abfahrten)
     var max = CONFIG.maxZeilen; CONFIG.maxZeilen = 30;
     var z = altFiltere(k, liste), i, bus = k.linien[0].charAt(0) !== "S";
     CONFIG.maxZeilen = max;
-    for (i = 0; i < z.length; i++) z[i].marke = false;
-    if (bus && k.ziel) { // Richtung Bahnhof (Steig 2)
-      for (i = 0; i < z.length; i++) if (hhmm(new Date(z[i].plan)) === MARKE.kinderBus) { z[i].marke = true; kinderAnkunft = (z[i].echt || z[i].plan) + FAHRT_UMSTIEG_MIN * 60000; }
-    } else if (bus) {
-      for (i = 0; i < z.length; i++) if (hhmm(new Date(z[i].plan)) === MARKE.minaBus) z[i].marke = true;
-    } else if (k.steig === "1") {
-      for (i = 0; i < z.length; i++) if (hhmm(new Date(z[i].plan)) === MARKE.minaBahn) z[i].marke = true;
-    } else if (k.steig === "2") {
-      var ab = kinderAnkunft && Math.abs(kinderAnkunft - heuteUm(MARKE.kinderBus)) < 3600000 ? kinderAnkunft : heuteUm(MARKE.kinderBus) + FAHRT_UMSTIEG_MIN * 60000;
-      if (Date.now() < ab + 30 * 60000) {
-        for (i = 0; i < z.length; i++) if (!z[i].ausfall && (z[i].echt || z[i].plan) >= ab && (z[i].echt || z[i].plan) < ab + 25 * 60000) { z[i].marke = true; break; }
-      }
-    }
+    var zeit = bus && k.ziel ? MARKE.kinderBus : bus ? MARKE.minaBus : k.steig === "1" ? MARKE.minaBahn : k.steig === "2" ? MARKE.kinderBahn : null;
+    for (i = 0; i < z.length; i++) z[i].marke = !!zeit && hhmm(new Date(z[i].plan)) === zeit;
     var nr = CONFIG.karten.indexOf(k); if (nr >= 0) (window.UeAbf = window.UeAbf || [])[nr] = z;
     return z.slice(0, max);
   };
