@@ -4952,6 +4952,17 @@ window.MIT_ANGEBOTE = true;
   .sp-ik-t { font-size: 16px; font-weight: 500; color: #fff; }
   .sp-ik-u { font-size: 12.5px; color: #9aa6ba; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sp-ik-ok { box-shadow: inset 0 0 0 2px #30d158; } .sp-ik-ok .sp-ik-u { color: #30d158; }
+  /* Henning 9.12.: Sperr-Kacheln dezent farbig hinterlegt */
+  .sp-ik[data-ziel="home"] { background: -webkit-linear-gradient(top, rgba(142,160,190,.22), rgba(142,160,190,.07)); background: linear-gradient(180deg, rgba(142,160,190,.22), rgba(142,160,190,.07)); border-color: rgba(142,160,190,.30); }
+  .sp-ik[data-ziel="abf"] { background: -webkit-linear-gradient(top, rgba(10,132,255,.22), rgba(10,132,255,.07)); background: linear-gradient(180deg, rgba(10,132,255,.22), rgba(10,132,255,.07)); border-color: rgba(10,132,255,.30); }
+  .sp-ik[data-ziel="vp"] { background: -webkit-linear-gradient(top, rgba(175,120,255,.22), rgba(175,120,255,.07)); background: linear-gradient(180deg, rgba(175,120,255,.22), rgba(175,120,255,.07)); border-color: rgba(175,120,255,.30); }
+  .sp-ik[data-ziel="kal"] { background: -webkit-linear-gradient(top, rgba(48,209,88,.22), rgba(48,209,88,.07)); background: linear-gradient(180deg, rgba(48,209,88,.22), rgba(48,209,88,.07)); border-color: rgba(48,209,88,.30); }
+  .sp-ik[data-ziel="wetter"] { background: -webkit-linear-gradient(top, rgba(100,210,255,.22), rgba(100,210,255,.07)); background: linear-gradient(180deg, rgba(100,210,255,.22), rgba(100,210,255,.07)); border-color: rgba(100,210,255,.30); }
+  .sp-ik[data-ziel="solar"] { background: -webkit-linear-gradient(top, rgba(255,200,40,.22), rgba(255,200,40,.07)); background: linear-gradient(180deg, rgba(255,200,40,.22), rgba(255,200,40,.07)); border-color: rgba(255,200,40,.30); }
+  .sp-ik[data-ziel="ang"] { background: -webkit-linear-gradient(top, rgba(255,140,40,.22), rgba(255,140,40,.07)); background: linear-gradient(180deg, rgba(255,140,40,.22), rgba(255,140,40,.07)); border-color: rgba(255,140,40,.30); }
+  #sp-kach > #sp-schule { background: -webkit-linear-gradient(top, rgba(175,120,255,.13), rgba(175,120,255,.04)) #0b0f16; background: linear-gradient(180deg, rgba(175,120,255,.13), rgba(175,120,255,.04)) #0b0f16; }
+  #sp-rechts > #sp-termine { background: -webkit-linear-gradient(top, rgba(48,209,88,.11), rgba(48,209,88,.035)) #0b0f16; background: linear-gradient(180deg, rgba(48,209,88,.11), rgba(48,209,88,.035)) #0b0f16; }
+  .sp-sp { background: -webkit-linear-gradient(top, rgba(10,132,255,.13), rgba(10,132,255,.04)) #0b0f16; background: linear-gradient(180deg, rgba(10,132,255,.13), rgba(10,132,255,.04)) #0b0f16; }
 </style><script>
 /* Icons im Stil „HomeBoard“ (Mina 30.11., Entwurf B): dünne Linien mit Farbverlauf auf dunklen Glaskacheln.
    Home: kleine Icon-Reihe oben statt Akku/Wetter. Sperrbildschirm: Kacheln unten (sperr.js nutzt NavIcons). ES5. */
