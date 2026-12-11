@@ -2037,7 +2037,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var ger = [];
     for (i = 0; i < (d.geraete || []).length; i++) ger.push('<span class="' + (d.geraete[i].an ? "sd-an" : "sd-aus") + '">●</span> ' + esc(d.geraete[i].name) + (d.geraete[i].an ? "" : " (offline)"));
     if (t && d.erzeugt != null) ger.push("Gesamt " + tausend(d.erzeugt, 0) + " kWh erzeugt, " + (d.gespart != null ? tausend(d.gespart, 2) + " " + esc(d.waehrung || "€") + " gespart" : ""));
-    html += '<div class="sd-fuss">' + ger.join(" &nbsp; ") + (ger.length ? " &nbsp;·&nbsp; " : "") + "Abgerufen " + hhmm(d.zeit) + (d.anker ? " · Anker-Stand " + esc(d.anker.slice(11, 16)) : "") + (d.fehler ? ' · <span class="sd-aus">Anker: ' + esc(d.fehler) + "</span>" : "") + (tagInfo ? ' · <span class="sd-aus">' + esc(tagInfo) + "</span>" : "") + "</div>" + lauflogText();
+    html += '<div class="sd-fuss">' + ger.join(" &nbsp; ") + (ger.length ? " &nbsp;·&nbsp; " : "") + "Abgerufen " + hhmm(d.zeit) + (d.anker ? " · Anker-Stand " + esc(d.anker.slice(11, 16)) : "") + (d.fehler ? ' · <span class="sd-aus">Anker: ' + esc(d.fehler) + "</span>" : "") + (tagInfo ? ' · <span class="sd-aus">' + esc(tagInfo) + "</span>" : "") + (window.Diagnose ? ' &nbsp;·&nbsp; <span id="sd-diag">Diagnose ›</span>' : "") + "</div>" + lauflogText(); // Henning 11.12.: Diagnoseseite
     el.innerHTML = html;
   }
 
@@ -2538,6 +2538,314 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   stand = lies(STAND);
   setTimeout(abfragen, 2000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && (!stand || Date.now() - stand.zeit > 60000)) abfragen(); });
+})();
+
+</script>
+<script>
+/* Diagnose (Henning 11.12.): Wie gut stimmen die Vorhersagen des Dashboards?
+   - Solarprognose (Open-Meteo-Einstrahlung × Eichfaktor, wie die Geräte-Ringe rechnen) gegen echte Tageswerte von Anker
+   - Geräte-Ringe: angesagt „Ab ca. 13 Uhr“ gegen den Zeitpunkt, an dem der Ring wirklich voll war
+   - Laufzeiten: angezeigtes Ende (Shelly gelernt / Home Connect) gegen echtes Ende
+   - Verbrauch je Lauf: gemessen (Shelly) gegen den Wert, mit dem der Ring rechnet
+   Dafür schreibt diese Datei ab jetzt mit (localStorage diag_v1, 60 Tage). Ältere Solartage holt sie einmal am Tag
+   als Vortags-Vorhersage bei Open-Meteo (Previous-Runs-API) nach. Seite: body.fokus-diag, Test ?diagnose=1. ES5. */
+(function () {
+  var DIAG = "diag_v1", VORTAG = "diag_vortag_v1", TAGE = 60;
+  var NAME = { wasch: "Waschmaschine", trock: "Trockner", spuel: "Spülmaschine" };
+  var ANNAHME = { wasch: 1.2, trock: 1.7, spuel: 0.645 }; // wie GERAETE in solar.js (Ring-Programm)
+  var STD_DAUER = { wasch: 150, trock: 210 };
+  var GELB = "#ffc933", BLAU = "#6cc0ff", GRUEN = "#30d158", ORANGE = "#ff9f0a", ROT = "#ff5d6c";
+  var WTK = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  function zwei(n) { return (n < 10 ? "0" : "") + n; }
+  function iso(dt) { return dt.getFullYear() + "-" + zwei(dt.getMonth() + 1) + "-" + zwei(dt.getDate()); }
+  function heute() { return iso(new Date()); }
+  function hhmm(t) { var d = new Date(t); return zwei(d.getHours()) + ":" + zwei(d.getMinutes()); }
+  function komma(n, st) { return n.toFixed(st).replace(".", ","); }
+  function lies(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function schreib(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function tagKurz(d) { var dt = new Date(d + "T12:00:00"); return WTK[dt.getDay()] + " " + dt.getDate() + "."; }
+  function daten() {
+    var d = lies(DIAG) || {};
+    d.prog = d.prog || {}; d.ist = d.ist || {}; d.ring = d.ring || {}; d.lauf = d.lauf || []; d.seit = d.seit || Date.now();
+    return d;
+  }
+  function aufraeumen(d) {
+    var grenze = iso(new Date(Date.now() - TAGE * 864e5)), k, f = ["prog", "ist", "ring"];
+    for (var i = 0; i < f.length; i++) for (k in d[f[i]]) if (k < grenze) delete d[f[i]][k];
+    while (d.lauf.length > 80) d.lauf.shift();
+  }
+
+  /* ---------- Mitschreiben ---------- */
+  function eich() { var f = parseFloat(localStorage.getItem("solar_eich_v1")); return f > 0 ? f : 1.2; }
+  function merken() {
+    try {
+      var d = daten(), jetzt = new Date(), h = jetzt.getHours(), H = heute(), i;
+      // 1) Solarprognose für heute, einmal morgens (das, was die Ringe am Morgen geglaubt haben)
+      var P = lies("solar_prognose_v1");
+      if (!d.prog[H] && h >= 6 && P && P.zeit && Date.now() - P.t < 3 * 3600000) {
+        var f = eich(), st = [], sum = 0;
+        for (i = 0; i < 24; i++) st.push(0);
+        for (i = 0; i < P.zeit.length; i++) if (P.zeit[i].slice(0, 10) === H) { var v = (P.ghi[i] || 0) / 1000 * f; st[parseInt(P.zeit[i].slice(11, 13), 10)] = Math.round(v * 1000) / 1000; sum += v; }
+        d.prog[H] = { t: Date.now(), f: f, h: st, kwh: Math.round(sum * 100) / 100 };
+      }
+      // 2) Echte Werte (Tageskurve von Anker, 20-Min-Werte in W) + höchster Akkustand des Tages
+      var S = lies("solar_v1");
+      if (S && S.tag && S.tag.datum && S.tag.erzeugt != null) {
+        var t = S.tag, hs = [], k = t.kSolar || [];
+        for (i = 0; i < 24; i++) hs.push(0);
+        for (i = 0; i < k.length; i++) { var stu = Math.floor(i / 3); if (stu < 24) hs[stu] += (k[i] || 0) / 3 / 1000; }
+        for (i = 0; i < 24; i++) hs[i] = Math.round(hs[i] * 1000) / 1000;
+        var alt = d.ist[t.datum] || {};
+        d.ist[t.datum] = { kwh: t.erzeugt, h: hs, t: S.zeit, soc: Math.max(alt.soc || 0, t.datum === H && S.soc != null ? S.soc : 0) };
+      }
+      // 3) Geräte-Ringe: erste Ansage des Tages (6–16 Uhr) und wann der Ring wirklich voll war
+      var G = window.SolarGeraete ? window.SolarGeraete(false) : null;
+      if (G && G.st && !G.alt) {
+        var r = d.ring[H] = d.ring[H] || {};
+        for (i = 0; i < G.st.length; i++) {
+          var o = G.st[i], kk = o.g && o.g.k; if (!kk || o.laeuft || o.fertig || o.wartet) continue;
+          var e = r[kk] = r[kk] || {}, m = /^Ab ca\. (\d+) Uhr/.exec(o.txt || "");
+          if (e.ab == null && !e.sofort && !e.nie && h >= 6 && h < 16) {
+            if (o.ok) e.sofort = Date.now();
+            else if (m) { e.ab = parseInt(m[1], 10); e.abT = Date.now(); }
+            else if (/^Heute nicht mehr/.test(o.txt || "")) e.nie = Date.now();
+          }
+          if (o.ok && !e.okT) e.okT = Date.now();
+        }
+      }
+      // 4) Laufzeiten: angezeigtes Ende merken (Shelly ab 15 Min = gelernte Dauer, Spülmaschine = Home Connect)
+      var ks = ["wasch", "trock"];
+      for (i = 0; i < ks.length; i++) {
+        var Sh = window.Shelly ? window.Shelly(ks[i]) : null;
+        if (Sh && Sh.laeuft && Sh.start && Date.now() - Sh.start >= 15 * 60000 && !finde(d, ks[i], Sh.start)) {
+          var dau = window.ShellyDauer ? window.ShellyDauer(ks[i], STD_DAUER[ks[i]]) : { min: STD_DAUER[ks[i]], quelle: "Schätzwert" };
+          d.lauf.push({ k: ks[i], start: Sh.start, soll: Math.round(Sh.start + dau.min * 60000), quelle: dau.quelle });
+        }
+        var fertig = window.ShellyLaeufe ? window.ShellyLaeufe(ks[i]) : [];
+        abschliessen(d, ks[i], fertig);
+      }
+      var Sp = window.Spuel ? window.Spuel() : null, SL = lies("spuel_lauf_v1");
+      if (Sp && Sp.laeuft && Sp.zustand === "Run" && Sp.ende && SL && SL.start && !finde(d, "spuel", SL.start))
+        d.lauf.push({ k: "spuel", start: SL.start, soll: Math.round(Sp.ende), quelle: "Home Connect" });
+      abschliessen(d, "spuel", window.SpuelLaeufe ? window.SpuelLaeufe() : []);
+      aufraeumen(d);
+      schreib(DIAG, d);
+    } catch (e) {}
+  }
+  function finde(d, k, start) { for (var i = 0; i < d.lauf.length; i++) if (d.lauf[i].k === k && Math.abs(d.lauf[i].start - start) < 5 * 60000) return d.lauf[i]; return null; }
+  function abschliessen(d, k, liste) {
+    for (var i = 0; i < (liste || []).length; i++) {
+      var l = liste[i]; if (l.laeuft || !l.ende) continue;
+      var e = finde(d, k, l.start); if (e && !e.ende) { e.ende = l.ende; if (l.kwh != null) e.kwh = l.kwh; }
+    }
+  }
+  // ältere Tage: Vortags-Vorhersage (Open-Meteo Previous Runs), einmal am Tag
+  function vortagHolen() {
+    var v = lies(VORTAG); if (v && v.tag === heute()) return;
+    try {
+      var x = new XMLHttpRequest();
+      x.open("GET", "https://previous-runs-api.open-meteo.com/v1/forecast?latitude=48.066&longitude=11.616&hourly=shortwave_radiation_previous_day1&past_days=31&forecast_days=1&timezone=Europe%2FBerlin");
+      x.onload = function () {
+        try {
+          var j = JSON.parse(x.responseText), z = j.hourly.time, g = j.hourly.shortwave_radiation_previous_day1, s = {};
+          for (var i = 0; i < z.length; i++) if (g[i] != null) s[z[i].slice(0, 10)] = (s[z[i].slice(0, 10)] || 0) + g[i] / 1000;
+          schreib(VORTAG, { tag: heute(), sum: s }); zeichnen();
+        } catch (e) {}
+      };
+      x.send();
+    } catch (e) {}
+  }
+
+  /* ---------- Auswertung ---------- */
+  function solarTage(d) {
+    var S = lies("solar_v1") || {}, z = S.zr || {}, ist = {}, k, i, x, V = (lies(VORTAG) || {}).sum || {}, f = eich();
+    var reihen = [z.monat && z.monat.solar, z.woche && z.woche.solar];
+    for (x = 0; x < reihen.length; x++) if (reihen[x] && reihen[x].reihe) for (i = 0; i < reihen[x].reihe.length; i++) { var r = reihen[x].reihe[i]; if (/^\d{4}-\d\d-\d\d$/.test(r[0])) ist[r[0]] = r[1]; }
+    for (k in d.ist) ist[k] = d.ist[k].kwh;
+    var tage = [], H = heute();
+    for (i = 14; i >= 1; i--) {
+      var D = iso(new Date(Date.now() - i * 864e5)), p = null, art = "";
+      if (d.prog[D]) { p = d.prog[D].kwh; art = "morgens"; } else if (V[D] != null) { p = Math.round(V[D] * f * 100) / 100; art = "vortag"; }
+      tage.push({ d: D, ist: ist[D] != null ? ist[D] : null, prog: p, art: art, voll: d.ist[D] && d.ist[D].soc >= 99 });
+    }
+    var n = 0, abw = 0, summeIst = 0, bias = 0;
+    for (i = 0; i < tage.length; i++) { var t = tage[i]; if (t.ist == null || t.prog == null || t.ist < 0.05 && t.prog < 0.05) continue; n++; abw += Math.abs(t.prog - t.ist); bias += t.prog - t.ist; summeIst += t.ist; }
+    return { tage: tage, n: n, fehler: summeIst > 0 ? abw / summeIst : null, bias: summeIst > 0 ? bias / summeIst : null, heute: H };
+  }
+  function ringListe(d) {
+    var out = [], H = heute(), D, k;
+    for (D in d.ring) for (k in d.ring[D]) {
+      var e = d.ring[D][k];
+      if (e.ab != null) {
+        var soll = new Date(D + "T" + zwei(e.ab) + ":00:00").getTime();
+        if (e.okT) out.push({ d: D, k: k, txt: "angesagt ab " + e.ab + " Uhr · voll um " + hhmm(e.okT), dev: Math.round((e.okT - soll) / 60000) });
+        else if (D < H) out.push({ d: D, k: k, txt: "angesagt ab " + e.ab + " Uhr · nicht voll geworden", nie: true });
+        else out.push({ d: D, k: k, txt: "angesagt ab " + e.ab + " Uhr · noch offen", offen: true });
+      } else if (e.nie && e.okT) out.push({ d: D, k: k, txt: "„Heute nicht mehr“ · doch voll um " + hhmm(e.okT), nie: true });
+    }
+    out.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+    return out;
+  }
+  function laufListe(d) {
+    var out = [], i, k, gesehen = {};
+    for (i = 0; i < d.lauf.length; i++) { var l = d.lauf[i]; gesehen[l.k + Math.round(l.start / 6e5)] = 1; out.push(l); }
+    // bisherige Shelly-Läufe ohne aufgezeichnete Ansage: nur echte Dauer und Verbrauch
+    var SL = lies("shelly_laeufe_v1") || {};
+    for (k in SL) for (i = 0; i < SL[k].length; i++) { var r = SL[k][i]; if (!r.ende || r.ende - r.start < 20 * 60000 || gesehen[k + Math.round(r.start / 6e5)]) continue; out.push({ k: k, start: r.start, ende: r.ende, kwh: r.kwh, alt: true }); }
+    var SP = lies("spuel_laeufe_v1") || [];
+    for (i = 0; i < SP.length; i++) if (!gesehen["spuel" + Math.round(SP[i].start / 6e5)]) out.push({ k: "spuel", start: SP[i].start, ende: SP[i].ende, alt: true });
+    out.sort(function (a, b) { return b.start - a.start; });
+    return out;
+  }
+
+  /* ---------- Grafiken (SVG) ---------- */
+  function solarSvg(S) {
+    var W = 560, Hh = 178, L = 30, B = 22, T = 10, max = 0.5, i, t = S.tage, s = "";
+    for (i = 0; i < t.length; i++) max = Math.max(max, t[i].ist || 0, t[i].prog || 0);
+    max = Math.ceil(max * 1.1 * 2) / 2;
+    var step = max > 6 ? 2 : max > 3 ? 1 : 0.5, w = (W - L) / t.length, bw = Math.min(14, w * 0.32);
+    function y(v) { return T + (Hh - T - B) * (1 - v / max); }
+    s += '<svg class="dg-svg" width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + " " + Hh + '">';
+    for (var g = 0; g <= max + 0.001; g += step) s += '<line x1="' + L + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="rgba(255,255,255,.07)"/><text class="sd-achse" x="' + (L - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + komma(g, step < 1 ? 1 : 0) + "</text>";
+    for (i = 0; i < t.length; i++) {
+      var x0 = L + i * w + w / 2;
+      if (t[i].prog != null) { var yp = y(t[i].prog); s += '<rect x="' + (x0 - bw - 1) + '" y="' + yp + '" width="' + bw + '" height="' + Math.max(1, y(0) - yp) + '" rx="3" fill="rgba(108,192,255,.18)" stroke="' + BLAU + '" stroke-width="1.5"' + (t[i].art === "vortag" ? ' stroke-dasharray="3 2"' : "") + "/>"; }
+      if (t[i].ist != null) { var yi = y(t[i].ist); s += '<rect x="' + (x0 + 1) + '" y="' + yi + '" width="' + bw + '" height="' + Math.max(1, y(0) - yi) + '" rx="3" fill="' + GELB + '"/>'; }
+      if (t[i].voll) s += '<circle cx="' + (x0 + 1 + bw / 2) + '" cy="' + (y(t[i].ist || 0) - 7) + '" r="3" fill="' + GRUEN + '"/>';
+      if (i % 2 === 0 || t.length <= 8) s += '<text class="sd-achse" x="' + x0 + '" y="' + (Hh - 6) + '" text-anchor="middle">' + tagKurz(t[i].d) + "</text>";
+    }
+    return s + "</svg>";
+  }
+  function tagSvg(d, D) {
+    var W = 360, Hh = 178, L = 30, B = 22, T = 10, von = 6, bis = 20, i, p = d.prog[D] ? d.prog[D].h : null, ist = d.ist[D] ? d.ist[D].h : null, max = 0.1;
+    for (i = von; i < bis; i++) max = Math.max(max, p ? p[i] : 0, ist ? ist[i] : 0);
+    max = Math.ceil(max * 1.15 * 10) / 10;
+    var step = max > 0.8 ? 0.2 : 0.1, w = (W - L) / (bis - von);
+    function x(h) { return L + (h - von + 0.5) * w; }
+    function y(v) { return T + (Hh - T - B) * (1 - v / max); }
+    var s = '<svg class="dg-svg" width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + " " + Hh + '">';
+    for (var g = 0; g <= max + 0.001; g += step) s += '<line x1="' + L + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="rgba(255,255,255,.07)"/><text class="sd-achse" x="' + (L - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + komma(g, 1) + "</text>";
+    var jetztH = D === heute() ? new Date().getHours() : 24;
+    if (ist) {
+      var a = "M" + x(von) + "," + y(0), l = "";
+      for (i = von; i < bis && i < jetztH; i++) { a += " L" + x(i) + "," + y(ist[i]); l += (l ? " L" : "M") + x(i) + "," + y(ist[i]); }
+      a += " L" + x(Math.min(bis - 1, jetztH - 1)) + "," + y(0) + " Z";
+      s += '<path d="' + a + '" fill="rgba(255,201,51,.28)"/><path d="' + l + '" fill="none" stroke="' + GELB + '" stroke-width="2" stroke-linejoin="round"/>';
+    }
+    if (p) { var lp = ""; for (i = von; i < bis; i++) lp += (lp ? " L" : "M") + x(i) + "," + y(p[i]); s += '<path d="' + lp + '" fill="none" stroke="' + BLAU + '" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>'; }
+    for (i = von; i < bis; i += 2) s += '<text class="sd-achse" x="' + x(i) + '" y="' + (Hh - 6) + '" text-anchor="middle">' + i + "</text>";
+    return s + "</svg>";
+  }
+  function devFarbe(min) { var a = Math.abs(min); return a <= 30 ? GRUEN : a <= 90 ? ORANGE : ROT; }
+  function devText(min) { return (min > 0 ? "+" : min < 0 ? "−" : "±") + (Math.abs(min) >= 90 ? komma(Math.abs(min) / 60, 1) + " Std." : Math.abs(min) + " Min"); }
+  function pille(farbe, txt) { return '<span class="dg-pille" style="color:' + farbe + ";border-color:" + farbe + '">' + txt + "</span>"; }
+
+  /* ---------- Seite ---------- */
+  var el = null;
+  function zeichnen() {
+    if (!el || !/\bfokus-diag\b/.test(document.body.className)) return;
+    var d = daten(), S = solarTage(d), R = ringListe(d), Lf = laufListe(d), i, h = "";
+    var seit = new Date(d.seit);
+    h += '<div class="sd-kopf"><span class="sd-name">Diagnose</span><span class="sd-alter">Wie gut stimmen die Vorhersagen? · Aufzeichnung seit ' + seit.getDate() + "." + (seit.getMonth() + 1) + ".</span></div>";
+    // Reihe 1: Solar
+    var gross = S.fehler == null ? "–" : "± " + Math.round(S.fehler * 100) + "<span> %</span>";
+    var bias = S.bias == null ? "noch keine Tage mit Prognose und echten Werten" : Math.abs(S.bias) < 0.05 ? "im Schnitt ziemlich genau" : "im Schnitt " + Math.round(Math.abs(S.bias) * 100) + " % zu " + (S.bias > 0 ? "hoch" : "niedrig");
+    h += '<div class="dg-reihe"><div class="sd-box dg-solar"><div class="sd-titel">Solarprognose · letzte 14 Tage<span class="sd-leg"><i style="background:rgba(108,192,255,.25);border:1.5px solid ' + BLAU + '"></i>Prognose<i style="background:' + GELB + '"></i>erzeugt</span></div>' +
+      '<div class="dg-oben"><div class="dg-gross">' + gross + '</div><div class="dg-kl">Abweichung pro Tag<br>' + bias + (S.n ? " · " + S.n + " Tage" : "") + "</div></div>" + solarSvg(S) + "</div>";
+    var D = S.heute, dIst = d.ist[D], dP = d.prog[D];
+    if (new Date().getHours() < 10 || !dP) { var gestern = iso(new Date(Date.now() - 864e5)); if (d.prog[gestern] || d.ist[gestern]) D = gestern; }
+    dIst = d.ist[D]; dP = d.prog[D];
+    var tagTitel = D === S.heute ? "Heute" : "Gestern";
+    h += '<div class="sd-box dg-tag"><div class="sd-titel">' + tagTitel + ' je Stunde<span class="sd-leg"><i style="background:' + BLAU + '"></i>Prognose<i style="background:' + GELB + '"></i>erzeugt</span></div>' +
+      '<div class="dg-oben"><div class="dg-mittel">' + (dP ? komma(dP.kwh, 1) : "–") + '<small> kWh</small></div><div class="dg-kl">Prognose am Morgen<br>' + (dIst ? "erzeugt " + komma(dIst.kwh, 1) + " kWh" + (D === S.heute ? " bisher" : "") : "noch keine echten Werte") + "</div></div>" +
+      (dP || dIst ? tagSvg(d, D) : '<div class="sd-leer">Die Prognose wird ab morgen früh aufgezeichnet.</div>') + "</div></div>";
+    // Reihe 2: Ringe, Laufzeiten, Verbrauch
+    var treffer = 0, mitOk = 0;
+    for (i = 0; i < R.length; i++) if (!R[i].offen) { mitOk++; if (!R[i].nie && Math.abs(R[i].dev) <= 60) treffer++; }
+    h += '<div class="dg-reihe"><div class="sd-box dg-drittel"><div class="sd-titel">Geräte-Ringe: „Ab ca. … Uhr“</div>' +
+      '<div class="dg-oben"><div class="dg-mittel">' + (mitOk ? treffer + "<small> von " + mitOk + "</small>" : "–") + '</div><div class="dg-kl">Ansagen auf ±1 Std.<br>eingetroffen</div></div>';
+    if (!R.length) h += '<div class="sd-leer dg-leer">Noch keine Ansagen. Sobald ein Ring „Ab ca. … Uhr“ zeigt, wird mitgeschrieben, wann er wirklich voll war.</div>';
+    for (i = 0; i < Math.min(5, R.length); i++) { var r = R[i]; h += '<div class="dg-zeile"><div><b>' + tagKurz(r.d) + " " + NAME[r.k] + "</b><br><small>" + r.txt + "</small></div>" + (r.offen ? pille("#8f9bb0", "offen") : r.nie ? pille(ROT, "daneben") : pille(devFarbe(r.dev), devText(r.dev))) + "</div>"; }
+    h += "</div>";
+    // Laufzeiten
+    var mitSoll = [], nur = [];
+    for (i = 0; i < Lf.length; i++) if (Lf[i].soll && Lf[i].ende) mitSoll.push(Lf[i]); else if (Lf[i].ende) nur.push(Lf[i]);
+    var mittel = 0; for (i = 0; i < mitSoll.length; i++) mittel += Math.abs(mitSoll[i].ende - mitSoll[i].soll) / 60000;
+    h += '<div class="sd-box dg-drittel"><div class="sd-titel">Fertig-Zeit: angezeigt / echt</div>' +
+      '<div class="dg-oben"><div class="dg-mittel">' + (mitSoll.length ? "± " + Math.round(mittel / mitSoll.length) + "<small> Min</small>" : "–") + '</div><div class="dg-kl">mittlere Abweichung<br>' + (mitSoll.length ? mitSoll.length + " Läufe" : "ab dem nächsten Lauf") + "</div></div>";
+    var zeilen = mitSoll.concat(nur).slice(0, 5);
+    zeilen.sort(function (a, b) { return b.start - a.start; });
+    if (!zeilen.length) h += '<div class="sd-leer dg-leer">Noch keine Läufe gespeichert.</div>';
+    for (i = 0; i < zeilen.length; i++) {
+      var z = zeilen[i], dau = Math.round((z.ende - z.start) / 60000), dt = new Date(z.start);
+      var sub = z.soll ? "angezeigt " + hhmm(z.soll) + " · fertig " + hhmm(z.ende) : "fertig " + hhmm(z.ende) + " · Dauer " + Math.floor(dau / 60) + ":" + zwei(dau % 60) + " Std.";
+      h += '<div class="dg-zeile"><div><b>' + WTK[dt.getDay()] + " " + dt.getDate() + ". " + NAME[z.k] + "</b><br><small>" + sub + "</small></div>" + (z.soll ? pille(devFarbe((z.ende - z.soll) / 60000), devText(Math.round((z.ende - z.soll) / 60000))) : pille("#8f9bb0", "ohne Ansage")) + "</div>";
+    }
+    h += "</div>";
+    // Verbrauch (Shelly misst Waschmaschine und Trockner)
+    h += '<div class="sd-box dg-drittel"><div class="sd-titel">Verbrauch je Lauf<span class="sd-leg"><i style="background:' + GELB + '"></i>gemessen</span></div>' + verbrauch(Lf) + "</div></div>";
+    h += '<div class="sd-fuss">Prognose = Open-Meteo-Einstrahlung × Eichfaktor ' + komma(eich(), 2) + ' (wie die Ringe). Gestrichelt: nachträglich aus der Vortags-Vorhersage, durchgezogen: morgens aufgezeichnet. <span style="color:' + GRUEN + '">●</span> Akku war voll (Anlage regelt dann ab).</div>';
+    el.innerHTML = h;
+  }
+  function verbrauch(Lf) {
+    var ks = ["wasch", "trock"], h = "", any = false;
+    for (var j = 0; j < ks.length; j++) {
+      var k = ks[j], v = [], i;
+      for (i = Lf.length - 1; i >= 0; i--) if (Lf[i].k === k && Lf[i].kwh != null && Lf[i].kwh > 0.05) v.push(Lf[i]);
+      v = v.slice(-8);
+      var A = ANNAHME[k], max = A * 1.4, sum = 0;
+      for (i = 0; i < v.length; i++) { max = Math.max(max, v[i].kwh * 1.1); sum += v[i].kwh; }
+      h += '<div class="dg-vb"><div class="dg-vb-kopf"><b>' + NAME[k] + "</b><span>" + (v.length ? "Ø " + komma(sum / v.length, 2) + " kWh" : "noch keine Messung") + " · Ring rechnet " + komma(A, 1) + "</span></div>";
+      if (v.length) {
+        any = true;
+        var W = 300, Hh = 84, bw = Math.min(26, (W - 10) / 8 - 6), s = '<svg class="dg-svg" width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + " " + Hh + '">';
+        var y = function (x) { return 4 + (Hh - 18) * (1 - x / max); };
+        for (i = 0; i < v.length; i++) { var x0 = 4 + i * (bw + 8), yy = y(v[i].kwh); s += '<rect x="' + x0 + '" y="' + yy + '" width="' + bw + '" height="' + (y(0) - yy) + '" rx="3" fill="' + GELB + '"/><text class="sd-achse" x="' + (x0 + bw / 2) + '" y="' + (Hh - 3) + '" text-anchor="middle">' + new Date(v[i].start).getDate() + ".</text>"; }
+        s += '<line x1="0" x2="' + W + '" y1="' + y(A) + '" y2="' + y(A) + '" stroke="#dfe6f2" stroke-width="1.5" stroke-dasharray="4 3"/><text class="sd-achse" x="' + (W - 2) + '" y="' + (y(A) - 4) + '" text-anchor="end">Ring</text>';
+        h += s + "</svg>";
+      }
+      h += "</div>";
+    }
+    return h + '<div class="dg-kl dg-hinweis">Spülmaschine: kein Messstecker, Home Connect liefert keinen Verbrauch.</div>';
+  }
+
+  function aufbauen() {
+    el = document.createElement("div"); el.id = "diag-detail";
+    var nach = document.getElementById("solar-detail") || document.querySelector(".vp-bereich");
+    if (nach && nach.parentNode) nach.parentNode.insertBefore(el, nach.nextSibling); else document.body.appendChild(el);
+    var st = document.createElement("style");
+    st.innerHTML = "#diag-detail { display: none; margin: 2px 12px 8px; color: #fff; } body.fokus-diag #diag-detail { display: block; }" +
+      "body.fokus-diag .abf-titel, body.fokus-diag #raster, body.fokus-diag .vp-bereich, body.fokus-diag .fuss, body.fokus-diag .kal-bereich, body.fokus-diag #wetter-detail," +
+      " body.fokus-diag #wetter, body.fokus-diag .stand, body.fokus-diag #solar-detail, body.fokus-diag #solar, body.fokus-diag #ang-detail, body.fokus-diag #kopf-datum { display: none !important; }" +
+      ".dg-reihe { display: -webkit-flex; display: flex; -webkit-align-items: stretch; align-items: stretch; margin: 0 -6px 12px; } .dg-reihe > .sd-box { margin: 0 6px; min-width: 0; }" +
+      ".dg-solar { -webkit-flex: 1.55; flex: 1.55; } .dg-tag { -webkit-flex: 1; flex: 1; } .dg-drittel { -webkit-flex: 1; flex: 1; }" +
+      ".dg-svg { display: block; width: 100%; height: auto; }" +
+      ".dg-oben { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 2px 0 6px; }" +
+      ".dg-gross { font-size: 52px; font-weight: 200; line-height: 1; letter-spacing: -1px; margin-right: 16px; white-space: nowrap; } .dg-gross span { font-size: 24px; color: #8f9bb0; font-weight: 300; }" +
+      ".dg-mittel { font-size: 38px; font-weight: 200; line-height: 1; margin-right: 14px; white-space: nowrap; } .dg-mittel small { font-size: 17px; color: #8f9bb0; font-weight: 300; }" +
+      ".dg-kl { font-size: 14px; color: #a8b3c5; line-height: 1.3; }" +
+      ".dg-zeile { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 15px; }" +
+      ".dg-zeile b { font-weight: 600; } .dg-zeile small { font-size: 13px; color: #a8b3c5; }" +
+      ".dg-pille { font-size: 14px; font-weight: 600; border: 1.5px solid; border-radius: 10px; padding: 2px 8px; white-space: nowrap; margin-left: 8px; }" +
+      ".dg-leer { padding: 18px 6px; font-size: 14px; line-height: 1.4; }" +
+      ".dg-vb { margin-bottom: 8px; } .dg-vb-kopf { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 15px; margin: 4px 0 4px; } .dg-vb-kopf b { white-space: nowrap; margin-right: 10px; } .dg-vb-kopf span { color: #a8b3c5; font-size: 13px; text-align: right; }" +
+      ".dg-hinweis { font-size: 12px; color: #8f9bb0; }" +
+      ".sd-leg i { vertical-align: -1px; box-sizing: border-box; }" +
+      "#sd-diag { color: #6cc0ff; font-weight: 600; cursor: pointer; padding: 6px 4px; }";
+    document.head.appendChild(st);
+  }
+  window.Diagnose = { zeichnen: zeichnen, merken: merken, daten: daten };
+  aufbauen();
+  // Öffnen: Link im Fuß der Solar-Seite (solar.js) und ?diagnose=1
+  document.addEventListener("click", function (e) {
+    var t = e.target; while (t && t !== document.body && t.id !== "sd-diag") t = t.parentNode;
+    if (t && t.id === "sd-diag") { e.stopPropagation(); if (window.Fokus) window.Fokus("diag"); zeichnen(); }
+  }, true);
+  if (/[?&]diagnose=1/.test(location.search)) setTimeout(function () { if (window.Fokus) window.Fokus("diag"); zeichnen(); }, 600);
+  setTimeout(merken, 4000); setInterval(merken, 2 * 60000);
+  window.addEventListener("hashchange", function () { setTimeout(merken, 2500); }, false);
+  setTimeout(vortagHolen, 8000); setInterval(vortagHolen, 3 * 3600000);
+  setInterval(zeichnen, 60000);
 })();
 
 </script>
@@ -3482,95 +3790,95 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 </script>
 <style>
   .ue-kopf, .ue-l, .ue-m, .ue-zahl { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .stand:not(.fehler) { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar { background: rgba(255,255,255,.07) !important; border-radius: 14px !important; padding: 6px 14px 6px 8px !important; height: auto !important; min-width: 0 !important; margin-top: 18px !important; } /* Mina 29.11.: mittig zur Uhr */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter .w-symbol svg, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar > svg { width: 30px !important; height: 30px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter .w-symbol { margin-right: 6px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter .w-klein { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter .w-temp, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar .so-gross { font-size: 22px !important; font-weight: 300 !important; margin: 0 !important; color: #dfe6f2; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar > svg { margin-right: 8px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .abf-titel, body.fokus-abf .abf-titel { background: transparent !important; padding: 6px 4px 8px !important; margin: 4px 12px 0 !important; font-size: 21px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .abf-titel:before, body.fokus-abf .abf-titel:before { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster, body.fokus-abf #raster { background: #1b2433 !important; border-radius: 14px !important; margin: 0 12px !important; padding: 10px 4px 4px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .stand:not(.fehler) { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #solar { background: rgba(255,255,255,.07) !important; border-radius: 14px !important; padding: 6px 14px 6px 8px !important; height: auto !important; min-width: 0 !important; margin-top: 18px !important; } /* Mina 29.11.: mittig zur Uhr */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #wetter .w-symbol svg, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #solar > svg { width: 30px !important; height: 30px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #wetter .w-symbol { margin-right: 6px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #wetter .w-klein { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #wetter .w-temp, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #solar .so-gross { font-size: 22px !important; font-weight: 300 !important; margin: 0 !important; color: #dfe6f2; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #solar > svg { margin-right: 8px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .abf-titel, body.fokus-abf .abf-titel { background: transparent !important; padding: 6px 4px 8px !important; margin: 4px 12px 0 !important; font-size: 21px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .abf-titel:before, body.fokus-abf .abf-titel:before { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #raster, body.fokus-abf #raster { background: #1b2433 !important; border-radius: 14px !important; margin: 0 12px !important; padding: 10px 4px 4px !important; }
   /* Mina 29.11.: blaue Linie; Überschrift klein in der Kachel (wie Termine), Kacheln rücken nach oben */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .abf-titel { background: #1b2433 !important; border-top: 3px solid #0a84ff; border-radius: 14px 14px 0 0 !important; margin: 0 12px !important; padding: 10px 18px 4px !important; font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .abf-titel:before { display: inline-block !important; width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; background: #0a84ff !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster { border-radius: 0 0 14px 14px !important; padding-top: 2px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .karte, body.fokus-abf .karte { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; border-left: 1px solid rgba(255,255,255,.06); padding: 0 14px !important; margin: 0 !important; width: 25% !important; box-sizing: border-box; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #karte0, body.fokus-abf #karte0 { border-left: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .karte h2, body.fokus-abf .karte h2 , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .karte .unter, body.fokus-abf .karte .unter { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-kopf, body.fokus-abf .ue-kopf { display: block; font-size: 17px; font-weight: 500; color: #dfe6f2; line-height: 24px; white-space: nowrap; overflow: hidden; margin-bottom: 4px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .abf-titel { background: #1b2433 !important; border-top: 3px solid #0a84ff; border-radius: 14px 14px 0 0 !important; margin: 0 12px !important; padding: 10px 18px 4px !important; font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .abf-titel:before { display: inline-block !important; width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; background: #0a84ff !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #raster { border-radius: 0 0 14px 14px !important; padding-top: 2px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .karte, body.fokus-abf .karte { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; border-left: 1px solid rgba(255,255,255,.06); padding: 0 14px !important; margin: 0 !important; width: 25% !important; box-sizing: border-box; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #karte0, body.fokus-abf #karte0 { border-left: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .karte h2, body.fokus-abf .karte h2 , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .karte .unter, body.fokus-abf .karte .unter { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ue-kopf, body.fokus-abf .ue-kopf { display: block; font-size: 17px; font-weight: 500; color: #dfe6f2; line-height: 24px; white-space: nowrap; overflow: hidden; margin-bottom: 4px; }
   .ue-schild { display: inline-block; background: #fff; color: #0d3082; font-weight: 700; font-size: 12px; line-height: 20px; padding: 0 6px; border-radius: 5px; margin-right: 8px; vertical-align: 2px; }
   .ue-schild.ue-s { background: #951B81; color: #fff; border-radius: 10px; padding: 0 8px; }
   .ue-ort { font-size: 13px; font-weight: 400; color: #8f9bb0; line-height: 18px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .zeile, body.fokus-abf .zeile { border-top: 0 !important; height: 40px !important; padding: 0 !important; display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; -webkit-justify-content: space-between; justify-content: space-between; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster .zeile .linie, body.fokus-abf #raster .zeile .linie , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster .zeile .zeit, body.fokus-abf #raster .zeile .zeit , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #raster .zeile .ziel, body.fokus-abf #raster .zeile .ziel { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-l, body.fokus-abf .ue-l { display: block; font-size: 15px; color: #8f9bb0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-right: 6px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .zeile, body.fokus-abf .zeile { border-top: 0 !important; height: 40px !important; padding: 0 !important; display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; -webkit-justify-content: space-between; justify-content: space-between; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #raster .zeile .linie, body.fokus-abf #raster .zeile .linie , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #raster .zeile .zeit, body.fokus-abf #raster .zeile .zeit , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #raster .zeile .ziel, body.fokus-abf #raster .zeile .ziel { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ue-l, body.fokus-abf .ue-l { display: block; font-size: 15px; color: #8f9bb0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-right: 6px; }
   .ue-zusatz { font-size: 13px; }
   .ue-spaet { color: #ffc933 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-m, body.fokus-abf .ue-m { display: block; font-size: 26px; font-weight: 300; color: #fff; letter-spacing: -.3px; line-height: 40px; white-space: nowrap; -webkit-flex-shrink: 0; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ue-m, body.fokus-abf .ue-m { display: block; font-size: 26px; font-weight: 300; color: #fff; letter-spacing: -.3px; line-height: 40px; white-space: nowrap; -webkit-flex-shrink: 0; flex-shrink: 0; font-variant-numeric: tabular-nums; }
   .ue-m small { font-size: 14px; font-weight: 400; color: #8f9bb0; letter-spacing: 0; }
   .ue-m .ue-wort { font-size: 22px; font-weight: 300; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ausfall .ue-m, body.fokus-abf .ausfall .ue-m , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ausfall .ue-l, body.fokus-abf .ausfall .ue-l { color: #ff8a80; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .hinweis, body.fokus-abf .hinweis { border-top: 0 !important; color: #8f9bb0 !important; height: 40px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #stoerungen, body.fokus-abf #stoerungen { background: transparent; margin: 4px 10px 0; padding: 0; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #stoerungen.stoerung, body.fokus-abf #stoerungen.stoerung { background: rgba(255,93,108,.12); border-radius: 8px; border-top: 0; padding: 0 10px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #stoerungen .st-zeile, body.fokus-abf #stoerungen .st-zeile { font-size: 15px; height: 32px; line-height: 32px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #stoerungen.ok .st-zeile, body.fokus-abf #stoerungen.ok .st-zeile { color: #30d158; font-weight: 400; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #unten { margin: 12px 12px 10px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #unten .vp-bereich { background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #c99bff; margin: 0 12px 0 0 !important; padding: 12px 6px 10px !important; -webkit-flex: 2; flex: 2; cursor: pointer; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .vp-bereich .vp-titel { display: block !important; font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 6px 14px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .vp-bereich .vp-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; background: #c99bff !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-fuss, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-leer-zeile, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-avatar { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind { width: auto !important; -webkit-flex: 1; flex: 1; min-width: 0; margin: 0 !important; background: transparent !important; border-radius: 0 !important; border-left: 1px solid rgba(255,255,255,.06); box-shadow: none !important; padding: 4px 14px 0 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind:first-child { border-left: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kopf { font-size: 19px !important; font-weight: 500 !important; color: #fff; margin-bottom: 0 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kopf small { font-size: 15px !important; color: #8f9bb0 !important; margin-left: 8px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-zahl { display: block; font-size: 46px; font-weight: 200; color: #fff; line-height: 1.05; margin: 10px 0 6px; white-space: nowrap; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ausfall .ue-m, body.fokus-abf .ausfall .ue-m , body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ausfall .ue-l, body.fokus-abf .ausfall .ue-l { color: #ff8a80; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .hinweis, body.fokus-abf .hinweis { border-top: 0 !important; color: #8f9bb0 !important; height: 40px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #stoerungen, body.fokus-abf #stoerungen { background: transparent; margin: 4px 10px 0; padding: 0; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #stoerungen.stoerung, body.fokus-abf #stoerungen.stoerung { background: rgba(255,93,108,.12); border-radius: 8px; border-top: 0; padding: 0 10px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #stoerungen .st-zeile, body.fokus-abf #stoerungen .st-zeile { font-size: 15px; height: 32px; line-height: 32px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #stoerungen.ok .st-zeile, body.fokus-abf #stoerungen.ok .st-zeile { color: #30d158; font-weight: 400; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #unten { margin: 12px 12px 10px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #unten .vp-bereich { background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #c99bff; margin: 0 12px 0 0 !important; padding: 12px 6px 10px !important; -webkit-flex: 2; flex: 2; cursor: pointer; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .vp-bereich .vp-titel { display: block !important; font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 6px 14px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .vp-bereich .vp-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; background: #c99bff !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-fuss, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-leer-zeile, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-avatar { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-kind { width: auto !important; -webkit-flex: 1; flex: 1; min-width: 0; margin: 0 !important; background: transparent !important; border-radius: 0 !important; border-left: 1px solid rgba(255,255,255,.06); box-shadow: none !important; padding: 4px 14px 0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-kind:first-child { border-left: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-kopf { font-size: 19px !important; font-weight: 500 !important; color: #fff; margin-bottom: 0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-kopf small { font-size: 15px !important; color: #8f9bb0 !important; margin-left: 8px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ue-zahl { display: block; font-size: 46px; font-weight: 200; color: #fff; line-height: 1.05; margin: 10px 0 6px; white-space: nowrap; }
   .ue-zahl span { font-size: 20px; font-weight: 300; color: #8f9bb0; }
   .ue-zahl .ue-ok { font-size: 20px; color: #30d158; }
   .ue-zahl .ue-dazu { font-size: 15px; color: #8f9bb0; font-weight: 400; margin-top: 2px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-tagname { font-size: 12px !important; color: #8f9bb0 !important; letter-spacing: .5px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-zeile { background: transparent !important; padding: 2px 0 !important; margin-bottom: 1px !important; font-size: 16px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-std { width: auto !important; height: auto !important; background: transparent !important; color: #8f9bb0 !important; font-weight: 400 !important; font-size: 16px !important; margin-right: 8px !important; line-height: inherit !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-entfall .vp-was b { color: #ff7a85; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-vertretung .vp-was b { color: #ffc933; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-was b { font-weight: 500; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-info { font-size: 13px !important; color: #8f9bb0 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-ok { font-size: 15px !important; color: #8f9bb0 !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-sa-block { margin-top: 10px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-sa { font-size: 15px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-sa-dat { width: 76px; font-size: 14px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-bereich { -webkit-flex: 1; flex: 1; background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #30d158; margin: 0 !important; padding: 12px 16px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-titel { font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 4px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { background: transparent; padding: 3px 0; margin: 0; font-size: 16px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin.laeuft { background: rgba(48,209,88,.12); border-radius: 6px; padding: 3px 6px; margin: 0 -6px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-zeit { color: #8f9bb0; font-weight: 400; font-size: 15px; width: auto; min-width: 46px; margin-right: 8px; white-space: nowrap; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-punkt { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-text { font-weight: 400; color: #dfe6f2; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-tagname { font-size: 12px !important; color: #8f9bb0 !important; letter-spacing: .5px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-zeile { background: transparent !important; padding: 2px 0 !important; margin-bottom: 1px !important; font-size: 16px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-std { width: auto !important; height: auto !important; background: transparent !important; color: #8f9bb0 !important; font-weight: 400 !important; font-size: 16px !important; margin-right: 8px !important; line-height: inherit !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-entfall .vp-was b { color: #ff7a85; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-vertretung .vp-was b { color: #ffc933; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-was b { font-weight: 500; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-info { font-size: 13px !important; color: #8f9bb0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-ok { font-size: 15px !important; color: #8f9bb0 !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-sa-block { margin-top: 10px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-sa { font-size: 15px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-sa-dat { width: 76px; font-size: 14px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .kal-bereich { -webkit-flex: 1; flex: 1; background: #1b2433 !important; border-radius: 14px !important; border-top: 3px solid #30d158; margin: 0 !important; padding: 12px 16px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .kal-titel { font-size: 15px !important; font-weight: 400 !important; color: #b9c4d6 !important; margin: 0 0 4px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .kal-titel:before { width: 8px !important; height: 8px !important; border-radius: 4px !important; margin-right: 8px !important; vertical-align: 1px !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-termin { background: transparent; padding: 3px 0; margin: 0; font-size: 16px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-termin.laeuft { background: rgba(48,209,88,.12); border-radius: 6px; padding: 3px 6px; margin: 0 -6px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-zeit { color: #8f9bb0; font-weight: 400; font-size: 15px; width: auto; min-width: 46px; margin-right: 8px; white-space: nowrap; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-punkt { display: none; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-text { font-weight: 400; color: #dfe6f2; }
   /* Kachel kürzt per JS (startseite.js kalKuerzen), was nicht passt → „+ x weitere“ */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-bereich { position: relative; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .kal-bereich { position: relative; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender { position: absolute; left: 16px; right: 16px; top: 31px; bottom: 10px; overflow: hidden; }
   #ue-strom { display: none; } /* Henning 8.12.: genug Strom → eigene Geräte-Kachel unter Termine */
   .kal-spalte { display: contents; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .kal-spalte { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex: 1; flex: 1; min-width: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #raster .zeile + .zeile + .zeile + .zeile, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #raster .hinweis + .zeile + .zeile + .zeile { display: none; } /* Henning 8.12.: mit Geräte-Kachel nur 3 Abfahrten, damit Termine Platz haben */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-strom #ue-strom { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; margin-top: 12px; background: #1b2433; border-radius: 14px; border-top: 3px solid #30d158; padding: 12px 10px 12px; cursor: pointer; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .kal-spalte { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex: 1; flex: 1; min-width: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue).ue-strom #raster .zeile + .zeile + .zeile + .zeile, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue).ue-strom #raster .hinweis + .zeile + .zeile + .zeile { display: none; } /* Henning 8.12.: mit Geräte-Kachel nur 3 Abfahrten, damit Termine Platz haben */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue).ue-strom #ue-strom { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; margin-top: 12px; background: #1b2433; border-radius: 14px; border-top: 3px solid #30d158; padding: 12px 10px 12px; cursor: pointer; }
   #ue-strom .ue-st-titel { font-size: 15px; color: #b9c4d6; margin: 0 6px 6px; }
   #ue-strom .ue-st-titel:before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #30d158; margin-right: 8px; vertical-align: 1px; }
   #ue-strom .ue-st-ringe { display: -webkit-flex; display: flex; text-align: center; }
   #ue-strom .sp-g { white-space: nowrap; -webkit-flex: 1; flex: 1; width: 0; margin: 0; font-size: 13px; } /* gleich breite Spalten → Ringe gleichmäßig verteilt */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-termin { -webkit-align-items: flex-start; align-items: flex-start; }
   /* Mina 29.11.: doch einzeilig, dafür kleinere Schrift und breitere Kachel */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-termin { font-size: 14px; padding: 2px 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-zeit { font-size: 13px; min-width: 40px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-tag { font-size: 12px; font-weight: 400; margin: 12px 0 2px; text-transform: none; letter-spacing: 0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-tname { font-size: 16px; font-weight: 600; color: #fff; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-tag.heute .kal-tname { color: #30d158; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kalender .kal-tdat { font-size: 14px; color: #8f9bb0; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .fuss { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-termin { font-size: 14px; padding: 2px 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-zeit { font-size: 13px; min-width: 40px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-tag { font-size: 12px; font-weight: 400; margin: 12px 0 2px; text-transform: none; letter-spacing: 0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-tname { font-size: 16px; font-weight: 600; color: #fff; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-tag.heute .kal-tname { color: #30d158; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kalender .kal-tdat { font-size: 14px; color: #8f9bb0; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .fuss { display: none !important; }
   /* --- Detailseiten im Tesla-Design (Mina 29.11.) --- */
   .ue-ziel { display: none; }
   body.fokus-abf .karte { width: 50% !important; padding: 4px 18px 8px !important; }
@@ -3631,10 +3939,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-wetter .wd-t-name { font-weight: 400; }
   body.fokus-wetter .wd-t-min, body.fokus-wetter .wd-t-max { font-weight: 300; }
   .ue-kurz { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind > .vp-tag, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind > .vp-sa-block, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind > .vp-ok { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-kurz { display: block; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-zahl { font-size: 28px; font-weight: 300; margin: 8px 0 6px; } /* Mina 30.11.: kleiner */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-zahl span { font-size: 18px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-kind > .vp-tag, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-kind > .vp-sa-block, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-kind > .vp-ok { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ue-kurz { display: block; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ue-zahl { font-size: 28px; font-weight: 300; margin: 8px 0 6px; } /* Mina 30.11.: kleiner */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ue-zahl span { font-size: 18px; }
   .ue-z { font-size: 17px; color: #dfe6f2; padding: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ue-z span { display: inline-block; width: 30px; color: #8f9bb0; }
   .ue-z.ue-entfall { color: #ff7a85; } .ue-z.ue-vertretung { color: #ffc933; }
@@ -3648,19 +3956,19 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .ue-sa .ue-sa-t { -webkit-flex: 1; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #dfe6f2; }
   .ue-sa-w { -webkit-flex-shrink: 0; flex-shrink: 0; margin-left: 10px; color: #8f9bb0; }
   .ue-sa.ue-bald .ue-sa-w { color: #ffc933; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung .vp-kind { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-kurz { -webkit-flex: 1; flex: 1; display: -webkit-flex !important; display: flex !important; -webkit-flex-direction: column; flex-direction: column; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ue-sa-block { padding-top: 14px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #unten .vp-bereich { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #vertretung { -webkit-flex: 1; flex: 1; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung .vp-kind { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ue-kurz { -webkit-flex: 1; flex: 1; display: -webkit-flex !important; display: flex !important; -webkit-flex-direction: column; flex-direction: column; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ue-sa-block { padding-top: 14px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #unten .vp-bereich { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #vertretung { -webkit-flex: 1; flex: 1; }
   #raster .zeile.ue-marke { box-shadow: inset 0 0 0 2px #ff3b30; border-radius: 8px; margin: 0 -8px; padding: 0 8px !important; }
   #raster .zeile.ue-marke.ue-marke-gruen { box-shadow: inset 0 0 0 2px #30d158; }
   .ue-sa-titel { font-size: 12px; color: #8f9bb0; text-transform: uppercase; letter-spacing: .5px; margin-top: 12px; }
   .ue-sa-titel + .ue-sa { margin-top: 4px; }
   .ue-sa span { color: #8f9bb0; } .ue-sa.ue-bald span { color: #ffc933; }
   body.ue-kinder-b .ue-z, body.ue-kinder-b .ue-kurz > .ue-tag { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-kinder-b .ue-zahl { font-size: 64px; margin: 26px 0 26px; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-kinder-b .ue-morgen, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue).ue-kinder-b .ue-sa { font-size: 17px; margin-top: 14px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue).ue-kinder-b .ue-zahl { font-size: 64px; margin: 26px 0 26px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue).ue-kinder-b .ue-morgen, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue).ue-kinder-b .ue-sa { font-size: 17px; margin-top: 14px; }
 </style>
 <script>
 /* Neue Startseite (Mina 29.11.2026, Entwurf 7 „Tesla-Design“ wie die Solar-Detailseite):
@@ -4938,13 +5246,13 @@ window.MIT_ANGEBOTE = true;
 </script>
 <style>
   #nav-icons { display: none; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #solar { display: none !important; }
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kopf-datum, html.vb-rand body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kopf-datum, html:-webkit-full-screen body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #kopf-datum { position: relative; top: 17px !important; } /* Mina 30.11.: Datum mittig zu den Icons */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #nav-icons { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin: 8px 0 0 0; } body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) #uhr { margin-left: 36px; } /* Mina 30.11.: rechts an die Uhr, 13:11 etwas weiter links, Home nur auf dem Sperrbildschirm */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #wetter, body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #solar { display: none !important; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kopf-datum, html.vb-rand body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kopf-datum, html:-webkit-full-screen body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #kopf-datum { position: relative; top: 17px !important; } /* Mina 30.11.: Datum mittig zu den Icons */
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #nav-icons { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin: 8px 0 0 0; } body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) #uhr { margin-left: 36px; } /* Mina 30.11.: rechts an die Uhr, 13:11 etwas weiter links, Home nur auf dem Sperrbildschirm */
   .ni[data-ziel="home"] { border-color: rgba(94,231,255,.45); } /* Mina 30.11.: weiter nach links */
-  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.we-ue) .ni[data-ziel="home"] { display: none; } /* Home-Knopf nur auf Detailseiten */
-  body.fokus-abf #nav-icons, body.fokus-vp #nav-icons, body.fokus-kal #nav-icons, body.fokus-wetter #nav-icons, body.fokus-solar #nav-icons, body.fokus-ang #nav-icons { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin: 8px 0 0 0; } /* Mina 30.11.: Icons auf jeder Detailseite */
-  body.fokus-abf #uhr, body.fokus-vp #uhr, body.fokus-kal #uhr, body.fokus-wetter #uhr, body.fokus-solar #uhr, body.fokus-ang #uhr { margin-left: 36px; }
+  body:not(.fokus-abf):not(.fokus-vp):not(.fokus-wetter):not(.fokus-kal):not(.fokus-solar):not(.fokus-ang):not(.fokus-diag):not(.we-ue) .ni[data-ziel="home"] { display: none; } /* Home-Knopf nur auf Detailseiten */
+  body.fokus-abf #nav-icons, body.fokus-vp #nav-icons, body.fokus-kal #nav-icons, body.fokus-wetter #nav-icons, body.fokus-solar #nav-icons, body.fokus-ang #nav-icons, body.fokus-diag #nav-icons { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; margin: 8px 0 0 0; } /* Mina 30.11.: Icons auf jeder Detailseite */
+  body.fokus-abf #uhr, body.fokus-vp #uhr, body.fokus-kal #uhr, body.fokus-wetter #uhr, body.fokus-solar #uhr, body.fokus-ang #uhr, body.fokus-diag #uhr { margin-left: 36px; }
   body.fokus-abf .ni[data-ziel="abf"], body.fokus-vp .ni[data-ziel="vp"], body.fokus-kal .ni[data-ziel="kal"], body.fokus-wetter .ni[data-ziel="wetter"], body.fokus-solar .ni[data-ziel="solar"], body.fokus-ang .ni[data-ziel="ang"] { background: rgba(94,231,255,.16); border-color: rgba(94,231,255,.55); }
   .ni { position: relative; }
   .ni-badge { position: absolute; right: -7px; top: -8px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; background: #ff453a; color: #fff; font-size: 12px; font-weight: 600; font-style: normal; text-align: center; padding: 0 6px; box-sizing: border-box; box-shadow: 0 0 0 2px #10151d; } /* Henning 3.12.: Angebote-Badge */
