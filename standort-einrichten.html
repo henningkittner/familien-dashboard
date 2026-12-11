@@ -36,6 +36,14 @@
       <div><div class="rund" id="v-Anna">A</div><button class="klein" data-n="Anna">Foto Anna wählen</button></div>
       <div><div class="rund" id="v-Felix">F</div><button class="klein" data-n="Felix">Foto Felix wählen</button></div>
     </div>
+    <div id="zu" style="display:none;text-align:center">
+      <p style="margin:12px 0 6px">Mit dem Finger verschieben, mit dem Regler zoomen:</p>
+      <div id="rahmen" style="position:relative;width:240px;height:240px;margin:0 auto;border-radius:50%;overflow:hidden;border:3px solid #fff;touch-action:none;background:#000">
+        <img id="zbild" style="position:absolute;left:0;top:0;max-width:none;-webkit-user-select:none;user-select:none;pointer-events:none">
+      </div>
+      <input type="range" id="zoom" min="1" max="4" step="0.01" value="1" style="margin-top:14px;padding:0">
+      <button id="ok">Übernehmen</button>
+    </div>
     <input type="file" id="datei" accept="image/*" style="display:none">
     <button id="fotoweg" style="background:#3a4558;color:#fff">Fotos entfernen</button>
   </div>
@@ -76,22 +84,49 @@
   function fotos() { try { return JSON.parse(localStorage.getItem(F)) || {}; } catch (e) { return {}; } }
   function zeigen() { var f = fotos(); ["Anna", "Felix"].forEach(function (n) { var v = document.getElementById("v-" + n); v.style.backgroundImage = f[n] ? "url(" + f[n] + ")" : ""; v.textContent = f[n] ? "" : n.charAt(0); }); }
   [].forEach.call(document.querySelectorAll("button.klein"), function (b) { b.onclick = function () { wer = b.getAttribute("data-n"); datei.value = ""; datei.click(); }; });
+  var zu = document.getElementById("zu"), rahmen = document.getElementById("rahmen"), zb = document.getElementById("zbild"), zoom = document.getElementById("zoom");
+  var R = 240, bild = null, basis = 1, sx = 0, sy = 0; // sx/sy: Bildmitte relativ zur Rahmenmitte (px)
+  function lage() {
+    if (!bild) return;
+    var f = basis * zoom.value, w = bild.width * f, h = bild.height * f;
+    sx = Math.max(-(w - R) / 2, Math.min((w - R) / 2, sx)); sy = Math.max(-(h - R) / 2, Math.min((h - R) / 2, sy));
+    zb.style.width = w + "px"; zb.style.height = h + "px";
+    zb.style.left = (R / 2 - w / 2 + sx) + "px"; zb.style.top = (R / 2 - h / 2 + sy) + "px";
+  }
+  zoom.oninput = lage;
+  var px0 = null;
+  function start(x, y) { px0 = [x, y, sx, sy]; }
+  function zieh(x, y) { if (!px0) return; sx = px0[2] + x - px0[0]; sy = px0[3] + y - px0[1]; lage(); }
+  rahmen.addEventListener("touchstart", function (e) { start(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, false);
+  rahmen.addEventListener("touchmove", function (e) { zieh(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, false);
+  rahmen.addEventListener("touchend", function () { px0 = null; }, false);
+  rahmen.onmousedown = function (e) { start(e.clientX, e.clientY); };
+  window.onmousemove = function (e) { zieh(e.clientX, e.clientY); };
+  window.onmouseup = function () { px0 = null; };
   datei.onchange = function () {
     var d = datei.files && datei.files[0]; if (!d || !wer) return;
     var r = new FileReader();
     r.onload = function () {
       var img = new Image();
-      img.onload = function () { // quadratisch mittig zuschneiden, 160 px, JPEG
-        var c = document.createElement("canvas"), g = 160, m = Math.min(img.width, img.height);
-        c.width = c.height = g;
-        c.getContext("2d").drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, g, g);
-        var f = fotos(); f[wer] = c.toDataURL("image/jpeg", 0.85);
-        try { localStorage.setItem(F, JSON.stringify(f)); aus.textContent = "Foto für " + wer + " gespeichert."; } catch (e) { aus.textContent = "Speichern ging nicht."; }
-        zeigen();
+      img.onload = function () {
+        bild = img; basis = R / Math.min(img.width, img.height); sx = sy = 0; zoom.value = 1;
+        zb.src = img.src; zu.style.display = "block"; lage();
+        aus.textContent = "Ausschnitt für " + wer + " wählen, dann „Übernehmen“.";
+        zu.scrollIntoView && zu.scrollIntoView();
       };
       img.src = r.result;
     };
     r.readAsDataURL(d);
+  };
+  document.getElementById("ok").onclick = function () {
+    if (!bild) return;
+    var f = basis * zoom.value, c = document.createElement("canvas"), g = 160, q = R / f; // q: Kantenlänge des Ausschnitts im Original
+    var mx = bild.width / 2 - sx / f, my = bild.height / 2 - sy / f;
+    c.width = c.height = g;
+    c.getContext("2d").drawImage(bild, mx - q / 2, my - q / 2, q, q, 0, 0, g, g);
+    var fo = fotos(); fo[wer] = c.toDataURL("image/jpeg", 0.85);
+    try { localStorage.setItem(F, JSON.stringify(fo)); aus.textContent = "Foto für " + wer + " gespeichert."; } catch (e) { aus.textContent = "Speichern ging nicht."; }
+    zu.style.display = "none"; bild = null; zeigen();
   };
   document.getElementById("fotoweg").onclick = function () { localStorage.removeItem(F); zeigen(); aus.textContent = "Fotos entfernt."; };
   zeigen();
