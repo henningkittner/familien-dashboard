@@ -5644,12 +5644,22 @@ window.MIT_ANGEBOTE = true;
   }
   function testDaten() {
     var j = Date.now();
-    if (/[?&]heimweg=1/.test(location.search)) return { Anna: { was: "Jahnstraße verlassen", zeit: j - 4 * 60000 }, Felix: { was: "S-Bahn Unterhaching angekommen", zeit: j - 9 * 60000 }, _abruf: j - 2 * 60000 };
+    if (/[?&]heimweg=1/.test(location.search)) return { Anna: { was: "unterwegs", zeit: j - 3 * 60000, lat: 48.06135, lon: 11.6172 }, Felix: { was: "unterwegs", zeit: j - 3 * 60000, lat: 48.0649, lon: 11.6131 }, _abruf: j - 2 * 60000 };
     return { Anna: { was: "Schule angekommen", zeit: j - 3 * 3600000 }, Felix: { was: "Schule verlassen", zeit: j - 25 * 60000 } };
+  }
+  function naechster(e) { // GPS-Meldung: nächster Haltepunkt bis 250 m (Henning 11.12.: Zeit-Automation mit GPS)
+    var best = null, bm = 250;
+    for (var i = 0; i < STOPPS.length - 1; i++) {
+      var dy = (e.lat - STOPPS[i][2]) * 111200, dx = (e.lon - STOPPS[i][3]) * 74400, m = Math.sqrt(dx * dx + dy * dy);
+      if (m < bm) { bm = m; best = STOPPS[i][0]; }
+    }
+    return best;
   }
   function anzeige(e) { // → { text, art }  art: da (grün) / weg (gelb)
     var w = e.was, m, ort, art = "da", txt;
-    if ((m = /^(.*?)\s*(angekommen|ankommen|da)$/i.exec(w))) { ort = m[1]; txt = (ort ? (/^(schule|arbeit)$/i.test(ort) ? "In der " : "") + ort : "Angekommen") + " seit "; }
+    if (e.lat && e.lon && /^\s*unterwegs/i.test(w)) { var n = naechster(e); w = n ? "bei " + n : "unterwegs"; art = "weg"; }
+    if (/^bei |^unterwegs$/.test(w)) txt = w + " ";
+    else if ((m = /^(.*?)\s*(angekommen|ankommen|da)$/i.exec(w))) { ort = m[1]; txt = (ort ? (/^(schule|arbeit)$/i.test(ort) ? "In der " : "") + ort : "Angekommen") + " seit "; }
     else if ((m = /^(.*?)\s*(verlassen|weg|losgegangen)$/i.exec(w))) { ort = m[1]; art = "weg"; txt = (ort ? ort + " verlassen" : "Losgegangen") + " "; }
     else txt = w + " ";
     var z = new Date(e.zeit), h = new Date(), gestern = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 1);
