@@ -5566,6 +5566,38 @@ window.MIT_ANGEBOTE = true;
   #sp-schule .ort { font-size: 14px; font-weight: 500; margin: 0 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ort svg { vertical-align: -1px; margin-right: 2px; }
   .ort-da { color: #30d158; } .ort-weg { color: #ffb340; } .ort-alt { color: #8f9bb0 !important; }
+  /* Heimweg-Karte (Henning 11.12.): ersetzt ab 13:00 die Schul-Kachel */
+  #heimweg, #sp-kach > #sp-hw { display: none; }
+  body.hw-an:not(.fokus-vp) #heimweg { display: block; }
+  html body.hw-an:not(.fokus-vp) #vertretung, html body.hw-an:not(.fokus-vp):not(.we-ue) #unten .vp-bereich > h2.vp-titel { display: none !important; }
+  body.hw-an #sp-kach > #sp-schule { display: none; }
+  body.hw-an #sp-kach > #sp-hw { display: block; background: linear-gradient(180deg, rgba(175,120,255,.13), rgba(175,120,255,.04)) #0b0f16; }
+  #heimweg { padding: 0 14px; }
+  .hw-titel { font-size: 15px; color: #b9c4d6; margin: 0 0 4px; }
+  .hw-titel:before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 8px; vertical-align: 1px; background: #c99bff; }
+  #sp-hw .hw-titel { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8f9bb0; } #sp-hw .hw-titel:before { display: none; }
+  .hw-karte { position: relative; height: 150px; margin: 6px 0 10px; }
+  .hw-str { position: absolute; top: 92px; height: 6px; margin-top: -3px; border-radius: 3px; }
+  .hw-s3 { background: #b3409f; } .hw-bus { background: #3d7be0; }
+  .hw-fuss { height: 0; margin-top: 0; border-top: 3px dotted #6b7689; border-radius: 0; top: 91px; }
+  .hw-stopp { position: absolute; top: 0; width: 0; }
+  .hw-stopp i { position: absolute; top: 84px; left: -8px; width: 10px; height: 10px; border-radius: 8px; background: #0e131b; border: 3px solid #e8ecf1; }
+  .hw-name { position: absolute; top: 0; width: 13%; height: 30px; display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; -webkit-justify-content: center; justify-content: center; text-align: center; font-size: 12px; line-height: 14px; color: #b9c4d6; white-space: nowrap; }
+  #sp-hw .hw-name { font-size: 11px; }
+  .hw-haus i { border-color: #30d158; }
+  .hw-kind { position: absolute; width: 0; }
+  .hw-kind b { position: absolute; left: -15px; width: 30px; height: 30px; line-height: 30px; border-radius: 15px; text-align: center; color: #fff; font-size: 16px; font-weight: 700; box-shadow: 0 0 0 3px #0e131b; }
+  .hw-kind small { position: absolute; left: -30px; width: 60px; text-align: center; font-size: 12px; color: #e8ecf1; font-weight: 600; }
+  .hw-k0 b { top: 44px; } .hw-k0 small { top: 74px; display: none; }
+  .hw-k0 b:after { content: ""; position: absolute; left: 13px; top: 30px; width: 4px; height: 12px; background: inherit; }
+  .hw-k1 b { top: 112px; } .hw-k1 b:after { content: ""; position: absolute; left: 13px; top: -14px; width: 4px; height: 14px; background: inherit; }
+  .hw-k0 small, .hw-k1 small { display: none; }
+  .hw-unterwegs b { -webkit-animation: hw-puls 1.6s ease-in-out infinite; animation: hw-puls 1.6s ease-in-out infinite; }
+  @-webkit-keyframes hw-puls { 50% { box-shadow: 0 0 0 3px #0e131b, 0 0 14px 4px rgba(255,255,255,.35); } }
+  @keyframes hw-puls { 50% { box-shadow: 0 0 0 3px #0e131b, 0 0 14px 4px rgba(255,255,255,.35); } }
+  .hw-zeile { font-size: 17px; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hw-zeile b { font-weight: 600; margin-right: 4px; }
+  #sp-hw .hw-zeile { font-size: 16px; }
+  .hw-grau { color: #8f9bb0; } .hw-stand { font-size: 12px; color: #6b7689; margin-top: 6px; }
 </style><script>
 /* Kinder-Standort ohne Server (Henning 11.12.): Die Kinder-iPhones schreiben per Automation (Ort ankommen/verlassen)
    eine Zeile in eine Datei im geteilten iCloud-Ordner „Standort“ (Anna.txt, Felix.txt), z. B. „Schule angekommen|11.12.2026, 07:52“.
@@ -5609,6 +5641,7 @@ window.MIT_ANGEBOTE = true;
   }
   function testDaten() {
     var j = Date.now();
+    if (/[?&]heimweg=1/.test(location.search)) return { Anna: { was: "Jahnstraße verlassen", zeit: j - 4 * 60000 }, Felix: { was: "S-Bahn Unterhaching angekommen", zeit: j - 9 * 60000 }, _abruf: j - 2 * 60000 };
     return { Anna: { was: "Schule angekommen", zeit: j - 3 * 3600000 }, Felix: { was: "Schule verlassen", zeit: j - 25 * 60000 } };
   }
   function anzeige(e) { // → { text, art }  art: da (grün) / weg (gelb)
@@ -5637,9 +5670,69 @@ window.MIT_ANGEBOTE = true;
     var t = document.createElement("div"); t.innerHTML = h; el.parentNode.insertBefore(t.firstChild, el.nextSibling);
   }
   function zeichnen() {
+    try { heimweg(); } catch (e) {}
     var d = /[?&]ortest=1/.test(location.search) ? testDaten() : laden();
     var k = document.querySelectorAll("#vertretung .vp-kopf, .sp-k");
     for (var i = 0; i < k.length; i++) setzen(k[i], html(nameAus(k[i]), d));
+  }
+
+  /* Heimweg-Karte (Henning 11.12.): Mo–Fr ab 13:00 statt der Schul-Kachel (Home + Sperrbildschirm), bis beide Kinder
+     „Zuhause angekommen“ gemeldet haben, spätestens bis HW_ENDE. Der iPad-Kurzbefehl „Standort“ holt 13:00–13:45 alle 5 Min.
+     Test: ?heimweg=1 (mit ?ortest=1 Beispieldaten). */
+  var HW_START = 13 * 60, HW_ENDE = 14 * 60 + 30;
+  var STOPPS = [ // Name, Suchwort in der Meldung, Kurzname auf der Karte
+    ["Schule", /schule/i, "Schule"], ["S-Bahn Taufkirchen", /taufkirchen/i, "S Tauf-<br>kirchen"], ["S-Bahn Unterhaching", /unterhaching/i, "S Unter-<br>haching"],
+    ["Jahnstraße", /jahn/i, "Jahn-<br>straße"], ["Ottobrunner Straße", /ottobrunner|otzobrunner/i, "Otto-<br>brunner"],
+    ["Truderinger Straße", /truderinger/i, "Trude-<br>ringer"], ["Goerdelerstraße", /goerdeler/i, "Goerdeler"], ["Zuhause", /zuhause|daheim|home/i, "Zuhause"]];
+  var STRECKE = ["fuss", "s3", "bus", "bus", "bus", "bus", "fuss"]; // Abschnitt i → i+1
+  var KINDER = [["Anna", "#e0679b"], ["Felix", "#4f8ef7"]];
+  function heute(t) { return new Date(t).toDateString() === new Date().toDateString(); }
+  function stelle(e) { // → { i: Haltepunkt (x.5 = unterwegs), text }
+    if (!e || !heute(e.zeit)) return null;
+    for (var i = STOPPS.length - 1; i >= 0; i--) if (STOPPS[i][1].test(e.was)) {
+      var weg = /verlassen|weg|los/i.test(e.was) && i < STOPPS.length - 1;
+      return { i: weg ? i + 0.5 : i, weg: weg, zuhause: i === STOPPS.length - 1 && !/verlassen|weg|los/i.test(e.was), stopp: STOPPS[i][0] };
+    }
+    return null;
+  }
+  function daten() { return /[?&]ortest=1/.test(location.search) ? testDaten() : laden(); }
+  function hwAktiv(d) {
+    if (/[?&]heimweg=1/.test(location.search)) return true;
+    if (/[?&]heimweg=0/.test(location.search)) return false;
+    var j = new Date(), m = j.getHours() * 60 + j.getMinutes();
+    if (j.getDay() === 0 || j.getDay() === 6 || m < HW_START || m >= HW_ENDE) return false;
+    for (var k = 0; k < KINDER.length; k++) { var s = stelle(d[KINDER[k][0]]); if (!s || !s.zuhause) return true; }
+    return false;
+  }
+  function xPos(i) { return 4 + i * 92 / (STOPPS.length - 1); }
+  function hwHtml(d) {
+    var h = '<div class="hw-titel">Heimweg</div><div class="hw-karte">', i;
+    for (i = 0; i < STOPPS.length - 1; i++)
+      h += '<div class="hw-str hw-' + STRECKE[i] + '" style="left:' + xPos(i) + "%;width:" + (xPos(i + 1) - xPos(i)) + '%"></div>';
+    for (i = 0; i < STOPPS.length; i++)
+      h += '<div class="hw-stopp' + (i === STOPPS.length - 1 ? " hw-haus" : "") + '" style="left:' + xPos(i) + '%"><i></i></div><div class="hw-name" style="left:' + (xPos(i) - 6.5) + '%">' + STOPPS[i][2] + "</div>";
+    var zeilen = "";
+    for (var k = 0; k < KINDER.length; k++) {
+      var n = KINDER[k][0], e = d[n], s = stelle(e), pos = s ? s.i : 0;
+      h += '<div class="hw-kind hw-k' + k + (s ? "" : " hw-unbekannt") + (s && s.weg ? " hw-unterwegs" : "") + '" style="left:' + xPos(pos) + '%"><b style="background:' + (s ? KINDER[k][1] : "#4a5466") + '">' + n.charAt(0) + "</b>" +
+        (s ? "<small>" + zwei(new Date(e.zeit).getHours()) + ":" + zwei(new Date(e.zeit).getMinutes()) + "</small>" : "") + "</div>";
+      zeilen += '<div class="hw-zeile"><b style="color:' + KINDER[k][1] + '">' + n + "</b> " +
+        (s ? esc(anzeige(e).text) + (s.zuhause ? " ✓" : "") : '<span class="hw-grau">heute noch keine Meldung</span>') + "</div>";
+    }
+    var ab = d._abruf ? new Date(d._abruf) : null;
+    return h + "</div>" + zeilen + (ab && heute(ab.getTime()) ? '<div class="hw-stand">Stand ' + zwei(ab.getHours()) + ":" + zwei(ab.getMinutes()) + "</div>" : "");
+  }
+  function heimweg() {
+    var d = daten(), an = hwAktiv(d), b = document.body;
+    if (an !== /\bhw-an\b/.test(b.className)) b.className = an ? b.className + " hw-an" : b.className.replace(/\s*\bhw-an\b/g, "");
+    if (!an) return;
+    var html = hwHtml(d);
+    var vb = document.getElementById("vertretung"), ziel = document.getElementById("heimweg");
+    if (!ziel && vb) { ziel = document.createElement("div"); ziel.id = "heimweg"; vb.parentNode.insertBefore(ziel, vb); }
+    if (ziel && ziel.getAttribute("data-h") !== html) { ziel.innerHTML = html; ziel.setAttribute("data-h", html); }
+    var sch = document.getElementById("sp-schule"), sz = document.getElementById("sp-hw");
+    if (!sz && sch) { sz = document.createElement("div"); sz.id = "sp-hw"; sz.setAttribute("data-ziel", "vp"); sch.parentNode.insertBefore(sz, sch); }
+    if (sz && sz.getAttribute("data-h") !== html) { sz.innerHTML = html; sz.setAttribute("data-h", html); }
   }
   try { uebernehmen(); } catch (e) {}
   window.addEventListener("hashchange", function () { try { uebernehmen(); } catch (e) {} zeichnen(); }, false); // Safari lädt bei neuer #-Adresse nicht neu
