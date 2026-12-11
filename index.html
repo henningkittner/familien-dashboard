@@ -5575,9 +5575,11 @@ window.MIT_ANGEBOTE = true;
   #heimweg, #sp-hw { box-sizing: border-box; }
   body.hw-an:not(.fokus-vp) #heimweg { display: -webkit-flex; display: flex; height: 345px; padding: 0 4px 4px; }
   html body.hw-an #sp-kach > #sp-hw { display: -webkit-flex; display: flex; -webkit-flex-direction: row; flex-direction: row; padding: 10px; }
-  .hw-map { position: relative; overflow: hidden; -webkit-flex: 1; flex: 1; min-width: 0; border-radius: 12px; background: #1a1d22; }
-  .hw-map img { position: absolute; max-width: none; -webkit-filter: grayscale(1) invert(1) brightness(.92) contrast(1.15); filter: grayscale(1) invert(1) brightness(.92) contrast(1.15); }
-  .hw-map:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at center, rgba(40,60,110,.10) 0%, rgba(8,12,20,.55) 100%); pointer-events: none; }
+  .hw-map { position: relative; overflow: hidden; -webkit-flex: 1; flex: 1; min-width: 0; border-radius: 12px; background: #333c4d; }
+  .hw-map img { position: absolute; max-width: none; visibility: hidden; }
+  .hw-map img.hw-ok { visibility: visible; }
+  .hw-map img.hw-filter { visibility: visible; -webkit-filter: invert(.9) hue-rotate(185deg) saturate(.8) brightness(1.1) contrast(.8); filter: invert(.9) hue-rotate(185deg) saturate(.8) brightness(1.1) contrast(.8); }
+  .hw-map:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(8,12,20,.35) 100%); pointer-events: none; }
   .hw-map svg { position: absolute; left: 0; top: 0; }
   .hw-hp { position: absolute; width: 0; height: 0; }
   .hw-hp i { position: absolute; left: -5px; top: -5px; width: 6px; height: 6px; border-radius: 5px; background: #0e131b; border: 2px solid #e8ecf1; }
@@ -5728,6 +5730,43 @@ window.MIT_ANGEBOTE = true;
     for (var k = 0; k < KINDER.length; k++) { var s = stelle(d[KINDER[k][0]]); if (!s || !s.zuhause) return true; }
     return false;
   }
+  /* Apple-Karten-Look (Henning 11.12.: „wie bei OwnTracks/Apple Maps“): OSM-Kachelfarben per Tabelle in dunkle Apple-Farben umsetzen */
+  var UMF = [ // OSM-Farbe → dunkle Apple-Farbe
+    ["f2efe9", "333c4d"], ["e0dfdf", "394255"], ["d9d0c9", "48526a"], ["c4b6ab", "414a5f"], ["eef0d5", "353f4b"], ["f5e9c6", "3a4252"],
+    ["c8facc", "2e5847"], ["cdebb0", "2e5545"], ["add19e", "2b5042"], ["aed1a0", "2b5042"], ["c8d7ab", "2f5243"], ["aae0cb", "336352"],
+    ["aacbaf", "2c5041"], ["def6c0", "305a48"], ["b5e3b5", "2e5847"], ["dffce2", "305a48"], ["aad3df", "1e3d66"], ["b5d0d0", "203f63"],
+    ["ffffff", "6c778c"], ["f7fabf", "8b8a72"], ["fcd6a4", "8f8670"], ["f9b29c", "917e70"], ["e892a2", "8c7a84"], ["fefefe", "6c778c"],
+    ["f2dad9", "3d4356"], ["ffd6d1", "3e4357"], ["ebdbe8", "3c4257"], ["ffffe5", "3a4254"], ["e7c7ca", "3c4256"], ["f0f0d8", "353f4b"]];
+  var LUT = null;
+  function lut() {
+    if (LUT) return LUT;
+    var p = [], i, r, g, b;
+    for (i = 0; i < UMF.length; i++) { var a = parseInt(UMF[i][0], 16), c = parseInt(UMF[i][1], 16); p.push([a >> 16, a >> 8 & 255, a & 255, c >> 16, c >> 8 & 255, c & 255]); }
+    LUT = new Uint8Array(32 * 32 * 32 * 3);
+    for (r = 0; r < 32; r++) for (g = 0; g < 32; g++) for (b = 0; b < 32; b++) {
+      var R = r * 8 + 4, G = g * 8 + 4, B = b * 8 + 4, best = 1e9, bi = -1, o = ((r * 32 + g) * 32 + b) * 3, d;
+      for (i = 0; i < p.length; i++) { d = (R - p[i][0]) * (R - p[i][0]) + (G - p[i][1]) * (G - p[i][1]) + (B - p[i][2]) * (B - p[i][2]); if (d < best) { best = d; bi = i; } }
+      if (best < 500) { LUT[o] = p[bi][3]; LUT[o + 1] = p[bi][4]; LUT[o + 2] = p[bi][5]; continue; }
+      var L = (0.3 * R + 0.59 * G + 0.11 * B) / 255, t;
+      if (L < 0.6) { t = Math.min(1, (0.6 - L) / 0.45); LUT[o] = 90 + t * 125; LUT[o + 1] = 100 + t * 119; LUT[o + 2] = 120 + t * 107; } // Schrift/Linien → hell
+      else { t = Math.max(0, Math.min(1, (L - 0.75) / 0.25)); LUT[o] = 60 + t * 48; LUT[o + 1] = 68 + t * 51; LUT[o + 2] = 84 + t * 56; }
+    }
+    return LUT;
+  }
+  var UMF_CACHE = {};
+  function umfaerben(img) {
+    var src = img.getAttribute("data-src");
+    if (UMF_CACHE[src]) { img.src = UMF_CACHE[src]; return; }
+    try {
+      var c = document.createElement("canvas"); c.width = img.naturalWidth || 256; c.height = img.naturalHeight || 256;
+      var x = c.getContext("2d"); x.drawImage(img, 0, 0);
+      var bild = x.getImageData(0, 0, c.width, c.height), px = bild.data, l = lut(), o;
+      for (var i = 0; i < px.length; i += 4) { o = (((px[i] >> 3) * 32 + (px[i + 1] >> 3)) * 32 + (px[i + 2] >> 3)) * 3; px[i] = l[o]; px[i + 1] = l[o + 1]; px[i + 2] = l[o + 2]; }
+      x.putImageData(bild, 0, 0);
+      UMF_CACHE[src] = c.toDataURL("image/png");
+      img.onload = null; img.src = UMF_CACHE[src]; img.className = "hw-ok";
+    } catch (e) { img.className = "hw-filter"; } // falls Safari die Kachel nicht lesen darf: alter CSS-Filter
+  }
   // Web-Mercator: Pixel bei Zoom z (256er-Kacheln)
   function px(lat, lon, z) { var n = 256 * Math.pow(2, z), r = lat * Math.PI / 180; return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; }
   function karte(el, d) {
@@ -5746,9 +5785,11 @@ window.MIT_ANGEBOTE = true;
     var f = Math.min(2, (W - 2 * RAND) / Math.max(1, maxx - minx), (H - 2 * RAND - 30) / Math.max(1, maxy - miny)); // Zwischenzoom
     function P(lat, lon) { var q = px(lat, lon, z); return [q[0] * f - ox, q[1] * f - oy]; }
     var T = 256 * f, ox = (minx + maxx) / 2 * f - W / 2, oy = (miny + maxy) / 2 * f - H / 2 - 14, h = "";
+    var hz = z < 18 && (window.devicePixelRatio || 1) >= 2 && f > 1.05 ? z + 1 : z; // Retina: eine Stufe feiner, sonst unscharf
+    T = T / Math.pow(2, hz - z);
     var t0x = Math.floor(ox / T), t0y = Math.floor(oy / T), t1x = Math.floor((ox + W) / T), t1y = Math.floor((oy + H) / T);
     for (var tx = t0x; tx <= t1x; tx++) for (var ty = t0y; ty <= t1y; ty++)
-      h += '<img src="' + KACHEL.replace("{z}", z).replace("{x}", tx).replace("{y}", ty) + '" style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
+      h += (function (u) { return UMF_CACHE[u] ? '<img class="hw-ok" src="' + UMF_CACHE[u] + '"' : '<img crossorigin="anonymous" data-src="' + u + '" src="' + u + '"'; })(KACHEL.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty)) + ' style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
     for (k = 0; k < KINDER.length; k++) {
       s = pos[k];
       if (!s) continue;
@@ -5758,6 +5799,11 @@ window.MIT_ANGEBOTE = true;
     }
     h += '<div class="hw-osm">© OpenStreetMap</div>';
     el.innerHTML = h;
+    var bilder = el.getElementsByTagName("img");
+    for (i = 0; i < bilder.length; i++) if (bilder[i].getAttribute("data-src")) {
+      if (bilder[i].complete && bilder[i].naturalWidth) umfaerben(bilder[i]);
+      else { bilder[i].onload = function () { umfaerben(this); }; bilder[i].onerror = function () { this.className = "hw-filter"; }; }
+    }
   }
   function hwInfo(d) {
     var h = '<div class="hw-titel">Heimweg</div>';
