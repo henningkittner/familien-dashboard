@@ -5711,11 +5711,12 @@ window.MIT_ANGEBOTE = true;
     if (alt) alt.parentNode.removeChild(alt);
     var t = document.createElement("div"); t.innerHTML = h; el.parentNode.insertBefore(t.firstChild, el.nextSibling);
   }
+  var MIT_ORTZEILE = false;
   function zeichnen() {
     try { heimweg(); } catch (e) {}
     var d = /[?&]ortest=1/.test(location.search) ? testDaten() : laden();
     var k = document.querySelectorAll("#vertretung .vp-kopf, .sp-k");
-    for (var i = 0; i < k.length; i++) setzen(k[i], html(nameAus(k[i]), d));
+    for (var i = 0; i < k.length; i++) setzen(k[i], MIT_ORTZEILE ? html(nameAus(k[i]), d) : ""); // Henning 11.12.: Standorttext in der Schulkachel überall raus
   }
 
   /* Heimweg-Karte (Henning 11.12.): Mo–Fr ab 13:00 statt der Schul-Kachel (Home + Sperrbildschirm), bis beide Kinder
