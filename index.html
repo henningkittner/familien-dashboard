@@ -5600,7 +5600,7 @@ window.MIT_ANGEBOTE = true;
   body.hw-an:not([class*=fokus]) #unten .vp-bereich, body.hw-an #sp-kach > #sp-hw { -webkit-flex: 1 !important; flex: 1 !important; width: auto !important; max-width: none !important; }
   body.hw-an #heimweg, body.hw-an #sp-hw { position: relative !important; padding: 6px !important; }
   body.hw-an .hw-map { border-radius: 14px; }
-  body.hw-an .hw-info { position: absolute; right: 18px; top: 18px; width: auto !important; padding: 10px 14px 8px !important; background: rgba(30,36,48,.84); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4); z-index: 5; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  body.hw-an .hw-info { position: absolute; right: 18px; top: 52px; width: auto !important; padding: 10px 14px 8px !important; background: rgba(30,36,48,.84); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4); z-index: 5; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   body.hw-an .hw-info .hw-titel { display: none; }
   body.hw-an .hw-info .hw-zeile { margin: 0 18px 0 0 !important; }
   body.hw-an .hw-info .hw-stand { margin: 0; font-size: 11px; -webkit-align-self: flex-end; align-self: flex-end; }
@@ -5608,6 +5608,10 @@ window.MIT_ANGEBOTE = true;
   .hw-pin b.hw-foto { width: 50px; height: 50px; border-radius: 25px; left: -25px; top: -60px; }
   .hw-pin b.hw-foto:after { left: 19px; top: 50px; }
   body.hw-an #sp-reihe { display: none !important; } /* Henning 11.12.: Wetter + Maschinen weg, solange die Karte da ist */
+  body.hw-an #heimweg, html body.hw-an #sp-kach > #sp-hw { -webkit-flex-direction: column !important; flex-direction: column !important; }
+  body.hw-an #sp-hw .hw-info { top: 40px; }
+  .hw-titel.hw-oben { display: block !important; margin: 4px 6px 8px; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+  body.hw-an:not(.fokus-vp) #heimweg { height: 380px; }
   .hw-ml, .hw-pins { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
   .hw-pins { pointer-events: none; z-index: 3; }
   .hw-ml .maplibregl-canvas { outline: none; }
@@ -5932,8 +5936,8 @@ window.MIT_ANGEBOTE = true;
     return h + (ab && heute(ab.getTime()) ? '<div class="hw-stand">Stand ' + zwei(ab.getHours()) + ":" + zwei(ab.getMinutes()) + "</div>" : "");
   }
   function einsetzen(ziel, d) {
-    if (!ziel.firstChild) ziel.innerHTML = '<div class="hw-map"></div><div class="hw-info"></div>';
-    var m = ziel.firstChild, info = hwInfo(d), sig = JSON.stringify(d) + m.offsetWidth + "x" + m.offsetHeight;
+    if (!ziel.firstChild) ziel.innerHTML = '<div class="hw-titel hw-oben">Heimweg</div><div class="hw-map"></div><div class="hw-info"></div>'; // Henning 11.12.: Überschrift über der Kachel
+    var m = ziel.childNodes[1], info = hwInfo(d), sig = JSON.stringify(d) + m.offsetWidth + "x" + m.offsetHeight;
     if (ziel.getAttribute("data-h") === sig) return;
     ziel.setAttribute("data-h", sig);
     ziel.lastChild.innerHTML = info;
