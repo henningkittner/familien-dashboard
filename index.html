@@ -5719,6 +5719,7 @@ window.MIT_ANGEBOTE = true;
   function hwAktiv(d) {
     if (/[?&]heimweg=1/.test(location.search)) return true;
     if (/[?&]heimweg=0/.test(location.search)) return false;
+    if (!d._abruf) return false; // erst, wenn der iPad-Kurzbefehl „Standort“ einmal Daten geliefert hat
     var j = new Date(), m = j.getHours() * 60 + j.getMinutes();
     if (j.getDay() === 0 || j.getDay() === 6 || m < HW_START || m >= HW_ENDE) return false; // Henning 11.12.: nur Mo–Fr
     for (var k = 0; k < KINDER.length; k++) { var s = stelle(d[KINDER[k][0]]); if (!s || !s.zuhause) return true; }
