@@ -12,6 +12,9 @@
   label { display: block; font-weight: 600; margin: 10px 0 4px; }
   input { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a4558; background: #0f1520; color: #fff; }
   button { margin-top: 14px; width: 100%; font-size: 18px; font-weight: 600; padding: 12px; border: 0; border-radius: 12px; background: #c99bff; color: #1b1b1b; }
+  .fotos { display: flex; gap: 16px; } .fotos > div { flex: 1; text-align: center; }
+  .rund { width: 96px; height: 96px; border-radius: 50%; margin: 8px auto 0; border: 3px solid #fff; background: #4a5466 center/cover no-repeat; line-height: 96px; font-size: 36px; font-weight: 700; }
+  button.klein { font-size: 15px; padding: 9px; }
   #aus { white-space: pre-wrap; font: 14px/1.4 ui-monospace, Menlo, monospace; color: #dfe6f0; }
 </style>
 </head>
@@ -26,6 +29,15 @@
     <input id="k" autocapitalize="off" autocorrect="off" spellcheck="false">
     <button id="sichern">Speichern und testen</button>
     <button id="loeschen" style="background:#3a4558;color:#fff">Vergessen</button>
+  </div>
+  <div class="karte">
+    <label>Fotos für die Karte (bleiben nur hier im iPad)</label>
+    <div class="fotos">
+      <div><div class="rund" id="v-Anna">A</div><button class="klein" data-n="Anna">Foto Anna wählen</button></div>
+      <div><div class="rund" id="v-Felix">F</div><button class="klein" data-n="Felix">Foto Felix wählen</button></div>
+    </div>
+    <input type="file" id="datei" accept="image/*" style="display:none">
+    <button id="fotoweg" style="background:#3a4558;color:#fff">Fotos entfernen</button>
   </div>
   <div class="karte"><div id="aus">–</div></div>
 </main>
@@ -60,6 +72,29 @@
     test();
   };
   document.getElementById("loeschen").onclick = function () { localStorage.removeItem(S); url.value = k.value = ""; aus.textContent = "Vergessen."; };
+  var F = "standort_fotos", datei = document.getElementById("datei"), wer = null;
+  function fotos() { try { return JSON.parse(localStorage.getItem(F)) || {}; } catch (e) { return {}; } }
+  function zeigen() { var f = fotos(); ["Anna", "Felix"].forEach(function (n) { var v = document.getElementById("v-" + n); v.style.backgroundImage = f[n] ? "url(" + f[n] + ")" : ""; v.textContent = f[n] ? "" : n.charAt(0); }); }
+  [].forEach.call(document.querySelectorAll("button.klein"), function (b) { b.onclick = function () { wer = b.getAttribute("data-n"); datei.value = ""; datei.click(); }; });
+  datei.onchange = function () {
+    var d = datei.files && datei.files[0]; if (!d || !wer) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var img = new Image();
+      img.onload = function () { // quadratisch mittig zuschneiden, 160 px, JPEG
+        var c = document.createElement("canvas"), g = 160, m = Math.min(img.width, img.height);
+        c.width = c.height = g;
+        c.getContext("2d").drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, g, g);
+        var f = fotos(); f[wer] = c.toDataURL("image/jpeg", 0.85);
+        try { localStorage.setItem(F, JSON.stringify(f)); aus.textContent = "Foto für " + wer + " gespeichert."; } catch (e) { aus.textContent = "Speichern ging nicht."; }
+        zeigen();
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(d);
+  };
+  document.getElementById("fotoweg").onclick = function () { localStorage.removeItem(F); zeigen(); aus.textContent = "Fotos entfernt."; };
+  zeigen();
   test();
 })();
 </script>
