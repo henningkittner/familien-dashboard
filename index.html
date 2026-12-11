@@ -5866,7 +5866,7 @@ window.MIT_ANGEBOTE = true;
     var a = 90, b = 90, c = -90, e2 = -90;
     for (var i = 0; i < pts.length; i++) { a = Math.min(a, pts[i][0]); c = Math.max(c, pts[i][0]); b = Math.min(b, pts[i][1]); e2 = Math.max(e2, pts[i][1]); }
     m.resize();
-    m.fitBounds([[b, a], [e2, c]], { padding: { top: 120, bottom: 24, left: 40, right: 40 }, maxZoom: 16.5, duration: 0 });
+    m.fitBounds([[b, a], [e2, c]], { padding: { top: 120, bottom: 24, left: 40, right: 40 }, maxZoom: 17.5, duration: 0 });
     var h = "";
     for (var k = 0; k < KINDER.length; k++) if (pos[k]) h += pinHtml(k, pos[k], d[KINDER[k][0]]).replace('<div class="hw-pin', '<div data-ll="' + pos[k].lat + "," + pos[k].lon + '" class="hw-pin');
     el.childNodes[1].innerHTML = h;
@@ -5884,7 +5884,7 @@ window.MIT_ANGEBOTE = true;
     var W = el.offsetWidth, H = el.offsetHeight;
     if (!W || !H) return;
     var pts = [], i, k, s, pos = [];
-    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.0022, s.lon + 0.0033]); pts.push([s.lat - 0.0022, s.lon - 0.0033]); } }
+    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.0012, s.lon + 0.0018]); pts.push([s.lat - 0.0012, s.lon - 0.0018]); } }
     if (!pts.length) pts = [[STOPPS[0][2], STOPPS[0][3]], [STOPPS[6][2], STOPPS[6][3]]];
     if (/[?&]raster=1/.test(location.search)) ML_LADEN = 3;
     if (ML_LADEN === 2 && vektorKarte(el, d, pos, pts)) return;
