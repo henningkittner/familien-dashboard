@@ -5575,11 +5575,11 @@ window.MIT_ANGEBOTE = true;
   #heimweg, #sp-hw { box-sizing: border-box; }
   body.hw-an:not(.fokus-vp) #heimweg { display: -webkit-flex; display: flex; height: 345px; padding: 0 4px 4px; }
   html body.hw-an #sp-kach > #sp-hw { display: -webkit-flex; display: flex; -webkit-flex-direction: row; flex-direction: row; padding: 10px; }
-  .hw-map { position: relative; overflow: hidden; -webkit-flex: 1; flex: 1; min-width: 0; border-radius: 12px; background: #333c4d; }
+  .hw-map { position: relative; overflow: hidden; -webkit-flex: 1; flex: 1; min-width: 0; border-radius: 12px; background: #46516a; }
   .hw-map img { position: absolute; max-width: none; visibility: hidden; }
   .hw-map img.hw-ok { visibility: visible; }
   .hw-map img.hw-filter { visibility: visible; -webkit-filter: invert(.9) hue-rotate(185deg) saturate(.8) brightness(1.1) contrast(.8); filter: invert(.9) hue-rotate(185deg) saturate(.8) brightness(1.1) contrast(.8); }
-  .hw-map:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(8,12,20,.35) 100%); pointer-events: none; }
+  .hw-map:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 65%, rgba(8,12,20,.22) 100%); pointer-events: none; }
   .hw-map svg { position: absolute; left: 0; top: 0; }
   .hw-hp { position: absolute; width: 0; height: 0; }
   .hw-hp i { position: absolute; left: -5px; top: -5px; width: 6px; height: 6px; border-radius: 5px; background: #0e131b; border: 2px solid #e8ecf1; }
@@ -5732,11 +5732,11 @@ window.MIT_ANGEBOTE = true;
   }
   /* Apple-Karten-Look (Henning 11.12.: „wie bei OwnTracks/Apple Maps“): OSM-Kachelfarben per Tabelle in dunkle Apple-Farben umsetzen */
   var UMF = [ // OSM-Farbe → dunkle Apple-Farbe
-    ["f2efe9", "333c4d"], ["e0dfdf", "394255"], ["d9d0c9", "48526a"], ["c4b6ab", "414a5f"], ["eef0d5", "353f4b"], ["f5e9c6", "3a4252"],
-    ["c8facc", "2e5847"], ["cdebb0", "2e5545"], ["add19e", "2b5042"], ["aed1a0", "2b5042"], ["c8d7ab", "2f5243"], ["aae0cb", "336352"],
-    ["aacbaf", "2c5041"], ["def6c0", "305a48"], ["b5e3b5", "2e5847"], ["dffce2", "305a48"], ["aad3df", "1e3d66"], ["b5d0d0", "203f63"],
-    ["ffffff", "6c778c"], ["f7fabf", "8b8a72"], ["fcd6a4", "8f8670"], ["f9b29c", "917e70"], ["e892a2", "8c7a84"], ["fefefe", "6c778c"],
-    ["f2dad9", "3d4356"], ["ffd6d1", "3e4357"], ["ebdbe8", "3c4257"], ["ffffe5", "3a4254"], ["e7c7ca", "3c4256"], ["f0f0d8", "353f4b"]];
+    ["f2efe9", "48546a"], ["e0dfdf", "505b74"], ["d9d0c9", "63708f"], ["c4b6ab", "5a6681"], ["eef0d5", "4a5767"], ["f5e9c6", "515b70"],
+    ["c8facc", "417862"], ["cdebb0", "41745f"], ["add19e", "3d6e5b"], ["aed1a0", "3d6e5b"], ["c8d7ab", "43705d"], ["aae0cb", "488670"],
+    ["aacbaf", "3f6e5a"], ["def6c0", "447b63"], ["b5e3b5", "417862"], ["dffce2", "447b63"], ["aad3df", "2d558a"], ["b5d0d0", "2f5786"],
+    ["ffffff", "92a0bc"], ["f7fabf", "bab99a"], ["fcd6a4", "bfb497"], ["f9b29c", "c2a997"], ["e892a2", "bca4b1"], ["fefefe", "92a0bc"],
+    ["f2dad9", "555d75"], ["ffd6d1", "565d77"], ["ebdbe8", "545b77"], ["ffffe5", "515b73"], ["e7c7ca", "545b75"], ["f0f0d8", "4a5767"]];
   var LUT = null;
   function lut() {
     if (LUT) return LUT;
@@ -5748,8 +5748,8 @@ window.MIT_ANGEBOTE = true;
       for (i = 0; i < p.length; i++) { d = (R - p[i][0]) * (R - p[i][0]) + (G - p[i][1]) * (G - p[i][1]) + (B - p[i][2]) * (B - p[i][2]); if (d < best) { best = d; bi = i; } }
       if (best < 500) { LUT[o] = p[bi][3]; LUT[o + 1] = p[bi][4]; LUT[o + 2] = p[bi][5]; continue; }
       var L = (0.3 * R + 0.59 * G + 0.11 * B) / 255, t;
-      if (L < 0.6) { t = Math.min(1, (0.6 - L) / 0.45); LUT[o] = 90 + t * 125; LUT[o + 1] = 100 + t * 119; LUT[o + 2] = 120 + t * 107; } // Schrift/Linien → hell
-      else { t = Math.max(0, Math.min(1, (L - 0.75) / 0.25)); LUT[o] = 60 + t * 48; LUT[o + 1] = 68 + t * 51; LUT[o + 2] = 84 + t * 56; }
+      if (L < 0.6) { t = Math.min(1, (0.6 - L) / 0.45); LUT[o] = 115 + t * 115; LUT[o + 1] = 125 + t * 110; LUT[o + 2] = 145 + t * 100; } // Schrift/Linien → hell
+      else { t = Math.max(0, Math.min(1, (L - 0.75) / 0.25)); LUT[o] = 82 + t * 60; LUT[o + 1] = 92 + t * 63; LUT[o + 2] = 112 + t * 66; }
     }
     return LUT;
   }
@@ -5851,7 +5851,7 @@ window.MIT_ANGEBOTE = true;
       var d = laden();
       for (var k = 0; k < KINDER.length; k++) {
         var n = KINDER[k][0], r = o[n.toLowerCase()];
-        if (!r || typeof r.lat !== "number") continue;
+        if (!r || typeof r.lat !== "number") { if (d[n] && !d[n].lat) delete d[n]; continue; } // alte Kurzbefehl-Meldung (z. B. „Schule“) nicht weiter zeigen
         var reg = (r.inregions || []).join(" ");
         d[n] = { was: /zuhause|daheim|home/i.test(reg) ? "Zuhause angekommen" : /schule/i.test(reg) ? "Schule angekommen" : "unterwegs",
           zeit: (r.tst || 0) * 1000, lat: r.lat, lon: r.lon, akku: r.batt };
