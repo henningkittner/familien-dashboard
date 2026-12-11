@@ -5606,6 +5606,7 @@ window.MIT_ANGEBOTE = true;
   .hw-pin b.hw-foto, .hw-zeile b.hw-foto { color: transparent; }
   .hw-pin b.hw-foto { width: 50px; height: 50px; border-radius: 25px; left: -25px; top: -60px; }
   .hw-pin b.hw-foto:after { left: 19px; top: 50px; }
+  body.hw-an #sp-reihe { display: none !important; } /* Henning 11.12.: Wetter + Maschinen weg, solange die Karte da ist */
   .hw-ml, .hw-pins { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
   .hw-pins { pointer-events: none; z-index: 3; }
   .hw-ml .maplibregl-canvas { outline: none; }
@@ -5819,7 +5820,8 @@ window.MIT_ANGEBOTE = true;
   var SAT_STIL = {
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-    sources: { s: { type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 19 },
+    // amtliches Luftbild Bayern (DOP 40 cm, Open Data, CORS *) – deutlich schärfer und aktueller als Esri (Henning 11.12.: „bessere Karten?“)
+    sources: { s: { type: "raster", tiles: ["https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg"], tileSize: 512 },
       o: { type: "vector", url: "https://tiles.openfreemap.org/planet" } },
     layers: [
       { id: "luftbild", type: "raster", source: "s", paint: { "raster-saturation": -0.05, "raster-brightness-max": 0.95 } },
@@ -5855,7 +5857,7 @@ window.MIT_ANGEBOTE = true;
   function vektorKarte(el, d, pos, pts) {
     var m = el._ml;
     if (!m || !el.contains(m.getContainer())) {
-      el.innerHTML = '<div class="hw-ml"></div><div class="hw-pins"></div><div class="hw-osm">' + (SAT ? "Luftbild © Esri, Maxar · " : "") + "© OpenFreeMap © OpenStreetMap</div>";
+      el.innerHTML = '<div class="hw-ml"></div><div class="hw-pins"></div><div class="hw-osm">' + (SAT ? "Luftbild © Bayerische Vermessungsverwaltung · " : "") + "© OpenFreeMap © OpenStreetMap</div>";
       try { m = el._ml = new maplibregl.Map({ container: el.firstChild, style: SAT ? SAT_STIL : APPLE_STIL, interactive: false, attributionControl: false, fadeDuration: 0, center: [pts[0][1], pts[0][0]], zoom: 14 }); }
       catch (x) { ML_LADEN = 3; el._ml = null; return false; }
       m.on("render", function () { pinsSetzen(el); });
