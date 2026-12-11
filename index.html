@@ -5570,7 +5570,7 @@ window.MIT_ANGEBOTE = true;
   /* Heimweg-Karte (Henning 11.12.): ersetzt ab 13:00 die Schul-Kachel */
   #heimweg, #sp-kach > #sp-hw { display: none; }
   body.hw-an:not(.fokus-vp) #heimweg { display: block; }
-  html body.hw-an:not(.fokus-vp) #vertretung, html body.hw-an:not(.fokus-vp):not(.we-ue) #unten .vp-bereich > h2.vp-titel { display: none !important; }
+  html body.hw-home:not(.fokus-vp) #vertretung, html body.hw-home:not(.fokus-vp):not(.we-ue) #unten .vp-bereich > h2.vp-titel { display: none !important; }
   body.hw-an #sp-kach > #sp-schule { display: none; }
   body.hw-an #sp-kach > #sp-hw { background: linear-gradient(180deg, rgba(175,120,255,.13), rgba(175,120,255,.04)) #0b0f16; }
   #heimweg, #sp-hw { box-sizing: border-box; }
@@ -5596,8 +5596,8 @@ window.MIT_ANGEBOTE = true;
   @-webkit-keyframes hw-puls { 50% { box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 22px 8px rgba(255,255,255,.35); } }
   @keyframes hw-puls { 50% { box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 22px 8px rgba(255,255,255,.35); } }
   /* Variante B (Henning 11.12.): Karte über die ganze Breite, Termine solange aus, Kinder als Glas-Leiste auf der Karte */
-  body.hw-an:not([class*=fokus]) #unten .kal-spalte, body.hw-an #sp-rechts { display: none !important; }
-  body.hw-an:not([class*=fokus]) #unten .vp-bereich, body.hw-an #sp-kach > #sp-hw { -webkit-flex: 1 !important; flex: 1 !important; width: auto !important; max-width: none !important; }
+  body.hw-home:not([class*=fokus]) #unten .kal-spalte, body.hw-an #sp-rechts { display: none !important; }
+  body.hw-home:not([class*=fokus]) #unten .vp-bereich, body.hw-an #sp-kach > #sp-hw { -webkit-flex: 1 !important; flex: 1 !important; width: auto !important; max-width: none !important; }
   body.hw-an #heimweg, body.hw-an #sp-hw { position: relative !important; padding: 6px !important; }
   body.hw-an .hw-map { border-radius: 14px; }
   body.hw-an .hw-info { position: absolute; right: 18px; top: 52px; width: auto !important; padding: 10px 14px 8px !important; background: rgba(30,36,48,.84); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4); z-index: 5; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
@@ -5946,12 +5946,14 @@ window.MIT_ANGEBOTE = true;
     ziel.lastChild.innerHTML = info;
     karte(m, d);
   }
+  var HW_HOME = false; // true: Karte auch auf Home (dann Klasse hw-home setzen)
   function heimwegNeu() { var a = document.querySelectorAll("#heimweg, #sp-hw"); for (var i = 0; i < a.length; i++) a[i].removeAttribute("data-h"); heimweg(); }
   function heimweg() {
     var d = daten(), an = hwAktiv(d), b = document.body;
     if (an !== /\bhw-an\b/.test(b.className)) b.className = an ? b.className + " hw-an" : b.className.replace(/\s*\bhw-an\b/g, "");
     if (!an) return;
     var vb = document.getElementById("vertretung"), ziel = document.getElementById("heimweg");
+    if (!HW_HOME) { if (ziel) ziel.parentNode.removeChild(ziel); ziel = null; vb = null; } // Henning 11.12.: Karte nur auf dem Sperrbildschirm
     if (!ziel && vb) { ziel = document.createElement("div"); ziel.id = "heimweg"; vb.parentNode.insertBefore(ziel, vb); }
     if (ziel) einsetzen(ziel, d);
     var sch = document.getElementById("sp-schule"), sz = document.getElementById("sp-hw");
