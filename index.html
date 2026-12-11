@@ -5571,32 +5571,34 @@ window.MIT_ANGEBOTE = true;
   body.hw-an:not(.fokus-vp) #heimweg { display: block; }
   html body.hw-an:not(.fokus-vp) #vertretung, html body.hw-an:not(.fokus-vp):not(.we-ue) #unten .vp-bereich > h2.vp-titel { display: none !important; }
   body.hw-an #sp-kach > #sp-schule { display: none; }
-  body.hw-an #sp-kach > #sp-hw { display: block; background: linear-gradient(180deg, rgba(175,120,255,.13), rgba(175,120,255,.04)) #0b0f16; }
-  #heimweg { padding: 0 14px; }
-  .hw-titel { font-size: 15px; color: #b9c4d6; margin: 0 0 4px; }
+  body.hw-an #sp-kach > #sp-hw { background: linear-gradient(180deg, rgba(175,120,255,.13), rgba(175,120,255,.04)) #0b0f16; }
+  #heimweg, #sp-hw { box-sizing: border-box; }
+  body.hw-an:not(.fokus-vp) #heimweg { display: -webkit-flex; display: flex; height: 345px; padding: 0 4px 4px; }
+  html body.hw-an #sp-kach > #sp-hw { display: -webkit-flex; display: flex; -webkit-flex-direction: row; flex-direction: row; padding: 10px; }
+  .hw-map { position: relative; overflow: hidden; -webkit-flex: 1; flex: 1; min-width: 0; border-radius: 12px; background: #1a1d22; }
+  .hw-map img { position: absolute; max-width: none; -webkit-filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.85) saturate(.6); filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.85) saturate(.6); }
+  .hw-map svg { position: absolute; left: 0; top: 0; }
+  .hw-hp { position: absolute; width: 0; height: 0; }
+  .hw-hp i { position: absolute; left: -5px; top: -5px; width: 6px; height: 6px; border-radius: 5px; background: #0e131b; border: 2px solid #e8ecf1; }
+  .hw-hp span { position: absolute; top: -8px; font-size: 11px; line-height: 14px; color: #c9d1dd; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .hw-hp .hw-r { left: 9px; } .hw-hp .hw-l { right: 9px; }
+  .hw-pin { position: absolute; width: 0; height: 0; z-index: 2; }
+  .hw-pin b { position: absolute; left: -17px; top: -44px; width: 34px; height: 34px; line-height: 34px; border-radius: 17px; text-align: center; color: #fff; font-size: 17px; font-weight: 700; box-shadow: 0 0 0 3px #fff, 0 3px 10px rgba(0,0,0,.6); }
+  .hw-pin b:after { content: ""; position: absolute; left: 12px; top: 35px; border: 5px solid transparent; border-top: 7px solid #fff; }
+  .hw-pin small { position: absolute; left: 22px; top: -38px; padding: 1px 5px; border-radius: 5px; background: rgba(14,19,27,.85); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .hw-pin2 b { left: -17px; } .hw-pin2 small { left: auto; right: 22px; }
+  .hw-unterwegs b { -webkit-animation: hw-puls 1.6s ease-in-out infinite; animation: hw-puls 1.6s ease-in-out infinite; }
+  @-webkit-keyframes hw-puls { 50% { box-shadow: 0 0 0 3px #fff, 0 0 18px 6px rgba(255,255,255,.45); } }
+  @keyframes hw-puls { 50% { box-shadow: 0 0 0 3px #fff, 0 0 18px 6px rgba(255,255,255,.45); } }
+  .hw-osm { position: absolute; right: 4px; bottom: 2px; font-size: 9px; color: rgba(255,255,255,.45); }
+  .hw-info { width: 200px; -webkit-flex-shrink: 0; flex-shrink: 0; padding: 2px 0 0 14px; box-sizing: border-box; }
+  #sp-hw .hw-info { width: 170px; }
+  .hw-titel { font-size: 15px; color: #b9c4d6; margin: 0 0 12px; }
   .hw-titel:before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 8px; vertical-align: 1px; background: #c99bff; }
   #sp-hw .hw-titel { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8f9bb0; } #sp-hw .hw-titel:before { display: none; }
-  .hw-karte { position: relative; height: 150px; margin: 6px 0 10px; }
-  .hw-str { position: absolute; top: 92px; height: 6px; margin-top: -3px; border-radius: 3px; }
-  .hw-s3 { background: #b3409f; } .hw-bus { background: #3d7be0; }
-  .hw-fuss { height: 0; margin-top: 0; border-top: 3px dotted #6b7689; border-radius: 0; top: 91px; }
-  .hw-stopp { position: absolute; top: 0; width: 0; }
-  .hw-stopp i { position: absolute; top: 84px; left: -8px; width: 10px; height: 10px; border-radius: 8px; background: #0e131b; border: 3px solid #e8ecf1; }
-  .hw-name { position: absolute; top: 0; width: 13%; height: 30px; display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; -webkit-justify-content: center; justify-content: center; text-align: center; font-size: 12px; line-height: 14px; color: #b9c4d6; white-space: nowrap; }
-  #sp-hw .hw-name { font-size: 11px; }
-  .hw-haus i { border-color: #30d158; }
-  .hw-kind { position: absolute; width: 0; }
-  .hw-kind b { position: absolute; left: -15px; width: 30px; height: 30px; line-height: 30px; border-radius: 15px; text-align: center; color: #fff; font-size: 16px; font-weight: 700; box-shadow: 0 0 0 3px #0e131b; }
-  .hw-kind small { position: absolute; left: -30px; width: 60px; text-align: center; font-size: 12px; color: #e8ecf1; font-weight: 600; }
-  .hw-k0 b { top: 44px; } .hw-k0 small { top: 74px; display: none; }
-  .hw-k0 b:after { content: ""; position: absolute; left: 13px; top: 30px; width: 4px; height: 12px; background: inherit; }
-  .hw-k1 b { top: 112px; } .hw-k1 b:after { content: ""; position: absolute; left: 13px; top: -14px; width: 4px; height: 14px; background: inherit; }
-  .hw-k0 small, .hw-k1 small { display: none; }
-  .hw-unterwegs b { -webkit-animation: hw-puls 1.6s ease-in-out infinite; animation: hw-puls 1.6s ease-in-out infinite; }
-  @-webkit-keyframes hw-puls { 50% { box-shadow: 0 0 0 3px #0e131b, 0 0 14px 4px rgba(255,255,255,.35); } }
-  @keyframes hw-puls { 50% { box-shadow: 0 0 0 3px #0e131b, 0 0 14px 4px rgba(255,255,255,.35); } }
-  .hw-zeile { font-size: 17px; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hw-zeile b { font-weight: 600; margin-right: 4px; }
-  #sp-hw .hw-zeile { font-size: 16px; }
+  .hw-zeile { display: -webkit-flex; display: flex; margin-bottom: 14px; font-size: 15px; line-height: 19px; color: #e8ecf1; }
+  .hw-zeile > b { -webkit-flex-shrink: 0; flex-shrink: 0; width: 28px; height: 28px; line-height: 28px; border-radius: 14px; text-align: center; color: #fff; font-size: 14px; margin: 2px 10px 0 0; }
+  .hw-n { font-weight: 600; font-size: 17px; }
   .hw-grau { color: #8f9bb0; } .hw-stand { font-size: 12px; color: #6b7689; margin-top: 6px; }
 </style><script>
 /* Kinder-Standort ohne Server (Henning 11.12.): Die Kinder-iPhones schreiben per Automation (Ort ankommen/verlassen)
@@ -5632,9 +5634,10 @@ window.MIT_ANGEBOTE = true;
     for (var i = 0; i < zeilen.length; i++) {
       var f = zeilen[i].split("|");
       if (f.length < 3) continue;
-      var name = trim(f[0]), was = trim(f[1]), zeit = datum(f.slice(2).join("|"));
+      var rest = f.slice(2).join("|"), name = trim(f[0]), was = trim(f[1]), zeit = datum(rest);
+      var ko = /(4[78][.,]\d{3,})\D{1,6}?(1[01][.,]\d{3,})/.exec(rest.replace(/\d{1,2}\.\d{1,2}\.\d{2,4}/g, " ")); // optional Breitengrad/Längengrad (deutsch mit Komma)
       if (!name || !was || !zeit) continue;
-      if (!d[name] || zeit >= d[name].zeit) d[name] = { was: was, zeit: zeit };
+      if (!d[name] || zeit >= d[name].zeit) d[name] = { was: was, zeit: zeit, lat: ko ? +ko[1].replace(",", ".") : null, lon: ko ? +ko[2].replace(",", ".") : null };
     }
     d._abruf = Date.now();
     speichern(d);
@@ -5677,62 +5680,110 @@ window.MIT_ANGEBOTE = true;
   }
 
   /* Heimweg-Karte (Henning 11.12.): Mo–Fr ab 13:00 statt der Schul-Kachel (Home + Sperrbildschirm), bis beide Kinder
-     „Zuhause angekommen“ gemeldet haben, spätestens bis HW_ENDE. Der iPad-Kurzbefehl „Standort“ holt 13:00–13:45 alle 5 Min.
-     Test: ?heimweg=1 (mit ?ortest=1 Beispieldaten). */
+     „Zuhause angekommen“ gemeldet haben, spätestens bis HW_ENDE (Abfrage endet 13:45). Echte Straßenkarte (Henning:
+     „wie bei Wo ist?“): CARTO-Kacheln dunkel (OpenStreetMap), selbst gerechnet ohne Bibliothek (ES5, iOS 15).
+     Position: Koordinaten aus der Meldung, sonst Haltepunkt (bei „verlassen“ halb zum nächsten). Test: ?heimweg=1&ortest=1 */
   var HW_START = 13 * 60, HW_ENDE = 14 * 60 + 30;
-  var STOPPS = [ // Name, Suchwort in der Meldung, Kurzname auf der Karte
-    ["Schule", /schule/i, "Schule"], ["S-Bahn Taufkirchen", /taufkirchen/i, "S Tauf-<br>kirchen"], ["S-Bahn Unterhaching", /unterhaching/i, "S Unter-<br>haching"],
-    ["Jahnstraße", /jahn/i, "Jahn-<br>straße"], ["Ottobrunner Straße", /ottobrunner|otzobrunner/i, "Otto-<br>brunner"],
-    ["Truderinger Straße", /truderinger/i, "Trude-<br>ringer"], ["Goerdelerstraße", /goerdeler/i, "Goerdeler"], ["Zuhause", /zuhause|daheim|home/i, "Zuhause"]];
-  var STRECKE = ["fuss", "s3", "bus", "bus", "bus", "bus", "fuss"]; // Abschnitt i → i+1
+  var STOPPS = [ // Name, Suchwort, Breite, Länge, Kurzname (Koordinaten: MVV-Haltestellen, Schule laut OSM)
+    ["Schule", /schule/i, 48.04688, 11.60761, "Schule"], ["S-Bahn Taufkirchen", /taufkirchen/i, 48.05147, 11.60925, "S Taufkirchen"],
+    ["S-Bahn Unterhaching", /unterhaching/i, 48.06523, 11.61324, "S Unterhaching"], ["Jahnstraße", /jahn/i, 48.06228, 11.61475, ""],
+    ["Ottobrunner Straße", /ottobrunner|otzobrunner/i, 48.06047, 11.61952, ""], ["Truderinger Straße", /truderinger/i, 48.06401, 11.62508, ""],
+    ["Goerdelerstraße", /goerdeler/i, 48.0654, 11.62236, "Goerdelerstr."], ["Zuhause", /zuhause|daheim|home/i, 48.0654, 11.62236, ""]];
+  var STRECKE = ["fuss", "s3", "bus", "bus", "bus", "bus"]; // Abschnitt i → i+1 (bis Goerdelerstraße)
+  var FARBE = { fuss: "#8f9bb0", s3: "#c0399f", bus: "#4f8ef7" };
   var KINDER = [["Anna", "#e0679b"], ["Felix", "#4f8ef7"]];
+  var KACHEL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"; // CARTO will inzwischen einen Schlüssel → OSM, per CSS abgedunkelt
   function heute(t) { return new Date(t).toDateString() === new Date().toDateString(); }
-  function stelle(e) { // → { i: Haltepunkt (x.5 = unterwegs), text }
+  function stelle(e) { // → { lat, lon, weg, zuhause }
     if (!e || !heute(e.zeit)) return null;
+    var verl = /verlassen|weg\b|los/i.test(e.was);
     for (var i = STOPPS.length - 1; i >= 0; i--) if (STOPPS[i][1].test(e.was)) {
-      var weg = /verlassen|weg|los/i.test(e.was) && i < STOPPS.length - 1;
-      return { i: weg ? i + 0.5 : i, weg: weg, zuhause: i === STOPPS.length - 1 && !/verlassen|weg|los/i.test(e.was), stopp: STOPPS[i][0] };
+      var weg = verl && i < STOPPS.length - 2, a = STOPPS[i], b = STOPPS[Math.min(i + 1, STOPPS.length - 1)];
+      var r = { lat: weg ? (a[2] + b[2]) / 2 : a[2], lon: weg ? (a[3] + b[3]) / 2 : a[3], weg: weg, zuhause: i === STOPPS.length - 1 && !verl };
+      if (e.lat && e.lon) { r.lat = e.lat; r.lon = e.lon; }
+      return r;
     }
-    return null;
+    return e.lat && e.lon ? { lat: e.lat, lon: e.lon, weg: verl, zuhause: false } : null;
   }
   function daten() { return /[?&]ortest=1/.test(location.search) ? testDaten() : laden(); }
   function hwAktiv(d) {
     if (/[?&]heimweg=1/.test(location.search)) return true;
     if (/[?&]heimweg=0/.test(location.search)) return false;
     var j = new Date(), m = j.getHours() * 60 + j.getMinutes();
-    if (j.getDay() === 0 || j.getDay() === 6 || m < HW_START || m >= HW_ENDE) return false;
+    if (j.getDay() === 0 || j.getDay() === 6 || m < HW_START || m >= HW_ENDE) return false; // Henning 11.12.: nur Mo–Fr
     for (var k = 0; k < KINDER.length; k++) { var s = stelle(d[KINDER[k][0]]); if (!s || !s.zuhause) return true; }
     return false;
   }
-  function xPos(i) { return 4 + i * 92 / (STOPPS.length - 1); }
-  function hwHtml(d) {
-    var h = '<div class="hw-titel">Heimweg</div><div class="hw-karte">', i;
-    for (i = 0; i < STOPPS.length - 1; i++)
-      h += '<div class="hw-str hw-' + STRECKE[i] + '" style="left:' + xPos(i) + "%;width:" + (xPos(i + 1) - xPos(i)) + '%"></div>';
-    for (i = 0; i < STOPPS.length; i++)
-      h += '<div class="hw-stopp' + (i === STOPPS.length - 1 ? " hw-haus" : "") + '" style="left:' + xPos(i) + '%"><i></i></div><div class="hw-name" style="left:' + (xPos(i) - 6.5) + '%">' + STOPPS[i][2] + "</div>";
-    var zeilen = "";
+  // Web-Mercator: Pixel bei Zoom z (256er-Kacheln)
+  function px(lat, lon, z) { var n = 256 * Math.pow(2, z), r = lat * Math.PI / 180; return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; }
+  function karte(el, d) {
+    var W = el.offsetWidth, H = el.offsetHeight;
+    if (!W || !H) return;
+    var pts = [], i, k, s;
+    for (i = 0; i < STOPPS.length - 1; i++) pts.push([STOPPS[i][2], STOPPS[i][3]]);
+    var pos = [];
+    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) pts.push([s.lat, s.lon]); }
+    // Ausschnitt: alle Punkte + Rand, größter Zoom, bei dem es passt
+    var z = 17, a, b, minx, maxx, miny, maxy, RAND = 34;
+    for (; z > 10; z--) {
+      minx = miny = 1e12; maxx = maxy = -1e12;
+      for (i = 0; i < pts.length; i++) { a = px(pts[i][0], pts[i][1], z); minx = Math.min(minx, a[0]); maxx = Math.max(maxx, a[0]); miny = Math.min(miny, a[1]); maxy = Math.max(maxy, a[1]); }
+      if (maxx - minx <= W - 2 * RAND && maxy - miny <= H - 2 * RAND - 30) break;
+    }
+    var f = Math.min(2, (W - 2 * RAND) / Math.max(1, maxx - minx), (H - 2 * RAND - 30) / Math.max(1, maxy - miny)); // Zwischenzoom
+    function P(lat, lon) { var q = px(lat, lon, z); return [q[0] * f - ox, q[1] * f - oy]; }
+    var T = 256 * f, ox = (minx + maxx) / 2 * f - W / 2, oy = (miny + maxy) / 2 * f - H / 2 - 14, h = "";
+    var t0x = Math.floor(ox / T), t0y = Math.floor(oy / T), t1x = Math.floor((ox + W) / T), t1y = Math.floor((oy + H) / T);
+    for (var tx = t0x; tx <= t1x; tx++) for (var ty = t0y; ty <= t1y; ty++)
+      h += '<img src="' + KACHEL.replace("{z}", z).replace("{x}", tx).replace("{y}", ty) + '" style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
+    var svg = '<svg width="' + W + '" height="' + H + '">';
+    for (i = 0; i < STRECKE.length; i++) {
+      a = P(STOPPS[i][2], STOPPS[i][3]); b = P(STOPPS[i + 1][2], STOPPS[i + 1][3]);
+      svg += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + FARBE[STRECKE[i]] + '" stroke-width="' + (STRECKE[i] === "fuss" ? 3 : 5) + '" stroke-linecap="round"' + (STRECKE[i] === "fuss" ? ' stroke-dasharray="1 7"' : ' stroke-opacity=".85"') + "/>";
+    }
+    h += svg + "</svg>";
+    for (i = 0; i < STOPPS.length - 1; i++) {
+      a = P(STOPPS[i][2], STOPPS[i][3]);
+      h += '<div class="hw-hp" style="left:' + a[0] + "px;top:" + a[1] + 'px"><i></i>' + (STOPPS[i][4] ? '<span class="' + (a[0] < W * 0.6 ? "hw-r" : "hw-l") + '">' + STOPPS[i][4] + "</span>" : "") + "</div>";
+    }
+    for (k = 0; k < KINDER.length; k++) {
+      s = pos[k];
+      if (!s) continue;
+      a = P(s.lat, s.lon);
+      var e = d[KINDER[k][0]], z2 = new Date(e.zeit);
+      h += '<div class="hw-pin' + (s.weg ? " hw-unterwegs" : "") + (k ? " hw-pin2" : "") + '" style="left:' + a[0] + "px;top:" + a[1] + 'px"><b style="background:' + KINDER[k][1] + '">' + KINDER[k][0].charAt(0) + "</b><small>" + zwei(z2.getHours()) + ":" + zwei(z2.getMinutes()) + "</small></div>";
+    }
+    h += '<div class="hw-osm">© OpenStreetMap</div>';
+    el.innerHTML = h;
+  }
+  function hwInfo(d) {
+    var h = '<div class="hw-titel">Heimweg</div>';
     for (var k = 0; k < KINDER.length; k++) {
-      var n = KINDER[k][0], e = d[n], s = stelle(e), pos = s ? s.i : 0;
-      h += '<div class="hw-kind hw-k' + k + (s ? "" : " hw-unbekannt") + (s && s.weg ? " hw-unterwegs" : "") + '" style="left:' + xPos(pos) + '%"><b style="background:' + (s ? KINDER[k][1] : "#4a5466") + '">' + n.charAt(0) + "</b>" +
-        (s ? "<small>" + zwei(new Date(e.zeit).getHours()) + ":" + zwei(new Date(e.zeit).getMinutes()) + "</small>" : "") + "</div>";
-      zeilen += '<div class="hw-zeile"><b style="color:' + KINDER[k][1] + '">' + n + "</b> " +
-        (s ? esc(anzeige(e).text) + (s.zuhause ? " ✓" : "") : '<span class="hw-grau">heute noch keine Meldung</span>') + "</div>";
+      var n = KINDER[k][0], e = d[n], s = stelle(e);
+      h += '<div class="hw-zeile"><b style="background:' + (s ? KINDER[k][1] : "#4a5466") + '">' + n.charAt(0) + '</b><div><div class="hw-n">' + n + (s && s.zuhause ? " ✓" : "") + "</div>" +
+        (s ? esc(anzeige(e).text) : '<span class="hw-grau">heute noch keine Meldung</span>') + "</div></div>";
     }
     var ab = d._abruf ? new Date(d._abruf) : null;
-    return h + "</div>" + zeilen + (ab && heute(ab.getTime()) ? '<div class="hw-stand">Stand ' + zwei(ab.getHours()) + ":" + zwei(ab.getMinutes()) + "</div>" : "");
+    return h + (ab && heute(ab.getTime()) ? '<div class="hw-stand">Stand ' + zwei(ab.getHours()) + ":" + zwei(ab.getMinutes()) + "</div>" : "");
+  }
+  function einsetzen(ziel, d) {
+    if (!ziel.firstChild) ziel.innerHTML = '<div class="hw-map"></div><div class="hw-info"></div>';
+    var m = ziel.firstChild, info = hwInfo(d), sig = JSON.stringify(d) + m.offsetWidth + "x" + m.offsetHeight;
+    if (ziel.getAttribute("data-h") === sig) return;
+    ziel.setAttribute("data-h", sig);
+    ziel.lastChild.innerHTML = info;
+    karte(m, d);
   }
   function heimweg() {
     var d = daten(), an = hwAktiv(d), b = document.body;
     if (an !== /\bhw-an\b/.test(b.className)) b.className = an ? b.className + " hw-an" : b.className.replace(/\s*\bhw-an\b/g, "");
     if (!an) return;
-    var html = hwHtml(d);
     var vb = document.getElementById("vertretung"), ziel = document.getElementById("heimweg");
     if (!ziel && vb) { ziel = document.createElement("div"); ziel.id = "heimweg"; vb.parentNode.insertBefore(ziel, vb); }
-    if (ziel && ziel.getAttribute("data-h") !== html) { ziel.innerHTML = html; ziel.setAttribute("data-h", html); }
+    if (ziel) einsetzen(ziel, d);
     var sch = document.getElementById("sp-schule"), sz = document.getElementById("sp-hw");
     if (!sz && sch) { sz = document.createElement("div"); sz.id = "sp-hw"; sz.setAttribute("data-ziel", "vp"); sch.parentNode.insertBefore(sz, sch); }
-    if (sz && sz.getAttribute("data-h") !== html) { sz.innerHTML = html; sz.setAttribute("data-h", html); }
+    if (sz) einsetzen(sz, d);
   }
   try { uebernehmen(); } catch (e) {}
   window.addEventListener("hashchange", function () { try { uebernehmen(); } catch (e) {} zeichnen(); }, false); // Safari lädt bei neuer #-Adresse nicht neu
