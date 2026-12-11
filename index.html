@@ -5561,6 +5561,94 @@ window.MIT_ANGEBOTE = true;
 })();
 
 </script>
+<style>
+  #vertretung .ort { font-size: 15px; font-weight: 500; margin: 1px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sp-schule .ort { font-size: 14px; font-weight: 500; margin: 0 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ort svg { vertical-align: -1px; margin-right: 2px; }
+  .ort-da { color: #30d158; } .ort-weg { color: #ffb340; } .ort-alt { color: #8f9bb0 !important; }
+</style><script>
+/* Kinder-Standort ohne Server (Henning 11.12.): Die Kinder-iPhones schreiben per Automation (Ort ankommen/verlassen)
+   eine Zeile in eine Datei im geteilten iCloud-Ordner „Standort“ (Anna.txt, Felix.txt), z. B. „Schule angekommen|11.12.2026, 07:52“.
+   Der iPad-Kurzbefehl liest beide Dateien und hängt sie an die Adresse: &ort=<Base64 mit + → ->, eine Zeile pro Kind:
+   Name|Ereignis|Datum. Gespeichert nur auf dem iPad (localStorage standort_v1). Anzeige: eigene Zeile unter dem Namen jedes Kindes
+   (Home, Schul-Detail, Sperrbildschirm). Test: ?ortest=1. ES5. */
+(function () {
+  var SPEICHER = "standort_v1", MAX_ALTER = 3 * 86400000; // älter als 3 Tage → nicht mehr zeigen
+  var WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  var MON = { jan: 0, feb: 1, "mär": 2, mar: 2, apr: 3, mai: 4, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, okt: 9, oct: 9, nov: 10, dez: 11, dec: 11 };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function zwei(n) { return (n < 10 ? "0" : "") + n; }
+  function trim(s) { return String(s || "").replace(/^\s+|\s+$/g, ""); }
+  function datum(s) { // „2026-12-11 07:52“, „11.12.2026, 07:52“, „11.12.26 um 07:52“, „11. Dez. 2026 um 07:52“
+    s = String(s || ""); var m;
+    if ((m = /(\d{4})-(\d{1,2})-(\d{1,2})\D+(\d{1,2}):(\d{2})/.exec(s))) return new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime();
+    if ((m = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})\D+(\d{1,2}):(\d{2})/.exec(s))) return new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime();
+    if ((m = /(\d{1,2})\.?\s*([A-Za-zäÄ]{3})[a-zä]*\.?\s*(\d{4})\D+(\d{1,2}):(\d{2})/.exec(s)) && MON[m[2].toLowerCase()] !== undefined)
+      return new Date(+m[3], MON[m[2].toLowerCase()], +m[1], +m[4], +m[5]).getTime();
+    if ((m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(s))) { var d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime(); }
+    return null;
+  }
+  function laden() { try { return JSON.parse(localStorage.getItem(SPEICHER)) || {}; } catch (e) { return {}; } }
+  function speichern(d) { try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch (e) {} }
+  function uebernehmen() {
+    var m = location.hash.match(/[#&]ort=([^&]*)/);
+    if (!m) return;
+    var text = "";
+    try { var roh = decodeURIComponent(m[1]).replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/"); if (roh) text = decodeURIComponent(escape(atob(roh))); }
+    catch (e) { try { localStorage.setItem("standort_diag", "unlesbar: " + e.message); } catch (e2) {} return; }
+    var d = laden(), zeilen = text.split(/\r?\n/);
+    for (var i = 0; i < zeilen.length; i++) {
+      var f = zeilen[i].split("|");
+      if (f.length < 3) continue;
+      var name = trim(f[0]), was = trim(f[1]), zeit = datum(f.slice(2).join("|"));
+      if (!name || !was || !zeit) continue;
+      if (!d[name] || zeit >= d[name].zeit) d[name] = { was: was, zeit: zeit };
+    }
+    d._abruf = Date.now();
+    speichern(d);
+  }
+  function testDaten() {
+    var j = Date.now();
+    return { Anna: { was: "Schule angekommen", zeit: j - 3 * 3600000 }, Felix: { was: "Schule verlassen", zeit: j - 25 * 60000 } };
+  }
+  function anzeige(e) { // → { text, art }  art: da (grün) / weg (gelb)
+    var w = e.was, m, ort, art = "da", txt;
+    if ((m = /^(.*?)\s*(angekommen|ankommen|da)$/i.exec(w))) { ort = m[1]; txt = (ort ? (/^(schule|arbeit)$/i.test(ort) ? "In der " : "") + ort : "Angekommen") + " seit "; }
+    else if ((m = /^(.*?)\s*(verlassen|weg|losgegangen)$/i.exec(w))) { ort = m[1]; art = "weg"; txt = (ort ? ort + " verlassen" : "Losgegangen") + " "; }
+    else txt = w + " ";
+    var z = new Date(e.zeit), h = new Date(), gestern = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 1);
+    var tag = z.toDateString() === h.toDateString() ? "" : z.toDateString() === gestern.toDateString() ? "gestern " : WT[z.getDay()] + " ";
+    if (tag && art === "da") txt = txt.replace(/ seit $/, ", ");
+    return { text: txt + tag + zwei(z.getHours()) + ":" + zwei(z.getMinutes()), art: art, alt: !!tag };
+  }
+  var PIN = '<svg width="11" height="14" viewBox="0 0 11 14"><path d="M5.5 0C2.5 0 0 2.4 0 5.4 0 9.3 5.5 14 5.5 14S11 9.3 11 5.4C11 2.4 8.5 0 5.5 0zm0 7.4a2 2 0 1 1 0-4 2 2 0 0 1 0 4z" fill="currentColor"/></svg>';
+  function html(name, d) {
+    var e = d[name];
+    if (!e || Date.now() - e.zeit > MAX_ALTER) return "";
+    var a = anzeige(e);
+    return '<div class="ort ort-' + a.art + (a.alt ? " ort-alt" : "") + '">' + PIN + " " + esc(a.text) + "</div>";
+  }
+  function nameAus(el) { var n = ""; for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) n += c.nodeValue; return trim(n).split(" ")[0]; }
+  function setzen(el, h) { // eigene Zeile direkt unter dem Namen (Kopf ist zu schmal dafür)
+    var alt = el.nextSibling && el.nextSibling.className && /\bort\b/.test(el.nextSibling.className) ? el.nextSibling : null;
+    if (!h) { if (alt) alt.parentNode.removeChild(alt); return; }
+    if (alt && alt.outerHTML === h) return;
+    if (alt) alt.parentNode.removeChild(alt);
+    var t = document.createElement("div"); t.innerHTML = h; el.parentNode.insertBefore(t.firstChild, el.nextSibling);
+  }
+  function zeichnen() {
+    var d = /[?&]ortest=1/.test(location.search) ? testDaten() : laden();
+    var k = document.querySelectorAll("#vertretung .vp-kopf, .sp-k");
+    for (var i = 0; i < k.length; i++) setzen(k[i], html(nameAus(k[i]), d));
+  }
+  try { uebernehmen(); } catch (e) {}
+  window.addEventListener("hashchange", function () { try { uebernehmen(); } catch (e) {} zeichnen(); }, false); // Safari lädt bei neuer #-Adresse nicht neu
+  setInterval(zeichnen, 2000); // Vertretung und Sperrbildschirm zeichnen sich neu → wieder einsetzen
+  setTimeout(zeichnen, 300);
+  window.Standort = { daten: laden, zeichnen: zeichnen };
+})();
+
+</script>
 <script>
 /*
  * Vertretungsplan-Baustein fürs iPad-Dashboard (ohne Server).
