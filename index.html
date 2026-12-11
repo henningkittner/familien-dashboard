@@ -533,6 +533,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #wd-radar .wd-radar-kachel.osm { -webkit-filter: invert(1) hue-rotate(180deg) brightness(.6) contrast(.8) saturate(.3); filter: invert(1) hue-rotate(180deg) brightness(.6) contrast(.8) saturate(.3); } /* Ersatzkarte, falls Esri ausfällt */
   #wd-radar .wd-radar-ort { position: absolute; -webkit-transform: translate(-50%,-50%); transform: translate(-50%,-50%); font-size: 11px; font-weight: 600; color: rgba(225,232,242,.8); letter-spacing: .2px; white-space: nowrap; text-shadow: 0 0 3px #0e131b, 0 0 3px #0e131b; pointer-events: none; }
   #wd-radar .wd-radar-bild { position: absolute; left: 0; top: 0; }
+  #wd-radar .wd-radar-luft { -webkit-filter: brightness(.72) saturate(.85); filter: brightness(.72) saturate(.85); } /* Luftbild etwas dunkler, damit der Regen gut sichtbar bleibt */
   #wd-radar .wd-radar-haus { position: absolute; width: 8px; height: 8px; border: 2px solid #fff; border-radius: 50%; background: #ff5b4a; box-shadow: 0 0 0 2px rgba(0,0,0,.4); }
   #wd-radar .wd-radar-zeit { position: absolute; left: 8px; top: 8px; font-size: 14px; font-weight: 600; color: #fff; background: rgba(27,36,51,.88); border-radius: 8px; padding: 3px 9px; font-variant-numeric: tabular-nums; }
   #wd-radar .wd-radar-zeit span { font-size: 12px; font-weight: 500; color: #8f9bb0; margin-left: 3px; }
@@ -839,6 +840,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     for (var tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + b) / 256); tx++)
       for (var ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + h) / 256); ty++)
         html += '<img class="wd-radar-kachel" src="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/' + ZOOM + "/" + ty + "/" + tx + '" data-osm="https://tile.openstreetmap.org/' + ZOOM + "/" + tx + "/" + ty + '.png" style="position:absolute;left:' + Math.round(tx * 256 - x0) + "px;top:" + Math.round(ty * 256 - y0) + 'px;width:256px;height:256px" alt="" onerror="if(this.getAttribute(\'data-osm\')){this.src=this.getAttribute(\'data-osm\');this.removeAttribute(\'data-osm\');this.className+=\' osm\'}else{this.style.display=\'none\'}">';
+    // Henning 11.12.: Luftbild wie bei der Heimweg-Karte (amtliches DOP Bayern, ein WMS-Bild für den ganzen Ausschnitt); Esri-Kacheln bleiben darunter als Ersatz
+    var W = 2 * Math.PI * 6378137, N = 256 * Math.pow(2, ZOOM), mx = function (x) { return x / N * W - W / 2; }, my = function (y) { return W / 2 - y / N * W; };
+    html += '<img class="wd-radar-luft" src="https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX=' +
+      [mx(x0), my(y0 + h), mx(x0 + b), my(y0)].join(",") + "&WIDTH=" + Math.min(2048, b * 2) + "&HEIGHT=" + Math.min(2048, h * 2) + '&FORMAT=image/jpeg" style="position:absolute;left:0;top:0;width:' + b + "px;height:" + h + 'px" alt="" onerror="this.style.display=\'none\'">';
     for (var o = 0; o < ORTE.length; o++) { // eigene, ruhige Ortsnamen statt der Kartenbeschriftung
       var q = px(ORTE[o][2], ORTE[o][1]), lx = Math.round(q.x - x0), ly = Math.round(q.y - y0);
       if (lx > 20 && lx < b - 20 && ly > 30 && ly < h - 20) orte += '<div class="wd-radar-ort" style="left:' + lx + "px;top:" + ly + 'px">' + ORTE[o][0] + "</div>";
@@ -846,7 +851,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     html += '<canvas class="wd-radar-bild" width="' + b + '" height="' + h + '"></canvas>' +
       orte +
       '<div class="wd-radar-haus" style="left:' + Math.round(b / 2 - 6) + "px;top:" + Math.round(h / 2 - 6) + 'px"></div>' +
-      '<div class="wd-radar-zeit"></div><div class="wd-radar-status">' + statusText + '</div><div class="wd-radar-hinweis">Karte: Esri · Radar: DWD</div>';
+      '<div class="wd-radar-zeit"></div><div class="wd-radar-status">' + statusText + '</div><div class="wd-radar-hinweis">Luftbild: Bayer. Vermessungsverwaltung · Radar: DWD</div>';
     el.innerHTML = html;
     el._x0 = x0; el._y0 = y0;
     return true;
