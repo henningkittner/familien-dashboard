@@ -2679,6 +2679,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .sp-k small { font-size: 13px; color: #8f9bb0; font-weight: 400; margin-left: 6px; }
   .sp-rot { color: #ff453a; }
   #sp .sp-gr { color: #8f9bb0; }
+  #sp-kach h3 .sp-stand { float: right; margin-right: 26px; text-transform: none; letter-spacing: 0; font-weight: 400; color: #6d7887; }
+  #sp-kach h3 .sp-stand-alt { color: #ff8f99; }
   #sp-schule .sp-sa { display: inline-block; margin-top: 12px; } /* Mina 30.11.: Schulaufgabe etwas vom Entfall absetzen */
   #sp-termine .sp-tt { display: block; font-size: 15px; font-weight: 600; color: #8f9bb0; margin-top: 8px; line-height: 1.5; }
   #sp-termine .sp-tt:first-child { margin-top: 0; }
@@ -2887,6 +2889,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
 
   /* ---------- Schule ---------- */
+  function stand() { // Henning 11.12.: Abrufzeit wie auf Home („Stand 11:49“, rot wenn alt/Fehler)
+    var e = document.querySelector("#unten .vp-abruf");
+    return e && e.textContent ? '<span class="sp-stand' + (/vp-alt/.test(e.className) ? " sp-stand-alt" : "") + '">' + e.textContent.replace(/[&<>]/g, "") + "</span>" : "";
+  }
   function schule(jetzt) {
     var kinder = document.querySelectorAll("#vertretung .vp-kind"), kd = [], rot = 0, i, j;
     var pack = [];
@@ -2932,7 +2938,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         if (e.aen.length > grenze) zz.push('<span class="sp-gr">+ ' + (e.aen.length - grenze) + " weitere</span>");
         h += "<div>" + e.kopf + "<p>" + zz.concat(e.nach).join("<br>") + "</p></div>";
       }
-      return (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + '<h3>Schule</h3><div class="sp-zw">' + (h || '<div><p class="sp-gr">Noch kein Vertretungsplan geladen</p></div>') + "</div>";
+      return (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + '<h3>Schule' + stand() + '</h3><div class="sp-zw">' + (h || '<div><p class="sp-gr">Noch kein Vertretungsplan geladen</p></div>') + "</div>";
     }
     var grenze = 0;
     for (i = 0; i < kd.length; i++) grenze = Math.max(grenze, kd[i].aen.length);
