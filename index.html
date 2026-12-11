@@ -5609,7 +5609,10 @@ window.MIT_ANGEBOTE = true;
   .hw-pin b.hw-foto:after { left: 19px; top: 50px; }
   body.hw-an #sp-reihe { display: none !important; } /* Henning 11.12.: Wetter + Maschinen weg, solange die Karte da ist */
   body.hw-an #heimweg, html body.hw-an #sp-kach > #sp-hw { -webkit-flex-direction: column !important; flex-direction: column !important; }
-  body.hw-an #sp-hw .hw-info { top: 40px; }
+  body.hw-an #sp-hw .hw-info { top: 18px; }
+  html body.hw-an #sp-kach > #sp-hw { overflow: visible; margin-top: 22px; } /* Henning 11.12.: „Heimweg“ über der Kachel */
+  #heimweg .hw-titel.hw-oben { display: none !important; } body.hw-an #heimweg .hw-info { top: 18px; } /* Home ohne Überschrift (Henning) */
+  #sp-hw .hw-titel.hw-oben { position: absolute; left: 4px; top: -26px; margin: 0; }
   .hw-titel.hw-oben { display: block !important; margin: 4px 6px 8px; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
   body.hw-an:not(.fokus-vp) #heimweg { height: 380px; }
   .hw-ml, .hw-pins { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
@@ -5829,7 +5832,7 @@ window.MIT_ANGEBOTE = true;
     sources: { s: { type: "raster", tiles: ["https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg"], tileSize: 512 },
       o: { type: "vector", url: "https://tiles.openfreemap.org/planet" } },
     layers: [
-      { id: "luftbild", type: "raster", source: "s", paint: { "raster-saturation": -0.05, "raster-brightness-max": 0.95 } },
+      { id: "luftbild", type: "raster", source: "s", paint: { "raster-saturation": 0.15, "raster-contrast": -0.05, "raster-brightness-min": 0.12, "raster-brightness-max": 1, "raster-hue-rotate": 10 } }, // Farben wie Apple Karten: heller, weichere Schatten, frischeres Grün
       { id: "strassenname", type: "symbol", source: "o", "source-layer": "transportation_name", minzoom: 13, filter: ["in", "class", "secondary", "primary", "tertiary", "minor"],
         layout: { "symbol-placement": "line", "text-field": "{name}", "text-font": ["Noto Sans Bold"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.08 },
         paint: { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,.65)", "text-halo-width": 1.4 } },
