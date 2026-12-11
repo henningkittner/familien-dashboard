@@ -5599,10 +5599,13 @@ window.MIT_ANGEBOTE = true;
   body.hw-an:not([class*=fokus]) #unten .vp-bereich, body.hw-an #sp-kach > #sp-hw { -webkit-flex: 1 !important; flex: 1 !important; width: auto !important; max-width: none !important; }
   body.hw-an #heimweg, body.hw-an #sp-hw { position: relative !important; padding: 6px !important; }
   body.hw-an .hw-map { border-radius: 14px; }
-  body.hw-an .hw-info { position: absolute; left: 18px; bottom: 18px; width: auto !important; padding: 10px 14px 8px !important; background: rgba(30,36,48,.84); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4); z-index: 5; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  body.hw-an .hw-info { position: absolute; right: 18px; top: 18px; width: auto !important; padding: 10px 14px 8px !important; background: rgba(30,36,48,.84); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4); z-index: 5; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   body.hw-an .hw-info .hw-titel { display: none; }
   body.hw-an .hw-info .hw-zeile { margin: 0 18px 0 0 !important; }
   body.hw-an .hw-info .hw-stand { margin: 0; font-size: 11px; -webkit-align-self: flex-end; align-self: flex-end; }
+  .hw-pin b.hw-foto, .hw-zeile b.hw-foto { color: transparent; }
+  .hw-pin b.hw-foto { width: 50px; height: 50px; border-radius: 25px; left: -25px; top: -60px; }
+  .hw-pin b.hw-foto:after { left: 19px; top: 50px; }
   .hw-ml, .hw-pins { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
   .hw-pins { pointer-events: none; z-index: 3; }
   .hw-ml .maplibregl-canvas { outline: none; }
@@ -5719,6 +5722,7 @@ window.MIT_ANGEBOTE = true;
   var STRECKE = ["fuss", "s3", "bus", "bus", "bus", "bus"]; // Abschnitt i → i+1 (bis Goerdelerstraße)
   var FARBE = { fuss: "#8f9bb0", s3: "#c0399f", bus: "#4f8ef7" };
   var KINDER = [["Anna", "#e0679b"], ["Felix", "#4f8ef7"]];
+  var KACHEL_SAT = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
   var KACHEL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"; // CARTO will inzwischen einen Schlüssel → OSM, per CSS abgedunkelt
   function heute(t) { return new Date(t).toDateString() === new Date().toDateString(); }
   function stelle(e) { // → { lat, lon, weg, zuhause }
@@ -5810,6 +5814,30 @@ window.MIT_ANGEBOTE = true;
       paint: { "text-color": "#e3e7ee", "text-halo-color": "#3a4357", "text-halo-width": 1.5 } }
   ]
 };
+  /* Henning 11.12. 20:44: doch Luftbild wie in „Wo ist?“ (Esri World Imagery) mit weißen Straßennamen, Kinder als runde Fotos.
+     Fotos nur im iPad-Speicher (standort_fotos, über standort-einrichten.html), nie im öffentlichen Repo. ?dunkel=1 → dunkle Karte */
+  var SAT_STIL = {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: { s: { type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 19 },
+      o: { type: "vector", url: "https://tiles.openfreemap.org/planet" } },
+    layers: [
+      { id: "luftbild", type: "raster", source: "s", paint: { "raster-saturation": -0.05, "raster-brightness-max": 0.95 } },
+      { id: "strassenname", type: "symbol", source: "o", "source-layer": "transportation_name", minzoom: 13, filter: ["in", "class", "secondary", "primary", "tertiary", "minor"],
+        layout: { "symbol-placement": "line", "text-field": "{name}", "text-font": ["Noto Sans Bold"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": 0.08 },
+        paint: { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,.65)", "text-halo-width": 1.4 } },
+      { id: "ort", type: "symbol", source: "o", "source-layer": "place", filter: ["in", "class", "town", "village", "suburb"],
+        layout: { "text-field": "{name}", "text-font": ["Noto Sans Bold"], "text-size": 14 },
+        paint: { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,.65)", "text-halo-width": 1.5 } }
+    ]
+  };
+  var SAT = !/[?&]dunkel=1/.test(location.search);
+  function fotos() { try { return JSON.parse(localStorage.getItem("standort_fotos")) || {}; } catch (e) { return {}; } }
+  function avatar(k, grau) { // Attribute + Inhalt für den runden Kreis: Foto oder Buchstabe
+    var f = fotos()[KINDER[k][0]];
+    if (f && !grau) return ' class="hw-foto" style="background:' + KINDER[k][1] + " url(" + f + ') center/cover no-repeat">';
+    return ' style="background:' + (grau ? "#4a5466" : KINDER[k][1]) + '">' + KINDER[k][0].charAt(0);
+  }
   var ML_LADEN = 0; // 0 nie, 1 lädt, 2 da, 3 kaputt
   function mlLaden() {
     if (ML_LADEN) return;
@@ -5822,20 +5850,20 @@ window.MIT_ANGEBOTE = true;
   }
   function pinHtml(k, s, e) {
     var z2 = new Date(e.zeit);
-    return '<div class="hw-pin' + (s.weg ? " hw-unterwegs" : "") + (k ? " hw-pin2" : "") + '"><b style="background:' + KINDER[k][1] + '">' + KINDER[k][0].charAt(0) + "</b><small>" + zwei(z2.getHours()) + ":" + zwei(z2.getMinutes()) + "</small></div>";
+    return '<div class="hw-pin' + (s.weg ? " hw-unterwegs" : "") + (k ? " hw-pin2" : "") + '"><b' + avatar(k) + "</b><small>" + zwei(z2.getHours()) + ":" + zwei(z2.getMinutes()) + "</small></div>";
   }
   function vektorKarte(el, d, pos, pts) {
     var m = el._ml;
     if (!m || !el.contains(m.getContainer())) {
-      el.innerHTML = '<div class="hw-ml"></div><div class="hw-pins"></div><div class="hw-osm">© OpenFreeMap © OpenStreetMap</div>';
-      try { m = el._ml = new maplibregl.Map({ container: el.firstChild, style: APPLE_STIL, interactive: false, attributionControl: false, fadeDuration: 0, center: [pts[0][1], pts[0][0]], zoom: 14 }); }
+      el.innerHTML = '<div class="hw-ml"></div><div class="hw-pins"></div><div class="hw-osm">' + (SAT ? "Luftbild © Esri, Maxar · " : "") + "© OpenFreeMap © OpenStreetMap</div>";
+      try { m = el._ml = new maplibregl.Map({ container: el.firstChild, style: SAT ? SAT_STIL : APPLE_STIL, interactive: false, attributionControl: false, fadeDuration: 0, center: [pts[0][1], pts[0][0]], zoom: 14 }); }
       catch (x) { ML_LADEN = 3; el._ml = null; return false; }
       m.on("render", function () { pinsSetzen(el); });
     }
     var a = 90, b = 90, c = -90, e2 = -90;
     for (var i = 0; i < pts.length; i++) { a = Math.min(a, pts[i][0]); c = Math.max(c, pts[i][0]); b = Math.min(b, pts[i][1]); e2 = Math.max(e2, pts[i][1]); }
     m.resize();
-    m.fitBounds([[b, a], [e2, c]], { padding: { top: 70, bottom: 24, left: 40, right: 40 }, maxZoom: 16.5, duration: 0 });
+    m.fitBounds([[b, a], [e2, c]], { padding: { top: 120, bottom: 24, left: 40, right: 40 }, maxZoom: 16.5, duration: 0 });
     var h = "";
     for (var k = 0; k < KINDER.length; k++) if (pos[k]) h += pinHtml(k, pos[k], d[KINDER[k][0]]).replace('<div class="hw-pin', '<div data-ll="' + pos[k].lat + "," + pos[k].lon + '" class="hw-pin');
     el.childNodes[1].innerHTML = h;
@@ -5853,7 +5881,7 @@ window.MIT_ANGEBOTE = true;
     var W = el.offsetWidth, H = el.offsetHeight;
     if (!W || !H) return;
     var pts = [], i, k, s, pos = [];
-    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.004, s.lon + 0.006]); pts.push([s.lat - 0.004, s.lon - 0.006]); } }
+    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.0022, s.lon + 0.0033]); pts.push([s.lat - 0.0022, s.lon - 0.0033]); } }
     if (!pts.length) pts = [[STOPPS[0][2], STOPPS[0][3]], [STOPPS[6][2], STOPPS[6][3]]];
     if (/[?&]raster=1/.test(location.search)) ML_LADEN = 3;
     if (ML_LADEN === 2 && vektorKarte(el, d, pos, pts)) return;
@@ -5873,15 +5901,16 @@ window.MIT_ANGEBOTE = true;
     T = T / Math.pow(2, hz - z);
     var t0x = Math.floor(ox / T), t0y = Math.floor(oy / T), t1x = Math.floor((ox + W) / T), t1y = Math.floor((oy + H) / T);
     for (var tx = t0x; tx <= t1x; tx++) for (var ty = t0y; ty <= t1y; ty++)
-      h += (function (u) { return UMF_CACHE[u] ? '<img class="hw-ok" src="' + UMF_CACHE[u] + '"' : '<img crossorigin="anonymous" data-src="' + u + '" src="' + u + '"'; })(KACHEL.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty)) + ' style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
+      if (SAT) h += '<img class="hw-ok" src="' + KACHEL_SAT.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty) + '"';
+      else h += (function (u) { return UMF_CACHE[u] ? '<img class="hw-ok" src="' + UMF_CACHE[u] + '"' : '<img crossorigin="anonymous" data-src="' + u + '" src="' + u + '"'; })(KACHEL.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty)) + ' style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
     for (k = 0; k < KINDER.length; k++) {
       s = pos[k];
       if (!s) continue;
       a = P(s.lat, s.lon);
       var e = d[KINDER[k][0]], z2 = new Date(e.zeit);
-      h += '<div class="hw-pin' + (s.weg ? " hw-unterwegs" : "") + (k ? " hw-pin2" : "") + '" style="left:' + a[0] + "px;top:" + a[1] + 'px"><b style="background:' + KINDER[k][1] + '">' + KINDER[k][0].charAt(0) + "</b><small>" + zwei(z2.getHours()) + ":" + zwei(z2.getMinutes()) + "</small></div>";
+      h += '<div class="hw-pin' + (s.weg ? " hw-unterwegs" : "") + (k ? " hw-pin2" : "") + '" style="left:' + a[0] + "px;top:" + a[1] + 'px"><b' + avatar(k) + "</b><small>" + zwei(z2.getHours()) + ":" + zwei(z2.getMinutes()) + "</small></div>";
     }
-    h += '<div class="hw-osm">© OpenStreetMap</div>';
+    h += '<div class="hw-osm">' + (SAT ? "Luftbild © Esri, Maxar" : "© OpenStreetMap") + "</div>";
     el.innerHTML = h;
     var bilder = el.getElementsByTagName("img");
     for (i = 0; i < bilder.length; i++) if (bilder[i].getAttribute("data-src")) {
@@ -5893,7 +5922,7 @@ window.MIT_ANGEBOTE = true;
     var h = '<div class="hw-titel">Heimweg</div>';
     for (var k = 0; k < KINDER.length; k++) {
       var n = KINDER[k][0], e = d[n], s = stelle(e);
-      h += '<div class="hw-zeile"><b style="background:' + (s ? KINDER[k][1] : "#4a5466") + '">' + n.charAt(0) + '</b><div><div class="hw-n">' + n + (s && s.zuhause ? " ✓" : "") + "</div>" +
+      h += '<div class="hw-zeile"><b' + avatar(k, !s) + '</b><div><div class="hw-n">' + n + (s && s.zuhause ? " ✓" : "") + "</div>" +
         (s ? esc(anzeige(e).text) : '<span class="hw-grau">heute noch keine Meldung</span>') + "</div></div>";
     }
     var ab = d._abruf ? new Date(d._abruf) : null;
