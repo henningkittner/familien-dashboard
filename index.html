@@ -584,6 +584,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (akt && akt !== "woche") { setze(null); return; }
     if (drin(t, function (el) { return el.id === "solar" || el.id === "solar-detail"; })) { setze("solar"); if (window.SolarGeoeffnet) window.SolarGeoeffnet(); return; }
     if (drin(t, function (el) { return el.id === "wetter" || el.id === "wetter-detail"; })) { setze("wetter"); return; }
+    if (drin(t, function (el) { return el.id === "heimweg"; })) return; // Heimweg-Karte: auf Home bleiben (Henning 11.12.)
     if (drin(t, function (el) { return el.id === "raster" || /\babf-titel\b/.test(el.className || ""); })) setze("abf");
     else if (drin(t, function (el) { return /\bvp-bereich\b/.test(el.className || ""); })) setze("vp");
     else if (drin(t, function (el) { return /\bkal-bereich\b/.test(el.className || ""); })) setze("kal");
@@ -5865,7 +5866,7 @@ window.MIT_ANGEBOTE = true;
     var a = 90, b = 90, c = -90, e2 = -90;
     for (var i = 0; i < pts.length; i++) { a = Math.min(a, pts[i][0]); c = Math.max(c, pts[i][0]); b = Math.min(b, pts[i][1]); e2 = Math.max(e2, pts[i][1]); }
     m.resize();
-    m.fitBounds([[b, a], [e2, c]], { padding: { top: 120, bottom: 24, left: 40, right: 40 }, maxZoom: 16.5, duration: 0 });
+    m.fitBounds([[b, a], [e2, c]], { padding: { top: 120, bottom: 24, left: 40, right: 40 }, maxZoom: 17.5, duration: 0 });
     var h = "";
     for (var k = 0; k < KINDER.length; k++) if (pos[k]) h += pinHtml(k, pos[k], d[KINDER[k][0]]).replace('<div class="hw-pin', '<div data-ll="' + pos[k].lat + "," + pos[k].lon + '" class="hw-pin');
     el.childNodes[1].innerHTML = h;
@@ -5883,7 +5884,7 @@ window.MIT_ANGEBOTE = true;
     var W = el.offsetWidth, H = el.offsetHeight;
     if (!W || !H) return;
     var pts = [], i, k, s, pos = [];
-    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.0022, s.lon + 0.0033]); pts.push([s.lat - 0.0022, s.lon - 0.0033]); } }
+    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.0012, s.lon + 0.0018]); pts.push([s.lat - 0.0012, s.lon - 0.0018]); } }
     if (!pts.length) pts = [[STOPPS[0][2], STOPPS[0][3]], [STOPPS[6][2], STOPPS[6][3]]];
     if (/[?&]raster=1/.test(location.search)) ML_LADEN = 3;
     if (ML_LADEN === 2 && vektorKarte(el, d, pos, pts)) return;
@@ -5947,7 +5948,7 @@ window.MIT_ANGEBOTE = true;
     if (!ziel && vb) { ziel = document.createElement("div"); ziel.id = "heimweg"; vb.parentNode.insertBefore(ziel, vb); }
     if (ziel) einsetzen(ziel, d);
     var sch = document.getElementById("sp-schule"), sz = document.getElementById("sp-hw");
-    if (!sz && sch) { sz = document.createElement("div"); sz.id = "sp-hw"; sz.setAttribute("data-ziel", "vp"); sch.parentNode.insertBefore(sz, sch); }
+    if (!sz && sch) { sz = document.createElement("div"); sz.id = "sp-hw"; sz.setAttribute("data-ziel", "home"); sch.parentNode.insertBefore(sz, sch); }
     if (sz) einsetzen(sz, d);
   }
   /* OwnTracks (Henning 11.12.): Kinder-iPhones senden im Significant-Modus an den Cloudflare-Worker (owntracks/worker.js).
