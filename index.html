@@ -5561,6 +5561,271 @@ window.MIT_ANGEBOTE = true;
 })();
 
 </script>
+<style>
+  #vertretung .ort { font-size: 15px; font-weight: 500; margin: 1px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sp-schule .ort { font-size: 14px; font-weight: 500; margin: 0 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ort svg { vertical-align: -1px; margin-right: 2px; }
+  .ort-da { color: #30d158; } .ort-weg { color: #ffb340; } .ort-alt { color: #8f9bb0 !important; }
+  /* Heimweg-Karte (Henning 11.12.): ersetzt ab 13:00 die Schul-Kachel */
+  #heimweg, #sp-kach > #sp-hw { display: none; }
+  body.hw-an:not(.fokus-vp) #heimweg { display: block; }
+  html body.hw-an:not(.fokus-vp) #vertretung, html body.hw-an:not(.fokus-vp):not(.we-ue) #unten .vp-bereich > h2.vp-titel { display: none !important; }
+  body.hw-an #sp-kach > #sp-schule { display: none; }
+  body.hw-an #sp-kach > #sp-hw { background: linear-gradient(180deg, rgba(175,120,255,.13), rgba(175,120,255,.04)) #0b0f16; }
+  #heimweg, #sp-hw { box-sizing: border-box; }
+  body.hw-an:not(.fokus-vp) #heimweg { display: -webkit-flex; display: flex; height: 345px; padding: 0 4px 4px; }
+  html body.hw-an #sp-kach > #sp-hw { display: -webkit-flex; display: flex; -webkit-flex-direction: row; flex-direction: row; padding: 10px; }
+  .hw-map { position: relative; overflow: hidden; -webkit-flex: 1; flex: 1; min-width: 0; border-radius: 12px; background: #1a1d22; }
+  .hw-map img { position: absolute; max-width: none; -webkit-filter: grayscale(1) invert(1) brightness(.92) contrast(1.15); filter: grayscale(1) invert(1) brightness(.92) contrast(1.15); }
+  .hw-map:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at center, rgba(40,60,110,.10) 0%, rgba(8,12,20,.55) 100%); pointer-events: none; }
+  .hw-map svg { position: absolute; left: 0; top: 0; }
+  .hw-hp { position: absolute; width: 0; height: 0; }
+  .hw-hp i { position: absolute; left: -5px; top: -5px; width: 6px; height: 6px; border-radius: 5px; background: #0e131b; border: 2px solid #e8ecf1; }
+  .hw-hp span { position: absolute; top: -8px; font-size: 11px; line-height: 14px; color: #c9d1dd; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .hw-hp .hw-r { left: 9px; } .hw-hp .hw-l { right: 9px; }
+  .hw-pin { position: absolute; width: 0; height: 0; z-index: 2; }
+  .hw-pin b { position: absolute; left: -21px; top: -52px; width: 42px; height: 42px; line-height: 42px; border-radius: 21px; text-align: center; color: #fff; font-size: 19px; font-weight: 700; border: 3px solid #fff; box-sizing: content-box; box-shadow: 0 4px 14px rgba(0,0,0,.55); }
+  .hw-pin b:after { content: ""; position: absolute; left: 15px; top: 42px; border: 6px solid transparent; border-top: 9px solid #fff; }
+  .hw-pin:before { content: ""; position: absolute; left: -5px; top: -3px; width: 10px; height: 6px; border-radius: 50%; background: rgba(0,0,0,.45); }
+  .hw-pin small { position: absolute; left: 30px; top: -44px; padding: 2px 7px; border-radius: 8px; background: rgba(255,255,255,.92); color: #111; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .hw-pin2 small { left: auto; right: 30px; }
+  .hw-unterwegs b { -webkit-animation: hw-puls 1.6s ease-in-out infinite; animation: hw-puls 1.6s ease-in-out infinite; }
+  @-webkit-keyframes hw-puls { 50% { box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 22px 8px rgba(255,255,255,.35); } }
+  @keyframes hw-puls { 50% { box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 22px 8px rgba(255,255,255,.35); } }
+  .hw-osm { position: absolute; right: 6px; bottom: 3px; font-size: 9px; color: rgba(255,255,255,.4); z-index: 3; }
+  .hw-pin { z-index: 3; }
+  .hw-info { width: 200px; -webkit-flex-shrink: 0; flex-shrink: 0; padding: 2px 0 0 14px; box-sizing: border-box; }
+  #sp-hw .hw-info { width: 170px; }
+  .hw-titel { font-size: 15px; color: #b9c4d6; margin: 0 0 12px; }
+  .hw-titel:before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 8px; vertical-align: 1px; background: #c99bff; }
+  #sp-hw .hw-titel { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8f9bb0; } #sp-hw .hw-titel:before { display: none; }
+  .hw-zeile { display: -webkit-flex; display: flex; margin-bottom: 14px; font-size: 15px; line-height: 19px; color: #e8ecf1; }
+  .hw-zeile > b { -webkit-flex-shrink: 0; flex-shrink: 0; width: 28px; height: 28px; line-height: 28px; border-radius: 14px; text-align: center; color: #fff; font-size: 14px; margin: 2px 10px 0 0; }
+  .hw-n { font-weight: 600; font-size: 17px; }
+  .hw-grau { color: #8f9bb0; } .hw-stand { font-size: 12px; color: #6b7689; margin-top: 6px; }
+</style><script>
+/* Kinder-Standort ohne Server (Henning 11.12.): Die Kinder-iPhones schreiben per Automation (Ort ankommen/verlassen)
+   eine Zeile in eine Datei im geteilten iCloud-Ordner „Standort“ (Anna.txt, Felix.txt), z. B. „Schule angekommen|11.12.2026, 07:52“.
+   Der iPad-Kurzbefehl liest beide Dateien und hängt sie an die Adresse: &ort=<Base64 mit + → ->, eine Zeile pro Kind:
+   Name|Ereignis|Datum. Gespeichert nur auf dem iPad (localStorage standort_v1). Anzeige: eigene Zeile unter dem Namen jedes Kindes
+   (Home, Schul-Detail, Sperrbildschirm). Test: ?ortest=1. ES5. */
+(function () {
+  var SPEICHER = "standort_v1", MAX_ALTER = 3 * 86400000; // älter als 3 Tage → nicht mehr zeigen
+  var WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  var MON = { jan: 0, feb: 1, "mär": 2, mar: 2, apr: 3, mai: 4, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, okt: 9, oct: 9, nov: 10, dez: 11, dec: 11 };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function zwei(n) { return (n < 10 ? "0" : "") + n; }
+  function trim(s) { return String(s || "").replace(/^\s+|\s+$/g, ""); }
+  function datum(s) { // „2026-12-11 07:52“, „11.12.2026, 07:52“, „11.12.26 um 07:52“, „11. Dez. 2026 um 07:52“
+    s = String(s || ""); var m;
+    if ((m = /(\d{4})-(\d{1,2})-(\d{1,2})\D+(\d{1,2}):(\d{2})/.exec(s))) return new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime();
+    if ((m = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})\D+(\d{1,2}):(\d{2})/.exec(s))) return new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime();
+    if ((m = /(\d{1,2})\.?\s*([A-Za-zäÄ]{3})[a-zä]*\.?\s*(\d{4})\D+(\d{1,2}):(\d{2})/.exec(s)) && MON[m[2].toLowerCase()] !== undefined)
+      return new Date(+m[3], MON[m[2].toLowerCase()], +m[1], +m[4], +m[5]).getTime();
+    if ((m = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(s))) { var d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime(); }
+    return null;
+  }
+  function laden() { try { return JSON.parse(localStorage.getItem(SPEICHER)) || {}; } catch (e) { return {}; } }
+  function speichern(d) { try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch (e) {} }
+  function uebernehmen() {
+    var m = location.hash.match(/[#&]ort=([^&]*)/);
+    if (!m) return;
+    var text = "";
+    try { var roh = decodeURIComponent(m[1]).replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/"); if (roh) text = decodeURIComponent(escape(atob(roh))); }
+    catch (e) { try { localStorage.setItem("standort_diag", "unlesbar: " + e.message); } catch (e2) {} return; }
+    var d = laden(), zeilen = text.split(/\r?\n/);
+    for (var i = 0; i < zeilen.length; i++) {
+      var f = zeilen[i].split("|");
+      if (f.length < 3) continue;
+      var rest = f.slice(2).join("|"), name = trim(f[0]), was = trim(f[1]), zeit = datum(rest);
+      var ko = /(4[78][.,]\d{3,})\D{1,6}?(1[01][.,]\d{3,})/.exec(rest.replace(/\d{1,2}\.\d{1,2}\.\d{2,4}/g, " ")); // optional Breitengrad/Längengrad (deutsch mit Komma)
+      if (!name || !was || !zeit) continue;
+      if (!d[name] || zeit >= d[name].zeit) d[name] = { was: was, zeit: zeit, lat: ko ? +ko[1].replace(",", ".") : null, lon: ko ? +ko[2].replace(",", ".") : null };
+    }
+    d._abruf = Date.now();
+    speichern(d);
+  }
+  function testDaten() {
+    var j = Date.now();
+    if (/[?&]heimweg=1/.test(location.search)) return { Anna: { was: "unterwegs", zeit: j - 3 * 60000, lat: 48.06135, lon: 11.6172 }, Felix: { was: "unterwegs", zeit: j - 3 * 60000, lat: 48.0649, lon: 11.6131 }, _abruf: j - 2 * 60000 };
+    return { Anna: { was: "Schule angekommen", zeit: j - 3 * 3600000 }, Felix: { was: "Schule verlassen", zeit: j - 25 * 60000 } };
+  }
+  function naechster(e) { // GPS-Meldung: nächster Haltepunkt bis 250 m (Henning 11.12.: Zeit-Automation mit GPS)
+    var best = null, bm = 250;
+    for (var i = 0; i < STOPPS.length - 1; i++) {
+      var dy = (e.lat - STOPPS[i][2]) * 111200, dx = (e.lon - STOPPS[i][3]) * 74400, m = Math.sqrt(dx * dx + dy * dy);
+      if (m < bm) { bm = m; best = STOPPS[i][0]; }
+    }
+    return best;
+  }
+  function anzeige(e) { // → { text, art }  art: da (grün) / weg (gelb)
+    var w = e.was, m, ort, art = "da", txt;
+    if (e.lat && e.lon && /^\s*unterwegs/i.test(w)) { var n = naechster(e); w = n ? "bei " + n : "unterwegs"; art = "weg"; }
+    if (/^bei |^unterwegs$/.test(w)) txt = w + " ";
+    else if ((m = /^(.*?)\s*(angekommen|ankommen|da)$/i.exec(w))) { ort = m[1]; txt = (ort ? (/^(schule|arbeit)$/i.test(ort) ? "In der " : "") + ort : "Angekommen") + " seit "; }
+    else if ((m = /^(.*?)\s*(verlassen|weg|losgegangen)$/i.exec(w))) { ort = m[1]; art = "weg"; txt = (ort ? ort + " verlassen" : "Losgegangen") + " "; }
+    else txt = w + " ";
+    var z = new Date(e.zeit), h = new Date(), gestern = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 1);
+    var tag = z.toDateString() === h.toDateString() ? "" : z.toDateString() === gestern.toDateString() ? "gestern " : WT[z.getDay()] + " ";
+    if (tag && art === "da") txt = txt.replace(/ seit $/, ", ");
+    return { text: txt + tag + zwei(z.getHours()) + ":" + zwei(z.getMinutes()), art: art, alt: !!tag };
+  }
+  var PIN = '<svg width="11" height="14" viewBox="0 0 11 14"><path d="M5.5 0C2.5 0 0 2.4 0 5.4 0 9.3 5.5 14 5.5 14S11 9.3 11 5.4C11 2.4 8.5 0 5.5 0zm0 7.4a2 2 0 1 1 0-4 2 2 0 0 1 0 4z" fill="currentColor"/></svg>';
+  function html(name, d) {
+    var e = d[name];
+    if (!e || Date.now() - e.zeit > MAX_ALTER) return "";
+    var a = anzeige(e);
+    return '<div class="ort ort-' + a.art + (a.alt ? " ort-alt" : "") + '">' + PIN + " " + esc(a.text) + "</div>";
+  }
+  function nameAus(el) { var n = ""; for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) n += c.nodeValue; return trim(n).split(" ")[0]; }
+  function setzen(el, h) { // eigene Zeile direkt unter dem Namen (Kopf ist zu schmal dafür)
+    var alt = el.nextSibling && el.nextSibling.className && /\bort\b/.test(el.nextSibling.className) ? el.nextSibling : null;
+    if (!h) { if (alt) alt.parentNode.removeChild(alt); return; }
+    if (alt && alt.outerHTML === h) return;
+    if (alt) alt.parentNode.removeChild(alt);
+    var t = document.createElement("div"); t.innerHTML = h; el.parentNode.insertBefore(t.firstChild, el.nextSibling);
+  }
+  function zeichnen() {
+    try { heimweg(); } catch (e) {}
+    var d = /[?&]ortest=1/.test(location.search) ? testDaten() : laden();
+    var k = document.querySelectorAll("#vertretung .vp-kopf, .sp-k");
+    for (var i = 0; i < k.length; i++) setzen(k[i], html(nameAus(k[i]), d));
+  }
+
+  /* Heimweg-Karte (Henning 11.12.): Mo–Fr ab 13:00 statt der Schul-Kachel (Home + Sperrbildschirm), bis beide Kinder
+     „Zuhause angekommen“ gemeldet haben, spätestens bis HW_ENDE (Abfrage endet 13:45). Echte Straßenkarte (Henning:
+     „wie bei Wo ist?“): CARTO-Kacheln dunkel (OpenStreetMap), selbst gerechnet ohne Bibliothek (ES5, iOS 15).
+     Position: Koordinaten aus der Meldung, sonst Haltepunkt (bei „verlassen“ halb zum nächsten). Test: ?heimweg=1&ortest=1 */
+  var HW_START = 13 * 60, HW_ENDE = 17 * 60; // OwnTracks liefert laufend → bis zu Hause, spätestens 17:00
+  var STOPPS = [ // Name, Suchwort, Breite, Länge, Kurzname (Koordinaten: MVV-Haltestellen, Schule laut OSM)
+    ["Schule", /schule/i, 48.04688, 11.60761, "Schule"], ["S-Bahn Taufkirchen", /taufkirchen/i, 48.05147, 11.60925, "S Taufkirchen"],
+    ["S-Bahn Unterhaching", /unterhaching/i, 48.06523, 11.61324, "S Unterhaching"], ["Jahnstraße", /jahn/i, 48.06228, 11.61475, ""],
+    ["Ottobrunner Straße", /ottobrunner|otzobrunner/i, 48.06047, 11.61952, ""], ["Truderinger Straße", /truderinger/i, 48.06401, 11.62508, ""],
+    ["Goerdelerstraße", /goerdeler/i, 48.0654, 11.62236, "Goerdelerstr."], ["Zuhause", /zuhause|daheim|home/i, 48.0654, 11.62236, ""]];
+  var STRECKE = ["fuss", "s3", "bus", "bus", "bus", "bus"]; // Abschnitt i → i+1 (bis Goerdelerstraße)
+  var FARBE = { fuss: "#8f9bb0", s3: "#c0399f", bus: "#4f8ef7" };
+  var KINDER = [["Anna", "#e0679b"], ["Felix", "#4f8ef7"]];
+  var KACHEL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"; // CARTO will inzwischen einen Schlüssel → OSM, per CSS abgedunkelt
+  function heute(t) { return new Date(t).toDateString() === new Date().toDateString(); }
+  function stelle(e) { // → { lat, lon, weg, zuhause }
+    if (!e || !heute(e.zeit)) return null;
+    var verl = /verlassen|weg\b|los/i.test(e.was);
+    for (var i = STOPPS.length - 1; i >= 0; i--) if (STOPPS[i][1].test(e.was)) {
+      var weg = verl && i < STOPPS.length - 2, a = STOPPS[i], b = STOPPS[Math.min(i + 1, STOPPS.length - 1)];
+      var r = { lat: weg ? (a[2] + b[2]) / 2 : a[2], lon: weg ? (a[3] + b[3]) / 2 : a[3], weg: weg, zuhause: i === STOPPS.length - 1 && !verl };
+      if (e.lat && e.lon) { r.lat = e.lat; r.lon = e.lon; }
+      return r;
+    }
+    return e.lat && e.lon ? { lat: e.lat, lon: e.lon, weg: verl, zuhause: false } : null;
+  }
+  function daten() { return /[?&]ortest=1/.test(location.search) ? testDaten() : laden(); }
+  function hwAktiv(d) {
+    if (/[?&]heimweg=1/.test(location.search)) return true;
+    if (/[?&]heimweg=0/.test(location.search)) return false;
+    if (!quelle() && !d._abruf) return false; // erst, wenn OwnTracks eingerichtet ist (oder Kurzbefehl-Daten kamen)
+    var j = new Date(), m = j.getHours() * 60 + j.getMinutes();
+    if (j.getDay() === 0 || j.getDay() === 6 || m < HW_START || m >= HW_ENDE) return false; // Henning 11.12.: nur Mo–Fr
+    for (var k = 0; k < KINDER.length; k++) { var s = stelle(d[KINDER[k][0]]); if (!s || !s.zuhause) return true; }
+    return false;
+  }
+  // Web-Mercator: Pixel bei Zoom z (256er-Kacheln)
+  function px(lat, lon, z) { var n = 256 * Math.pow(2, z), r = lat * Math.PI / 180; return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; }
+  function karte(el, d) {
+    var W = el.offsetWidth, H = el.offsetHeight;
+    if (!W || !H) return;
+    var pts = [], i, k, s, pos = [];
+    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.004, s.lon + 0.006]); pts.push([s.lat - 0.004, s.lon - 0.006]); } }
+    if (!pts.length) pts = [[STOPPS[0][2], STOPPS[0][3]], [STOPPS[6][2], STOPPS[6][3]]];
+    // Ausschnitt: alle Punkte + Rand, größter Zoom, bei dem es passt
+    var z = 16, a, minx, maxx, miny, maxy, RAND = 34;
+    for (; z > 10; z--) {
+      minx = miny = 1e12; maxx = maxy = -1e12;
+      for (i = 0; i < pts.length; i++) { a = px(pts[i][0], pts[i][1], z); minx = Math.min(minx, a[0]); maxx = Math.max(maxx, a[0]); miny = Math.min(miny, a[1]); maxy = Math.max(maxy, a[1]); }
+      if (maxx - minx <= W - 2 * RAND && maxy - miny <= H - 2 * RAND - 30) break;
+    }
+    var f = Math.min(2, (W - 2 * RAND) / Math.max(1, maxx - minx), (H - 2 * RAND - 30) / Math.max(1, maxy - miny)); // Zwischenzoom
+    function P(lat, lon) { var q = px(lat, lon, z); return [q[0] * f - ox, q[1] * f - oy]; }
+    var T = 256 * f, ox = (minx + maxx) / 2 * f - W / 2, oy = (miny + maxy) / 2 * f - H / 2 - 14, h = "";
+    var t0x = Math.floor(ox / T), t0y = Math.floor(oy / T), t1x = Math.floor((ox + W) / T), t1y = Math.floor((oy + H) / T);
+    for (var tx = t0x; tx <= t1x; tx++) for (var ty = t0y; ty <= t1y; ty++)
+      h += '<img src="' + KACHEL.replace("{z}", z).replace("{x}", tx).replace("{y}", ty) + '" style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
+    for (k = 0; k < KINDER.length; k++) {
+      s = pos[k];
+      if (!s) continue;
+      a = P(s.lat, s.lon);
+      var e = d[KINDER[k][0]], z2 = new Date(e.zeit);
+      h += '<div class="hw-pin' + (s.weg ? " hw-unterwegs" : "") + (k ? " hw-pin2" : "") + '" style="left:' + a[0] + "px;top:" + a[1] + 'px"><b style="background:' + KINDER[k][1] + '">' + KINDER[k][0].charAt(0) + "</b><small>" + zwei(z2.getHours()) + ":" + zwei(z2.getMinutes()) + "</small></div>";
+    }
+    h += '<div class="hw-osm">© OpenStreetMap</div>';
+    el.innerHTML = h;
+  }
+  function hwInfo(d) {
+    var h = '<div class="hw-titel">Heimweg</div>';
+    for (var k = 0; k < KINDER.length; k++) {
+      var n = KINDER[k][0], e = d[n], s = stelle(e);
+      h += '<div class="hw-zeile"><b style="background:' + (s ? KINDER[k][1] : "#4a5466") + '">' + n.charAt(0) + '</b><div><div class="hw-n">' + n + (s && s.zuhause ? " ✓" : "") + "</div>" +
+        (s ? esc(anzeige(e).text) : '<span class="hw-grau">heute noch keine Meldung</span>') + "</div></div>";
+    }
+    var ab = d._abruf ? new Date(d._abruf) : null;
+    return h + (ab && heute(ab.getTime()) ? '<div class="hw-stand">Stand ' + zwei(ab.getHours()) + ":" + zwei(ab.getMinutes()) + "</div>" : "");
+  }
+  function einsetzen(ziel, d) {
+    if (!ziel.firstChild) ziel.innerHTML = '<div class="hw-map"></div><div class="hw-info"></div>';
+    var m = ziel.firstChild, info = hwInfo(d), sig = JSON.stringify(d) + m.offsetWidth + "x" + m.offsetHeight;
+    if (ziel.getAttribute("data-h") === sig) return;
+    ziel.setAttribute("data-h", sig);
+    ziel.lastChild.innerHTML = info;
+    karte(m, d);
+  }
+  function heimweg() {
+    var d = daten(), an = hwAktiv(d), b = document.body;
+    if (an !== /\bhw-an\b/.test(b.className)) b.className = an ? b.className + " hw-an" : b.className.replace(/\s*\bhw-an\b/g, "");
+    if (!an) return;
+    var vb = document.getElementById("vertretung"), ziel = document.getElementById("heimweg");
+    if (!ziel && vb) { ziel = document.createElement("div"); ziel.id = "heimweg"; vb.parentNode.insertBefore(ziel, vb); }
+    if (ziel) einsetzen(ziel, d);
+    var sch = document.getElementById("sp-schule"), sz = document.getElementById("sp-hw");
+    if (!sz && sch) { sz = document.createElement("div"); sz.id = "sp-hw"; sz.setAttribute("data-ziel", "vp"); sch.parentNode.insertBefore(sz, sch); }
+    if (sz) einsetzen(sz, d);
+  }
+  /* OwnTracks (Henning 11.12.): Kinder-iPhones senden im Significant-Modus an den Cloudflare-Worker (owntracks/worker.js).
+     Das Dashboard holt dort im Heimweg-Fenster jede Minute den letzten Standort. Adresse + Leseschlüssel nur im iPad-Speicher
+     (standort-einrichten.html → localStorage standort_quelle), nie im öffentlichen Code. Regionen in OwnTracks: „Zuhause“, „Schule“. */
+  function quelle() { try { var q = JSON.parse(localStorage.getItem("standort_quelle")); return q && q.url && q.k ? q : null; } catch (e) { return null; } }
+  function abholen() {
+    var q = quelle(), j = new Date(), m = j.getHours() * 60 + j.getMinutes();
+    if (!q) return;
+    if (!/[?&]heimweg=1/.test(location.search) && (j.getDay() === 0 || j.getDay() === 6 || m < HW_START - 5 || m >= HW_ENDE)) return;
+    var x = new XMLHttpRequest();
+    x.open("GET", q.url.replace(/\/+$/, "") + "/orte?k=" + encodeURIComponent(q.k) + "&t=" + Date.now(), true);
+    x.timeout = 20000;
+    x.onload = function () {
+      if (x.status !== 200) { try { localStorage.setItem("standort_diag", "Abruf " + x.status); } catch (e) {} return; }
+      var o; try { o = JSON.parse(x.responseText); } catch (e) { return; }
+      var d = laden();
+      for (var k = 0; k < KINDER.length; k++) {
+        var n = KINDER[k][0], r = o[n.toLowerCase()];
+        if (!r || typeof r.lat !== "number") continue;
+        var reg = (r.inregions || []).join(" ");
+        d[n] = { was: /zuhause|daheim|home/i.test(reg) ? "Zuhause angekommen" : /schule/i.test(reg) ? "Schule angekommen" : "unterwegs",
+          zeit: (r.tst || 0) * 1000, lat: r.lat, lon: r.lon, akku: r.batt };
+      }
+      d._abruf = Date.now();
+      speichern(d);
+      try { localStorage.removeItem("standort_diag"); } catch (e) {}
+      zeichnen();
+    };
+    x.send();
+  }
+  try { uebernehmen(); } catch (e) {}
+  window.addEventListener("hashchange", function () { try { uebernehmen(); } catch (e) {} zeichnen(); }, false); // Safari lädt bei neuer #-Adresse nicht neu
+  setInterval(zeichnen, 2000); // Vertretung und Sperrbildschirm zeichnen sich neu → wieder einsetzen
+  setTimeout(zeichnen, 300);
+  setTimeout(abholen, 1500); setInterval(abholen, 60000);
+  window.Standort = { daten: laden, zeichnen: zeichnen };
+})();
+
+</script>
 <script>
 /*
  * Vertretungsplan-Baustein fürs iPad-Dashboard (ohne Server).
