@@ -5594,6 +5594,18 @@ window.MIT_ANGEBOTE = true;
   .hw-unterwegs b { -webkit-animation: hw-puls 1.6s ease-in-out infinite; animation: hw-puls 1.6s ease-in-out infinite; }
   @-webkit-keyframes hw-puls { 50% { box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 22px 8px rgba(255,255,255,.35); } }
   @keyframes hw-puls { 50% { box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 22px 8px rgba(255,255,255,.35); } }
+  /* Variante B (Henning 11.12.): Karte über die ganze Breite, Termine solange aus, Kinder als Glas-Leiste auf der Karte */
+  body.hw-an:not([class*=fokus]) #unten .kal-spalte, body.hw-an #sp-rechts { display: none !important; }
+  body.hw-an:not([class*=fokus]) #unten .vp-bereich, body.hw-an #sp-kach > #sp-hw { -webkit-flex: 1 !important; flex: 1 !important; width: auto !important; max-width: none !important; }
+  body.hw-an #heimweg, body.hw-an #sp-hw { position: relative !important; padding: 6px !important; }
+  body.hw-an .hw-map { border-radius: 14px; }
+  body.hw-an .hw-info { position: absolute; left: 18px; bottom: 18px; width: auto !important; padding: 10px 14px 8px !important; background: rgba(30,36,48,.84); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.4); z-index: 5; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  body.hw-an .hw-info .hw-titel { display: none; }
+  body.hw-an .hw-info .hw-zeile { margin: 0 18px 0 0 !important; }
+  body.hw-an .hw-info .hw-stand { margin: 0; font-size: 11px; -webkit-align-self: flex-end; align-self: flex-end; }
+  .hw-ml, .hw-pins { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+  .hw-pins { pointer-events: none; z-index: 3; }
+  .hw-ml .maplibregl-canvas { outline: none; }
   .hw-osm { position: absolute; right: 6px; bottom: 3px; font-size: 9px; color: rgba(255,255,255,.4); z-index: 3; }
   .hw-pin { z-index: 3; }
   .hw-info { width: 200px; -webkit-flex-shrink: 0; flex-shrink: 0; padding: 2px 0 0 14px; box-sizing: border-box; }
@@ -5767,6 +5779,74 @@ window.MIT_ANGEBOTE = true;
       img.onload = null; img.src = UMF_CACHE[src]; img.className = "hw-ok";
     } catch (e) { img.className = "hw-filter"; } // falls Safari die Kachel nicht lesen darf: alter CSS-Filter
   }
+  /* Vektorkarte im Apple-Stil (Henning 11.12.: „zu detailliert, soll aussehen wie bei Apple“): MapLibre 1.15 (WebGL1, läuft
+     auf iOS 15) mit OpenFreeMap-Kacheln (ohne Schlüssel) und eigenem ruhigen Stil. Wird erst bei aktiver Karte nachgeladen;
+     geht das nicht, bleibt die umgefärbte OSM-Rasterkarte. */
+  var APPLE_STIL = {
+  version: 8,
+  glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  sources: { o: { type: "vector", url: "https://tiles.openfreemap.org/planet" } },
+  layers: [
+    { id: "bg", type: "background", paint: { "background-color": "#3a4357" } },
+    { id: "wald", type: "fill", source: "o", "source-layer": "landcover", filter: ["in", "class", "wood", "grass", "farmland"], paint: { "fill-color": ["match", ["get", "class"], "wood", "#335c52", "grass", "#36594f", "#3c4659"] } },
+    { id: "park", type: "fill", source: "o", "source-layer": "park", paint: { "fill-color": "#335e52" } },
+    { id: "nutzung", type: "fill", source: "o", "source-layer": "landuse", filter: ["in", "class", "cemetery", "pitch", "playground", "stadium", "school"], paint: { "fill-color": ["match", ["get", "class"], "school", "#414a60", "#355f53"] } },
+    { id: "wasser", type: "fill", source: "o", "source-layer": "water", paint: { "fill-color": "#24456f" } },
+    { id: "bach", type: "line", source: "o", "source-layer": "waterway", paint: { "line-color": "#24456f", "line-width": 1.5 } },
+    { id: "haus", type: "fill", source: "o", "source-layer": "building", minzoom: 15, paint: { "fill-color": "#444e64", "fill-opacity": 0.7 } },
+    { id: "bahn", type: "line", source: "o", "source-layer": "transportation", filter: ["==", "class", "rail"], paint: { "line-color": "#5b6478", "line-width": 1.6 } },
+    { id: "strasse-rand", type: "line", source: "o", "source-layer": "transportation", filter: ["in", "class", "minor", "tertiary", "secondary", "primary", "trunk", "motorway"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#2e3546", "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 12, ["match", ["get", "class"], "minor", 1, 2.5], 17, ["match", ["get", "class"], "minor", 9, 16]] } },
+    { id: "strasse", type: "line", source: "o", "source-layer": "transportation", filter: ["in", "class", "minor", "tertiary", "secondary", "primary", "trunk", "motorway"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": ["match", ["get", "class"], "motorway", "#b3a173", "trunk", "#a79a78", "primary", "#8d93a3", "secondary", "#7f8697", "#68718a"],
+        "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 12, ["match", ["get", "class"], "minor", 0.5, 1.5], 17, ["match", ["get", "class"], "minor", 7, 13]] } },
+    { id: "strassenname", type: "symbol", source: "o", "source-layer": "transportation_name", minzoom: 14, filter: ["in", "class", "secondary", "primary", "tertiary"],
+      layout: { "symbol-placement": "line", "text-field": "{name}", "text-font": ["Noto Sans Regular"], "text-size": 11 },
+      paint: { "text-color": "#c9cfdb", "text-halo-color": "#3a4357", "text-halo-width": 1.2 } },
+    { id: "ort", type: "symbol", source: "o", "source-layer": "place", filter: ["in", "class", "town", "village", "suburb"],
+      layout: { "text-field": "{name}", "text-font": ["Noto Sans Bold"], "text-size": 13 },
+      paint: { "text-color": "#e3e7ee", "text-halo-color": "#3a4357", "text-halo-width": 1.5 } }
+  ]
+};
+  var ML_LADEN = 0; // 0 nie, 1 lädt, 2 da, 3 kaputt
+  function mlLaden() {
+    if (ML_LADEN) return;
+    ML_LADEN = 1;
+    var c = document.createElement("link"); c.rel = "stylesheet"; c.href = "maplibre-gl.css"; document.head.appendChild(c);
+    var sc = document.createElement("script"); sc.src = "maplibre-gl.js";
+    sc.onload = function () { ML_LADEN = window.maplibregl && maplibregl.supported() ? 2 : 3; if (ML_LADEN === 2) { var a = document.querySelectorAll(".hw-map"); for (var i = 0; i < a.length; i++) a[i].removeAttribute("data-sig"); heimwegNeu(); } };
+    sc.onerror = function () { ML_LADEN = 3; };
+    document.head.appendChild(sc);
+  }
+  function pinHtml(k, s, e) {
+    var z2 = new Date(e.zeit);
+    return '<div class="hw-pin' + (s.weg ? " hw-unterwegs" : "") + (k ? " hw-pin2" : "") + '"><b style="background:' + KINDER[k][1] + '">' + KINDER[k][0].charAt(0) + "</b><small>" + zwei(z2.getHours()) + ":" + zwei(z2.getMinutes()) + "</small></div>";
+  }
+  function vektorKarte(el, d, pos, pts) {
+    var m = el._ml;
+    if (!m || !el.contains(m.getContainer())) {
+      el.innerHTML = '<div class="hw-ml"></div><div class="hw-pins"></div><div class="hw-osm">© OpenFreeMap © OpenStreetMap</div>';
+      try { m = el._ml = new maplibregl.Map({ container: el.firstChild, style: APPLE_STIL, interactive: false, attributionControl: false, fadeDuration: 0, center: [pts[0][1], pts[0][0]], zoom: 14 }); }
+      catch (x) { ML_LADEN = 3; el._ml = null; return false; }
+      m.on("render", function () { pinsSetzen(el); });
+    }
+    var a = 90, b = 90, c = -90, e2 = -90;
+    for (var i = 0; i < pts.length; i++) { a = Math.min(a, pts[i][0]); c = Math.max(c, pts[i][0]); b = Math.min(b, pts[i][1]); e2 = Math.max(e2, pts[i][1]); }
+    m.resize();
+    m.fitBounds([[b, a], [e2, c]], { padding: { top: 70, bottom: 24, left: 40, right: 40 }, maxZoom: 16.5, duration: 0 });
+    var h = "";
+    for (var k = 0; k < KINDER.length; k++) if (pos[k]) h += pinHtml(k, pos[k], d[KINDER[k][0]]).replace('<div class="hw-pin', '<div data-ll="' + pos[k].lat + "," + pos[k].lon + '" class="hw-pin');
+    el.childNodes[1].innerHTML = h;
+    pinsSetzen(el);
+    return true;
+  }
+  function pinsSetzen(el) {
+    var m = el._ml, p = el.childNodes[1] && el.childNodes[1].childNodes;
+    if (!m || !p) return;
+    for (var i = 0; i < p.length; i++) { var ll = p[i].getAttribute("data-ll").split(","), q = m.project([+ll[1], +ll[0]]); p[i].style.left = q.x + "px"; p[i].style.top = q.y + "px"; }
+  }
   // Web-Mercator: Pixel bei Zoom z (256er-Kacheln)
   function px(lat, lon, z) { var n = 256 * Math.pow(2, z), r = lat * Math.PI / 180; return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; }
   function karte(el, d) {
@@ -5775,6 +5855,10 @@ window.MIT_ANGEBOTE = true;
     var pts = [], i, k, s, pos = [];
     for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.004, s.lon + 0.006]); pts.push([s.lat - 0.004, s.lon - 0.006]); } }
     if (!pts.length) pts = [[STOPPS[0][2], STOPPS[0][3]], [STOPPS[6][2], STOPPS[6][3]]];
+    if (/[?&]raster=1/.test(location.search)) ML_LADEN = 3;
+    if (ML_LADEN === 2 && vektorKarte(el, d, pos, pts)) return;
+    if (!ML_LADEN) mlLaden();
+    el._ml = null;
     // Ausschnitt: alle Punkte + Rand, größter Zoom, bei dem es passt
     var z = 16, a, minx, maxx, miny, maxy, RAND = 34;
     for (; z > 10; z--) {
@@ -5823,6 +5907,7 @@ window.MIT_ANGEBOTE = true;
     ziel.lastChild.innerHTML = info;
     karte(m, d);
   }
+  function heimwegNeu() { var a = document.querySelectorAll("#heimweg, #sp-hw"); for (var i = 0; i < a.length; i++) a[i].removeAttribute("data-h"); heimweg(); }
   function heimweg() {
     var d = daten(), an = hwAktiv(d), b = document.body;
     if (an !== /\bhw-an\b/.test(b.className)) b.className = an ? b.className + " hw-an" : b.className.replace(/\s*\bhw-an\b/g, "");
