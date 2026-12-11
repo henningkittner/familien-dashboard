@@ -5576,21 +5576,24 @@ window.MIT_ANGEBOTE = true;
   body.hw-an:not(.fokus-vp) #heimweg { display: -webkit-flex; display: flex; height: 345px; padding: 0 4px 4px; }
   html body.hw-an #sp-kach > #sp-hw { display: -webkit-flex; display: flex; -webkit-flex-direction: row; flex-direction: row; padding: 10px; }
   .hw-map { position: relative; overflow: hidden; -webkit-flex: 1; flex: 1; min-width: 0; border-radius: 12px; background: #1a1d22; }
-  .hw-map img { position: absolute; max-width: none; -webkit-filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.85) saturate(.6); filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.85) saturate(.6); }
+  .hw-map img { position: absolute; max-width: none; -webkit-filter: grayscale(1) invert(1) brightness(.92) contrast(1.15); filter: grayscale(1) invert(1) brightness(.92) contrast(1.15); }
+  .hw-map:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at center, rgba(40,60,110,.10) 0%, rgba(8,12,20,.55) 100%); pointer-events: none; }
   .hw-map svg { position: absolute; left: 0; top: 0; }
   .hw-hp { position: absolute; width: 0; height: 0; }
   .hw-hp i { position: absolute; left: -5px; top: -5px; width: 6px; height: 6px; border-radius: 5px; background: #0e131b; border: 2px solid #e8ecf1; }
   .hw-hp span { position: absolute; top: -8px; font-size: 11px; line-height: 14px; color: #c9d1dd; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
   .hw-hp .hw-r { left: 9px; } .hw-hp .hw-l { right: 9px; }
   .hw-pin { position: absolute; width: 0; height: 0; z-index: 2; }
-  .hw-pin b { position: absolute; left: -17px; top: -44px; width: 34px; height: 34px; line-height: 34px; border-radius: 17px; text-align: center; color: #fff; font-size: 17px; font-weight: 700; box-shadow: 0 0 0 3px #fff, 0 3px 10px rgba(0,0,0,.6); }
-  .hw-pin b:after { content: ""; position: absolute; left: 12px; top: 35px; border: 5px solid transparent; border-top: 7px solid #fff; }
-  .hw-pin small { position: absolute; left: 22px; top: -38px; padding: 1px 5px; border-radius: 5px; background: rgba(14,19,27,.85); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .hw-pin2 b { left: -17px; } .hw-pin2 small { left: auto; right: 22px; }
+  .hw-pin b { position: absolute; left: -21px; top: -52px; width: 42px; height: 42px; line-height: 42px; border-radius: 21px; text-align: center; color: #fff; font-size: 19px; font-weight: 700; border: 3px solid #fff; box-sizing: content-box; box-shadow: 0 4px 14px rgba(0,0,0,.55); }
+  .hw-pin b:after { content: ""; position: absolute; left: 15px; top: 42px; border: 6px solid transparent; border-top: 9px solid #fff; }
+  .hw-pin:before { content: ""; position: absolute; left: -5px; top: -3px; width: 10px; height: 6px; border-radius: 50%; background: rgba(0,0,0,.45); }
+  .hw-pin small { position: absolute; left: 30px; top: -44px; padding: 2px 7px; border-radius: 8px; background: rgba(255,255,255,.92); color: #111; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .hw-pin2 small { left: auto; right: 30px; }
   .hw-unterwegs b { -webkit-animation: hw-puls 1.6s ease-in-out infinite; animation: hw-puls 1.6s ease-in-out infinite; }
-  @-webkit-keyframes hw-puls { 50% { box-shadow: 0 0 0 3px #fff, 0 0 18px 6px rgba(255,255,255,.45); } }
-  @keyframes hw-puls { 50% { box-shadow: 0 0 0 3px #fff, 0 0 18px 6px rgba(255,255,255,.45); } }
-  .hw-osm { position: absolute; right: 4px; bottom: 2px; font-size: 9px; color: rgba(255,255,255,.45); }
+  @-webkit-keyframes hw-puls { 50% { box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 22px 8px rgba(255,255,255,.35); } }
+  @keyframes hw-puls { 50% { box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 22px 8px rgba(255,255,255,.35); } }
+  .hw-osm { position: absolute; right: 6px; bottom: 3px; font-size: 9px; color: rgba(255,255,255,.4); z-index: 3; }
+  .hw-pin { z-index: 3; }
   .hw-info { width: 200px; -webkit-flex-shrink: 0; flex-shrink: 0; padding: 2px 0 0 14px; box-sizing: border-box; }
   #sp-hw .hw-info { width: 170px; }
   .hw-titel { font-size: 15px; color: #b9c4d6; margin: 0 0 12px; }
@@ -5693,7 +5696,7 @@ window.MIT_ANGEBOTE = true;
      „Zuhause angekommen“ gemeldet haben, spätestens bis HW_ENDE (Abfrage endet 13:45). Echte Straßenkarte (Henning:
      „wie bei Wo ist?“): CARTO-Kacheln dunkel (OpenStreetMap), selbst gerechnet ohne Bibliothek (ES5, iOS 15).
      Position: Koordinaten aus der Meldung, sonst Haltepunkt (bei „verlassen“ halb zum nächsten). Test: ?heimweg=1&ortest=1 */
-  var HW_START = 13 * 60, HW_ENDE = 14 * 60 + 30;
+  var HW_START = 13 * 60, HW_ENDE = 17 * 60; // OwnTracks liefert laufend → bis zu Hause, spätestens 17:00
   var STOPPS = [ // Name, Suchwort, Breite, Länge, Kurzname (Koordinaten: MVV-Haltestellen, Schule laut OSM)
     ["Schule", /schule/i, 48.04688, 11.60761, "Schule"], ["S-Bahn Taufkirchen", /taufkirchen/i, 48.05147, 11.60925, "S Taufkirchen"],
     ["S-Bahn Unterhaching", /unterhaching/i, 48.06523, 11.61324, "S Unterhaching"], ["Jahnstraße", /jahn/i, 48.06228, 11.61475, ""],
@@ -5719,7 +5722,7 @@ window.MIT_ANGEBOTE = true;
   function hwAktiv(d) {
     if (/[?&]heimweg=1/.test(location.search)) return true;
     if (/[?&]heimweg=0/.test(location.search)) return false;
-    if (!d._abruf) return false; // erst, wenn der iPad-Kurzbefehl „Standort“ einmal Daten geliefert hat
+    if (!quelle() && !d._abruf) return false; // erst, wenn OwnTracks eingerichtet ist (oder Kurzbefehl-Daten kamen)
     var j = new Date(), m = j.getHours() * 60 + j.getMinutes();
     if (j.getDay() === 0 || j.getDay() === 6 || m < HW_START || m >= HW_ENDE) return false; // Henning 11.12.: nur Mo–Fr
     for (var k = 0; k < KINDER.length; k++) { var s = stelle(d[KINDER[k][0]]); if (!s || !s.zuhause) return true; }
@@ -5730,12 +5733,11 @@ window.MIT_ANGEBOTE = true;
   function karte(el, d) {
     var W = el.offsetWidth, H = el.offsetHeight;
     if (!W || !H) return;
-    var pts = [], i, k, s;
-    for (i = 0; i < STOPPS.length - 1; i++) pts.push([STOPPS[i][2], STOPPS[i][3]]);
-    var pos = [];
-    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) pts.push([s.lat, s.lon]); }
+    var pts = [], i, k, s, pos = [];
+    for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.004, s.lon + 0.006]); pts.push([s.lat - 0.004, s.lon - 0.006]); } }
+    if (!pts.length) pts = [[STOPPS[0][2], STOPPS[0][3]], [STOPPS[6][2], STOPPS[6][3]]];
     // Ausschnitt: alle Punkte + Rand, größter Zoom, bei dem es passt
-    var z = 17, a, b, minx, maxx, miny, maxy, RAND = 34;
+    var z = 16, a, minx, maxx, miny, maxy, RAND = 34;
     for (; z > 10; z--) {
       minx = miny = 1e12; maxx = maxy = -1e12;
       for (i = 0; i < pts.length; i++) { a = px(pts[i][0], pts[i][1], z); minx = Math.min(minx, a[0]); maxx = Math.max(maxx, a[0]); miny = Math.min(miny, a[1]); maxy = Math.max(maxy, a[1]); }
@@ -5747,16 +5749,6 @@ window.MIT_ANGEBOTE = true;
     var t0x = Math.floor(ox / T), t0y = Math.floor(oy / T), t1x = Math.floor((ox + W) / T), t1y = Math.floor((oy + H) / T);
     for (var tx = t0x; tx <= t1x; tx++) for (var ty = t0y; ty <= t1y; ty++)
       h += '<img src="' + KACHEL.replace("{z}", z).replace("{x}", tx).replace("{y}", ty) + '" style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
-    var svg = '<svg width="' + W + '" height="' + H + '">';
-    for (i = 0; i < STRECKE.length; i++) {
-      a = P(STOPPS[i][2], STOPPS[i][3]); b = P(STOPPS[i + 1][2], STOPPS[i + 1][3]);
-      svg += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + FARBE[STRECKE[i]] + '" stroke-width="' + (STRECKE[i] === "fuss" ? 3 : 5) + '" stroke-linecap="round"' + (STRECKE[i] === "fuss" ? ' stroke-dasharray="1 7"' : ' stroke-opacity=".85"') + "/>";
-    }
-    h += svg + "</svg>";
-    for (i = 0; i < STOPPS.length - 1; i++) {
-      a = P(STOPPS[i][2], STOPPS[i][3]);
-      h += '<div class="hw-hp" style="left:' + a[0] + "px;top:" + a[1] + 'px"><i></i>' + (STOPPS[i][4] ? '<span class="' + (a[0] < W * 0.6 ? "hw-r" : "hw-l") + '">' + STOPPS[i][4] + "</span>" : "") + "</div>";
-    }
     for (k = 0; k < KINDER.length; k++) {
       s = pos[k];
       if (!s) continue;
@@ -5796,10 +5788,40 @@ window.MIT_ANGEBOTE = true;
     if (!sz && sch) { sz = document.createElement("div"); sz.id = "sp-hw"; sz.setAttribute("data-ziel", "vp"); sch.parentNode.insertBefore(sz, sch); }
     if (sz) einsetzen(sz, d);
   }
+  /* OwnTracks (Henning 11.12.): Kinder-iPhones senden im Significant-Modus an den Cloudflare-Worker (owntracks/worker.js).
+     Das Dashboard holt dort im Heimweg-Fenster jede Minute den letzten Standort. Adresse + Leseschlüssel nur im iPad-Speicher
+     (standort-einrichten.html → localStorage standort_quelle), nie im öffentlichen Code. Regionen in OwnTracks: „Zuhause“, „Schule“. */
+  function quelle() { try { var q = JSON.parse(localStorage.getItem("standort_quelle")); return q && q.url && q.k ? q : null; } catch (e) { return null; } }
+  function abholen() {
+    var q = quelle(), j = new Date(), m = j.getHours() * 60 + j.getMinutes();
+    if (!q) return;
+    if (!/[?&]heimweg=1/.test(location.search) && (j.getDay() === 0 || j.getDay() === 6 || m < HW_START - 5 || m >= HW_ENDE)) return;
+    var x = new XMLHttpRequest();
+    x.open("GET", q.url.replace(/\/+$/, "") + "/orte?k=" + encodeURIComponent(q.k) + "&t=" + Date.now(), true);
+    x.timeout = 20000;
+    x.onload = function () {
+      if (x.status !== 200) { try { localStorage.setItem("standort_diag", "Abruf " + x.status); } catch (e) {} return; }
+      var o; try { o = JSON.parse(x.responseText); } catch (e) { return; }
+      var d = laden();
+      for (var k = 0; k < KINDER.length; k++) {
+        var n = KINDER[k][0], r = o[n.toLowerCase()];
+        if (!r || typeof r.lat !== "number") continue;
+        var reg = (r.inregions || []).join(" ");
+        d[n] = { was: /zuhause|daheim|home/i.test(reg) ? "Zuhause angekommen" : /schule/i.test(reg) ? "Schule angekommen" : "unterwegs",
+          zeit: (r.tst || 0) * 1000, lat: r.lat, lon: r.lon, akku: r.batt };
+      }
+      d._abruf = Date.now();
+      speichern(d);
+      try { localStorage.removeItem("standort_diag"); } catch (e) {}
+      zeichnen();
+    };
+    x.send();
+  }
   try { uebernehmen(); } catch (e) {}
   window.addEventListener("hashchange", function () { try { uebernehmen(); } catch (e) {} zeichnen(); }, false); // Safari lädt bei neuer #-Adresse nicht neu
   setInterval(zeichnen, 2000); // Vertretung und Sperrbildschirm zeichnen sich neu → wieder einsetzen
   setTimeout(zeichnen, 300);
+  setTimeout(abholen, 1500); setInterval(abholen, 60000);
   window.Standort = { daten: laden, zeichnen: zeichnen };
 })();
 

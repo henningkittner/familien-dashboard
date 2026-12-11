@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standort einrichten</title>
+<style>
+  body { margin: 0; background: #11151c; color: #fff; font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 26px; margin: 0 0 6px; } p { color: #a8b3c5; }
+  .karte { background: #1b2433; border-radius: 16px; padding: 16px; margin: 16px 0; }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  input { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a4558; background: #0f1520; color: #fff; }
+  button { margin-top: 14px; width: 100%; font-size: 18px; font-weight: 600; padding: 12px; border: 0; border-radius: 12px; background: #c99bff; color: #1b1b1b; }
+  #aus { white-space: pre-wrap; font: 14px/1.4 ui-monospace, Menlo, monospace; color: #dfe6f0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Standort der Kinder (OwnTracks)</h1>
+  <p>Diese Seite merkt sich die Adresse eures Cloudflare-Empfängers und den Leseschlüssel <b>nur hier im iPad</b>. Danach holt das Dashboard die Standorte selbst ab (Mo–Fr ab 13:00).</p>
+  <div class="karte">
+    <label for="url">Adresse des Empfängers</label>
+    <input id="url" placeholder="https://familien-standort.….workers.dev" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label for="k">Leseschlüssel (LESE_SCHLUESSEL)</label>
+    <input id="k" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button id="sichern">Speichern und testen</button>
+    <button id="loeschen" style="background:#3a4558;color:#fff">Vergessen</button>
+  </div>
+  <div class="karte"><div id="aus">–</div></div>
+</main>
+<script>
+(function () {
+  var S = "standort_quelle", url = document.getElementById("url"), k = document.getElementById("k"), aus = document.getElementById("aus");
+  try { var q = JSON.parse(localStorage.getItem(S)); if (q) { url.value = q.url || ""; k.value = q.k || ""; } } catch (e) {}
+  function test() {
+    var q = null; try { q = JSON.parse(localStorage.getItem(S)); } catch (e) {}
+    if (!q) { aus.textContent = "Noch nichts gespeichert."; return; }
+    aus.textContent = "Frage den Empfänger …";
+    var x = new XMLHttpRequest();
+    x.open("GET", q.url.replace(/\/+$/, "") + "/orte?k=" + encodeURIComponent(q.k) + "&t=" + Date.now(), true);
+    x.onload = function () {
+      if (x.status === 401) { aus.textContent = "Schlüssel falsch (401)."; return; }
+      if (x.status !== 200) { aus.textContent = "Fehler " + x.status; return; }
+      var o = {}; try { o = JSON.parse(x.responseText); } catch (e) {}
+      var t = "Verbindung klappt.\n";
+      ["anna", "felix"].forEach(function (n) {
+        var r = o[n];
+        t += "\n" + n.charAt(0).toUpperCase() + n.slice(1) + ": " + (r ? new Date(r.tst * 1000).toLocaleString("de-DE") + (r.inregions && r.inregions.length ? " · " + r.inregions.join(", ") : "") : "noch keine Meldung");
+      });
+      aus.textContent = t;
+    };
+    x.onerror = function () { aus.textContent = "Keine Verbindung. Adresse prüfen."; };
+    x.send();
+  }
+  document.getElementById("sichern").onclick = function () {
+    var u = url.value.replace(/\s/g, ""), s = k.value.replace(/^\s+|\s+$/g, "");
+    if (!/^https:\/\//.test(u) || !s) { aus.textContent = "Bitte Adresse (mit https://) und Schlüssel eintragen."; return; }
+    localStorage.setItem(S, JSON.stringify({ url: u, k: s }));
+    test();
+  };
+  document.getElementById("loeschen").onclick = function () { localStorage.removeItem(S); url.value = k.value = ""; aus.textContent = "Vergessen."; };
+  test();
+})();
+</script>
+</body>
+</html>
