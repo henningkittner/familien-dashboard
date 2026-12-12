@@ -1654,7 +1654,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   // Der Ring rechnet mit dem Programm „ring“ (Waschmaschine: 60 °C, damit es auch dafür sicher reicht).
   var GERAETE = [ // Henning 8.12.: Reihenfolge Waschmaschine, Trockner, Spülmaschine (überall)
     { n: "Waschmaschine", k: "wasch", verb: "waschen", modell: "Bosch Serie 4", ring: 1, spitze: "bis ca. 2.000 W beim Aufheizen",
-      prog: [{ p: "Baumwolle 30 °C", kwh: 0.5, heiz: 0.25, heizW: 2000, dauer: "ca. 2 Std." }, { p: "Baumwolle 60 °C", kwh: 1.2, heiz: 0.9, heizW: 2000, dauer: "ca. 2½ Std." }] },
+      prog: [{ p: "Baumwolle 30 °C", kwh: 0.5, heiz: 0.25, heizW: 2000, dauer: "ca. 2 Std." }, { p: "Baumwolle 60 °C", kwh: 1.7, heiz: 1.4, heizW: 2100, dauer: "ca. 2 Std." }] },
     { n: "Trockner", k: "trock", verb: "trocknen", modell: "Siemens iQ700 (Wärmepumpe)", ring: 0, spitze: "ca. 600–800 W, gleichmäßig",
       prog: [{ p: "Baumwolle Schranktrocken plus", kwh: 1.7, heiz: 1.7, heizW: 700, dauer: "ca. 3½ Std." }] },
     { n: "Spülmaschine", k: "spuel", verb: "spülen", modell: "Bosch SMI6ZCS16E", ring: 0, spitze: "2.000–2.400 W beim Aufheizen (Typenschild)",
@@ -2558,7 +2558,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 (function () {
   var DIAG = "diag_v1", VORTAG = "diag_vortag_v1", TAGE = 60;
   var NAME = { wasch: "Waschmaschine", trock: "Trockner", spuel: "Spülmaschine" };
-  var ANNAHME = { wasch: 1.2, trock: 1.7, spuel: 0.645 }; // wie GERAETE in solar.js (Ring-Programm)
+  var ANNAHME = { wasch: 1.7, trock: 1.7, spuel: 0.645 }; // wie GERAETE in solar.js (Ring-Programm)
   var STD_DAUER = { wasch: 150, trock: 210 };
   var GELB = "#ffc933", BLAU = "#6cc0ff", GRUEN = "#30d158", ORANGE = "#ff9f0a", ROT = "#ff5d6c";
   var WTK = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
