@@ -2750,6 +2750,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   var el = null;
   function zeichnen() {
     if (!el || !/\bfokus-diag\b/.test(document.body.className)) return;
+    if (el.querySelector(".dg-roh")) return; // Notlösungs-Text nicht wegzeichnen
     var d = daten(), S = solarTage(d), R = ringListe(d), Lf = laufListe(d), i, h = "";
     var seit = new Date(d.seit);
     h += '<div class="sd-kopf"><span class="sd-name">Diagnose</span><span class="sd-alter">Wie gut stimmen die Vorhersagen? · Aufzeichnung seit ' + seit.getDate() + "." + (seit.getMonth() + 1) + ".</span></div>";
@@ -2791,7 +2792,34 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     // Verbrauch (Shelly misst Waschmaschine und Trockner)
     h += '<div class="sd-box dg-drittel"><div class="sd-titel">Verbrauch je Lauf<span class="sd-leg"><i style="background:' + GELB + '"></i>gemessen</span></div>' + verbrauch(Lf) + "</div></div>";
     h += '<div class="sd-fuss">Prognose = Open-Meteo-Einstrahlung × Eichfaktor ' + komma(eich(), 2) + ' (wie die Ringe). Gestrichelt: nachträglich aus der Vortags-Vorhersage, durchgezogen: morgens aufgezeichnet. <span style="color:' + GRUEN + '">●</span> Akku war voll (Anlage regelt dann ab).</div>';
+    h += '<div class="dg-knopfzeile"><span id="dg-kopieren" class="dg-knopf">Daten kopieren</span><span id="dg-kopiert" class="dg-kl"></span></div>';
     el.innerHTML = h;
+  }
+  // Henning 12.12.: Rohdaten als Text in die Zwischenablage, damit er sie Claude in den Chat einfügen kann
+  function rohdaten() {
+    var o = { stand: new Date().toString(), diag: lies(DIAG), eich: localStorage.getItem("solar_eich_v1"), vortag: lies(VORTAG),
+      shelly: lies("shelly_laeufe_v1"), spuel: lies("spuel_laeufe_v1"), prognose: lies("solar_prognose_v1") }, S = lies("solar_v1");
+    if (S) o.solar = { zeit: S.zeit, soc: S.soc, tag: S.tag };
+    return "DIAGNOSE " + JSON.stringify(o);
+  }
+  function kopieren() {
+    var txt = rohdaten(), ok = false, ta = document.createElement("textarea");
+    ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";
+    document.body.appendChild(ta);
+    try {
+      ta.contentEditable = true; ta.readOnly = false;
+      var r = document.createRange(); r.selectNodeContents(ta); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      ta.setSelectionRange(0, txt.length); ok = document.execCommand("copy");
+    } catch (e) {}
+    document.body.removeChild(ta);
+    if (!ok && navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(function () { melden(true, txt); }, function () { melden(false, txt); }); return; }
+    melden(ok, txt);
+  }
+  function melden(ok, txt) {
+    var m = document.getElementById("dg-kopiert");
+    if (ok) { if (m) m.innerHTML = "Kopiert ✓ (" + Math.ceil(txt.length / 1000) + " KB) – jetzt im Chat einfügen"; return; }
+    // Notlösung: Text sichtbar und markiert, dann von Hand „Kopieren“
+    if (m) m.innerHTML = '<textarea class="dg-roh" readonly>' + txt.replace(/</g, "&lt;") + "</textarea>Text antippen, „Alles auswählen“, „Kopieren“.";
   }
   function verbrauch(Lf) {
     var ks = ["wasch", "trock"], h = "", any = false;
@@ -2837,6 +2865,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       ".dg-vb { margin-bottom: 8px; } .dg-vb-kopf { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 15px; margin: 4px 0 4px; } .dg-vb-kopf b { white-space: nowrap; margin-right: 10px; } .dg-vb-kopf span { color: #a8b3c5; font-size: 13px; text-align: right; }" +
       ".dg-hinweis { font-size: 12px; color: #8f9bb0; }" +
       ".sd-leg i { vertical-align: -1px; box-sizing: border-box; }" +
+      ".dg-knopfzeile { margin: 6px 0 4px; } .dg-knopf { display: inline-block; color: #6cc0ff; font-weight: 600; font-size: 15px; border: 1.5px solid #6cc0ff; border-radius: 10px; padding: 6px 12px; margin-right: 12px; cursor: pointer; }" +
+      ".dg-roh { display: block; width: 100%; height: 80px; font-size: 12px; background: #1b2433; color: #dfe6f2; border: 1px solid #3a4558; border-radius: 8px; margin: 6px 0; }" +
       "#sd-diag { color: #6cc0ff; font-weight: 600; cursor: pointer; padding: 6px 4px; }";
     document.head.appendChild(st);
   }
@@ -2845,6 +2875,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   // Öffnen: Link im Fuß der Solar-Seite (solar.js) und ?diagnose=1
   document.addEventListener("click", function (e) {
     var t = e.target; while (t && t !== document.body && t.id !== "sd-diag") t = t.parentNode;
+    if (e.target && e.target.id === "dg-kopieren") { e.stopPropagation(); kopieren(); return; }
     if (t && t.id === "sd-diag") { e.stopPropagation(); if (window.Fokus) window.Fokus("diag"); zeichnen(); }
   }, true);
   if (/[?&]diagnose=1/.test(location.search)) setTimeout(function () { if (window.Fokus) window.Fokus("diag"); zeichnen(); }, 600);
