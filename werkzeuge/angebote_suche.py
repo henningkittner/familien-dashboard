@@ -44,7 +44,39 @@ def passt(z, begriff):
     text = norm(" ".join(x.group(1) for x in (m, b, d) if x))
     if m and NEIN.search(norm(m.group(1))):
         return False  # z. B. "Peanut Butter Cups" bei Butter, Reisen bei Reis
-    return all(w in text for w in re.findall(r"[a-z0-9]+", norm(begriff)))
+    return all(wort_passt(w, text) for w in re.findall(r"[a-z0-9]+", norm(begriff)))
+
+
+# Henning 12.12.: „Eier“ fand auch „Eier-Salat“. Begriff gefolgt von diesen Wörtern = anderes Produkt.
+WEG_DAHINTER = {"eier": "salat|likoer|nudel|spaetzle|waffel|kuchen|teig|punsch|spaetzl"}
+
+
+def wort_passt(w, text):
+    if w not in text:
+        return False
+    weg = WEG_DAHINTER.get(w)
+    return not (weg and re.search(w + r"[-\s]?(?:" + weg + ")", text))
+
+
+def gratis_fix(z):
+    # Henning 12.12.: kaufDA trägt bei „gratis mit App am 9.12.“ das Datum als Preis ein (9,12 €).
+    if not re.search(r'"prices":\{[\s\S]*?"description":"[^"]*gratis', z, re.I):
+        return z
+    m = re.search(r'"mainPrice":([0-9.]+)', z)
+    z = re.sub(r'"mainPrice":[0-9.]+', '"mainPrice":0,"gratis":true', z, count=1)
+    v, b = re.search(r'"validFrom":"([0-9-]{10})', z), re.search(r'"validUntil":"([0-9-]{10})', z)
+    if m and v and b and "." in m.group(1):
+        tag, mon = m.group(1).split(".")
+        try:
+            jahr = int(v.group(1)[:4])
+            d = time.strftime("%Y-%m-%d", time.gmtime(time.mktime((jahr, int(mon.ljust(2, "0")), int(tag), 12, 0, 0, 0, 0, -1)) - 86400))
+            if v.group(1) <= d <= b.group(1):  # das Datum liegt in der Gültigkeit → gilt nur an diesem Tag
+                ende = time.strftime("%Y-%m-%d", time.gmtime(time.mktime((jahr, int(mon.ljust(2, "0")), int(tag), 12, 0, 0, 0, 0, -1))))
+                z = re.sub(r'"validFrom":"[^"]*"', '"validFrom":"' + d + 'T23:00:00.000+0000"', z, count=1)
+                z = re.sub(r'"validUntil":"[^"]*"', '"validUntil":"' + ende + 'T23:00:00.000+0000"', z, count=1)
+        except ValueError:
+            pass
+    return z
 
 
 # Anzeige-Name -> Suchwörter bei kaufDA (eines muss passen), Henning 6.12.
@@ -69,7 +101,7 @@ def suchen(begriff):
         treffer, gesehen = [], set()
         for s in seiten:
             for m in OFFER.finditer(holen(s)):
-                z = m.group(0).replace("\n", " ")
+                z = gratis_fix(m.group(0).replace("\n", " "))
                 idm = re.search(r'\}\},"id":"([^"]+)"', z)
                 k = idm.group(1) if idm else z
                 if k not in gesehen and passt(z, wort):
@@ -86,7 +118,7 @@ def suchen(begriff):
     treffer, gesehen = [], set()
     for s in seiten:
         for m in OFFER.finditer(holen(s)):
-            z = m.group(0).replace("\n", " ")
+            z = gratis_fix(m.group(0).replace("\n", " "))
             idm = re.search(r'\}\},"id":"([^"]+)"', z)
             k = idm.group(1) if idm else z
             ok = passt(z, "spezi" if begriff == SPEZI else begriff)

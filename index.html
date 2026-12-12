@@ -2908,8 +2908,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }, { passive: true });
   document.addEventListener("touchmove", function (e) {
     if (!istVoll() && !/\bvb-rand\b/.test(el.className)) return;
+    // Henning 12.12.: Scrollen hakte – ein leicht schräger Wisch wurde als „falsche Richtung“ ganz abgebrochen.
+    // Jetzt nur noch blocken, wo in Wischrichtung klar nichts scrollen kann.
     var p = e.touches[0], dx = Math.abs(p.clientX - startX), dy = Math.abs(p.clientY - startY);
-    if (dx > dy ? !waag : !senk) e.preventDefault();
+    if (!senk && !waag) e.preventDefault();
+    else if (!senk && dy >= 4 && dy > 2 * dx) e.preventDefault(); // klar senkrecht, aber nur seitlich scrollbar
   }, { passive: false });
   rand();
   window.addEventListener("resize", function () { rand(); setTimeout(rand, 500); }, false);
@@ -4394,6 +4397,7 @@ window.MIT_ANGEBOTE = true;
   }
   function kmText(k) { return (Math.round(k * 10) / 10).toFixed(1).replace(".", ",") + " km"; }
   function euro(z) { return z.toFixed(2).replace(".", ","); }
+  function preisTxt(a, e) { return a.gratis ? "gratis" : euro(a.preis) + (e || ""); } // Henning 12.12.: „gratis mit App“ statt Datum als Preis
   function tagBeginn(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
   function datum(t) { var d = new Date(t); return TAGE[d.getDay()] + " " + d.getDate() + "." + (d.getMonth() + 1) + "."; }
   function zeitKaufda(s) { // "2026-12-05T23:00:00.000+0000"
@@ -4545,12 +4549,13 @@ window.MIT_ANGEBOTE = true;
     var pfade = /"categoryPaths":\[\[((?:\{"id":"[^"]*","name":"[^"]*"\},?)*)\]/.exec(z), kat = [];
     if (pfade) { var r = /"name":"([^"]*)"/g, m; while ((m = r.exec(pfade[1]))) kat.push(m[1]); }
     var preis = zahlFeld(z, "mainPrice"), statt = zahlFeld(z, "secondaryPrice"), idm = /\}\},"id":"([0-9a-f-]{36})"/.exec(z);
-    if (!(preis > 0)) return null;
+    var gratis = /"gratis":true/.test(z); // setzt angebote_suche.py, wenn kaufDA „gratis“ meldet
+    if (!(preis > 0) && !gratis) return null;
     var bm = /"normal":"(https:\/\/(?:content-media\.bonial\.biz|products\.dm-static\.com)\/[^"]+)"/.exec(z); // dm-Bilder seit 6.12.
     return { id: idm ? idm[1] : feld(z, "title") + preis, haendler: feld(z, "publisherName"), name: feld(z, "title"), marke: feld(z, "brand"),
       besch: feld(z, "description").replace(/\n/g, " ").slice(0, 80), k1: kat[0] || "", k3: kat[2] || "", k4: kat[3] || "",
       preis: preis, statt: statt > preis ? statt : null, von: zeitKaufda(feld(z, "validFrom")), bis: zeitKaufda(feld(z, "validUntil")),
-      bild: bm ? bm[1] : null, app: /\bapp\b|lidl plus|xtra/i.test(feld(z, "other")) }; // Henning 6.12.: „nur mit App“
+      bild: bm ? bm[1] : null, app: /\bapp\b|lidl plus|xtra/i.test(feld(z, "other")), gratis: gratis }; // Henning 6.12.: „nur mit App“
   }
   function lies3(t, roh, seite, pros) {
     try { var o = JSON.parse(t); sammle(o, roh); prospAus(o, pros); return; } catch (e) {}
@@ -4837,6 +4842,7 @@ window.MIT_ANGEBOTE = true;
   function bisText(a) {
     var heute = tagBeginn(Date.now());
     if (!a.laeuft && a.von) { var tv = Math.round((tagBeginn(a.von) - heute) / 864e5); return '<span class="ag2-bald">ab ' + (tv === 1 ? "morgen" : datum(a.von)) + "</span>"; }
+    if (a.von && a.bis && a.bis - a.von <= 25 * 3600e3) return "nur am " + datum(a.bis - 1); // Henning 12.12.: Tagesangebote
     return a.bis ? "bis " + datum(a.bis - 1) : "";
   }
   function logoKlein(m, h) { return m && LOGOS[m.icon] ? '<img class="ag2-lg" src="logos/' + m.icon + '.png" style="width:' + Math.round(h * LOGOS[m.icon]) + "px;height:" + h + 'px" alt="">' : '<span class="ag2-lgt">' + esc(m ? m.name : "") + "</span>"; }
@@ -4962,7 +4968,7 @@ window.MIT_ANGEBOTE = true;
   }
   function kachel3(a, nr) {
     return '<div class="ag3-k"' + (nr != null ? ' data-einzel="' + nr + '"' : "") + ' style="border-top-color:' + farbe(a.markt.name) + '"><div class="ag3-b">' + (bildUrl(a) ? '<img src="' + esc(bildUrl(a)) + '" alt="">' : "") + (a.app ? '<span class="ag3-app">nur mit App</span>' : "") + "</div>" +
-      '<div class="ag2-p"><span class="ag3-z">' + euro(a.preis) + '</span><span class="ag2-e">€</span>' + (a.statt ? '<span class="ag2-st">' + euro(a.statt) + "</span>" : "") + "</div>" +
+      '<div class="ag2-p"><span class="ag3-z">' + preisTxt(a) + '</span>' + (a.gratis ? "" : '<span class="ag2-e">€</span>') + (a.statt ? '<span class="ag2-st">' + euro(a.statt) + "</span>" : "") + "</div>" +
       '<div class="ag3-t">' + esc(titel(a)) + "</div>" +
       '<div class="ag2-f">' + logoKlein(a.markt, 18) + '<span class="ag2-km">' + kmText(a.markt.km) + '</span><span class="ag2-bis">' + bisText(a) + "</span></div></div>";
   }
@@ -4982,8 +4988,8 @@ window.MIT_ANGEBOTE = true;
     alle[SPEZI] = aktuelle(laden());
     function pic(x) { var u = bildUrl(x.a); return u ? '<img src="' + esc(u) + '" alt="">' : ""; }
     function logo(x) { var n = LOGO_DATEI[x.a.markt ? x.a.markt.name : ""]; return n ? '<img class="kn-logo" src="logos/' + n + '.png" alt="">' : '<span class="kn-lt">' + esc(x.laden) + "</span>"; }
-    function stoer(x) { var p = x.preis.toFixed(2).split("."); return '<div class="kn-st"><b>' + p[0] + ".</b><sup>" + p[1] + "</sup></div>"; }
-    function ban(x) { return x.rab > 0 && x.rab < 1 ? '<div class="kn-rab">−' + Math.round(x.rab * 100) + " %</div>" : ""; }
+    function stoer(x) { if (x.a && x.a.gratis) return '<div class="kn-st"><b>gratis</b></div>'; var p = x.preis.toFixed(2).split("."); return '<div class="kn-st"><b>' + p[0] + ".</b><sup>" + p[1] + "</sup></div>"; }
+    function ban(x) { if (x.a && x.a.gratis) return '<div class="kn-rab">GRATIS</div>'; return x.rab > 0 && x.rab < 1 ? '<div class="kn-rab">−' + Math.round(x.rab * 100) + " %</div>" : ""; }
     function app(x) { return x.a && x.a.app ? '<div class="kn-app">NUR MIT APP</div>' : ""; }
     h += '<div class="kn"><div class="kn-kopf"><b>Angebote</b><span>' + kwInfo() + '</span><i>' + L.length + (L.length === 1 ? " Angebot!" : " Angebote!") + "</i></div>";
     if (!L.length) h += '<div class="kn-leer">Gerade keine Angebote aus deiner Liste. GitHub sucht 2× am Tag neu.</div>';
@@ -5006,7 +5012,7 @@ window.MIT_ANGEBOTE = true;
         h += '<div class="kn-pop" data-zu4="1"><div class="kn-pi">' + '<b class="kn-px" data-zu4="1">✕</b>' +
           '<div class="kn-pb">' + (eu ? '<img src="' + esc(eu) + '" alt="">' : "") + (e.app ? '<span class="ag3-app">nur mit App</span>' : "") + "</div>" +
           '<div class="kn-pt">' + esc(titel(e)) + "</div>" + (e.besch ? '<div class="kn-pd">' + esc(e.besch) + "</div>" : "") +
-          '<div class="kn-pp"><span class="kn-pz">' + euro(e.preis) + ' €</span>' + (e.statt ? '<span class="ag2-st">' + euro(e.statt) + " €</span>" : "") + "</div>" +
+          '<div class="kn-pp"><span class="kn-pz">' + preisTxt(e, " €") + '</span>' + (e.statt ? '<span class="ag2-st">' + euro(e.statt) + " €</span>" : "") + "</div>" +
           '<div class="kn-pf">' + logoKlein(e.markt, 26) + '<span class="ag2-km">' + kmText(e.markt.km) + '</span><span class="ag2-bis">' + bisText(e) + "</span></div></div></div>"; } }
     el.innerHTML = h;
     var kn = el.querySelector(".kn"); if (kn) kn.style.height = Math.max(240, (window.innerHeight || 768) - kn.getBoundingClientRect().top) + "px";
@@ -5216,7 +5222,7 @@ window.MIT_ANGEBOTE = true;
     if (!NUR_SPEZI) return [];
     var r = [], i, j, fl = favListe(), sl = aktuelle(laden()), bald = Date.now() + 36 * 3600e3; // sonntags schon die neue Woche
     function ok(a) { return a.laeuft || (a.von && a.von <= bald); }
-    function rab(a) { var x = a.statt > a.preis ? (a.statt - a.preis) / a.statt : 0; return x > .6 ? 0 : x; } // über 60 % = meist Großpack-Preis, unglaubwürdig
+    function rab(a) { if (a.gratis) return .6; var x = a.statt > a.preis ? (a.statt - a.preis) / a.statt : 0; return x > .6 ? 0 : x; } // über 60 % = meist Großpack-Preis, unglaubwürdig
     var sp = null; for (i = 0; i < sl.length; i++) if (ok(sl[i]) && sl[i].markt && (!sp || sl[i].preis < sp.preis)) sp = sl[i];
     if (sp) r.push({ t: SPEZI, preis: sp.preis, laden: sp.markt.name, rab: 2, a: sp, n: sl.length });
     for (i = 0; i < fl.length; i++) { var best = null;
@@ -5504,7 +5510,7 @@ window.MIT_ANGEBOTE = true;
     for (i = 0; i < zeig.length; i++) zeig[i] = esc(zeig[i]);
     return { id: "ang", alle: alle, icon: "ang", farbe: "#ff453a", titel: namen.length === 1 ? "Neues Angebot" : "Neue Angebote",
       haupt: zeig.join(", ") + (rest > 0 ? " + " + rest + " weitere" : ""),
-      zusatz: esc(b.t) + " für " + b.preis.toFixed(2).replace(".", ",") + " € bei " + esc(b.laden) };
+      zusatz: esc(b.t) + (b.a && b.a.gratis ? " gratis" : " für " + b.preis.toFixed(2).replace(".", ",") + " €") + " bei " + esc(b.laden) };
   }
   function und(n) { return n.length > 1 ? n.slice(0, -1).join(", ") + " und " + n[n.length - 1] : n[0]; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
