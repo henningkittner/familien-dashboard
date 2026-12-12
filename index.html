@@ -4272,17 +4272,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .kn-pkt span { font-size: 12px; color: #999; margin-left: 10px; vertical-align: middle; }
   .kn-raster { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; padding: 10px 6px 4px 12px; }
   .kn-k { position: relative; width: -webkit-calc(16.66% - 8px); width: calc(16.66% - 8px); height: 150px; margin: 0 8px 8px 0; border: 2px solid #f0f0f0; border-radius: 10px; padding: 6px 8px; box-sizing: border-box; overflow: hidden; }
-  .kn-gross { width: -webkit-calc(50% - 8px); width: calc(50% - 8px); height: 308px; padding: 10px 14px; }
+  .kn-gross { width: -webkit-calc(50% - 8px); width: calc(50% - 8px); height: 220px; padding: 8px 14px; } /* Henning 12.12.: kleiner, damit 2 Reihen auf Seite 1 passen */
   .kn-b { height: 72px; margin-top: 4px; text-align: center; } .kn-b img { max-width: 100%; max-height: 72px; }
-  .kn-gross .kn-b { height: 170px; margin-top: 8px; } .kn-gross .kn-b img { max-height: 170px; }
+  .kn-gross .kn-b { height: 110px; margin-top: 4px; } .kn-gross .kn-b img { max-height: 110px; }
   .kn-t { font-size: 13px; font-weight: 800; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62%; }
-  .kn-gross .kn-t { font-size: 24px; font-weight: 900; margin-top: 22px; max-width: none; }
+  .kn-gross .kn-t { font-size: 22px; font-weight: 900; margin-top: 24px; max-width: none; }
   .kn-u { font-size: 13px; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kn-l { position: absolute; left: 8px; bottom: 6px; } .kn-gross .kn-l { left: 14px; bottom: 12px; }
-  .kn-logo { height: 16px; } .kn-gross .kn-logo { height: 28px; } .kn-lt { font-size: 11px; font-weight: 700; }
+  .kn-logo { height: 16px; } .kn-gross .kn-logo { height: 22px; } .kn-lt { font-size: 11px; font-weight: 700; }
   .kn-st { position: absolute; right: 6px; bottom: 6px; background: #e30613; color: #fff; border-radius: 10px; padding: 3px 9px; -webkit-transform: rotate(-4deg); transform: rotate(-4deg); box-shadow: 0 2px 0 #b00010; font-weight: 900; line-height: 1; }
   .kn-st b { font-size: 30px; letter-spacing: -2px; } .kn-st sup { font-size: 15px; vertical-align: top; position: relative; top: 2px; }
-  .kn-gross .kn-st { right: 8px; bottom: 8px; border-radius: 14px; padding: 6px 14px; } .kn-gross .kn-st b { font-size: 54px; } .kn-gross .kn-st sup { font-size: 26px; top: 4px; }
+  .kn-gross .kn-st { right: 8px; bottom: 8px; border-radius: 14px; padding: 6px 14px; } .kn-gross .kn-st b { font-size: 42px; } .kn-gross .kn-st sup { font-size: 21px; top: 3px; }
   .kn-rab { position: absolute; left: 0; top: 10px; background: #ffd60a; color: #1a1a1a; font-weight: 900; font-size: 14px; padding: 3px 10px 3px 8px; border-radius: 0 8px 8px 0; z-index: 1; }
   .kn-app { position: absolute; right: 6px; top: 8px; background: #1a1a1a; color: #ffd60a; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; z-index: 1; }
   .kn-fuss, .kn-leer { font-size: 13px; color: #666; padding: 6px 14px 18px; }
@@ -5023,7 +5023,7 @@ window.MIT_ANGEBOTE = true;
     kn.style.height = Math.max(240, (window.innerHeight || 768) - kn.getBoundingClientRect().top) + "px";
     var sb = kn.querySelector(".kn-seiten"), pk = kn.querySelector(".kn-pkt");
     var hoch = kn.getBoundingClientRect().bottom - sb.getBoundingClientRect().top - 26, reihe = 158, proReihe = 6, seiten = [], j = 0;
-    var r1 = Math.max(0, Math.floor((hoch - 12 - 316) / reihe)), rn = Math.max(1, Math.floor((hoch - 12) / reihe));
+    var r1 = Math.max(0, Math.floor((hoch - 12 - 228) / reihe)), rn = Math.max(1, Math.floor((hoch - 12) / reihe));
     if (kach.length) { seiten.push(kach.slice(0, 2 + r1 * proReihe)); j = 2 + r1 * proReihe; }
     while (j < kach.length) { seiten.push(kach.slice(j, j + rn * proReihe)); j += rn * proReihe; }
     if (!seiten.length) seiten.push([]);
