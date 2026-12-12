@@ -5992,7 +5992,7 @@ window.MIT_ANGEBOTE = true;
   // Darum: war das Anfassen auf der Karte eine Geste (2 Finger oder bewegt), den folgenden click verschlucken (vor ruhe.js).
   (function () {
     var geste = false, x0 = 0, y0 = 0, bis = 0;
-    function aufKarte(t) { while (t && t.nodeType === 1) { if (/\bhw-map\b/.test(t.className || "")) return true; t = t.parentNode; } return false; }
+    function aufKarte(t) { while (t && t.nodeType === 1) { if (/\bhw-map\b/.test(t.className || "") || t.id === "sp-hw" || t.id === "heimweg") return true; t = t.parentNode; } return false; }
     document.addEventListener("touchstart", function (e) {
       if (!aufKarte(e.target)) return;
       if (e.touches.length > 1) geste = true; else if (e.touches.length === 1) { geste = false; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }
@@ -6003,11 +6003,12 @@ window.MIT_ANGEBOTE = true;
       if (e.touches.length > 1 || Math.abs(p.clientX - x0) > 8 || Math.abs(p.clientY - y0) > 8) geste = true;
     }, { passive: true, capture: true });
     document.addEventListener("touchend", function (e) {
-      if (geste) bis = Date.now() + 900;
+      if (geste) bis = Date.now() + 1200;
       if (e.touches.length === 0) geste = false;
     }, { passive: true, capture: true });
     window.addEventListener("click", function (e) {
-      if (Date.now() < bis && aufKarte(e.target)) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); }
+      // Henning 12.12.: Karte führt nicht mehr zu Home (Antippen auf der Kachel tut nichts); kurz nach einer Geste jeden click schlucken
+      if (Date.now() < bis || aufKarte(e.target)) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); }
     }, true);
   })();
   var HW_HOME = false; // true: Karte auch auf Home (dann Klasse hw-home setzen)
@@ -6021,7 +6022,8 @@ window.MIT_ANGEBOTE = true;
     if (!ziel && vb) { ziel = document.createElement("div"); ziel.id = "heimweg"; vb.parentNode.insertBefore(ziel, vb); }
     if (ziel) einsetzen(ziel, d);
     var sch = document.getElementById("sp-schule"), sz = document.getElementById("sp-hw");
-    if (!sz && sch) { sz = document.createElement("div"); sz.id = "sp-hw"; sz.setAttribute("data-ziel", "home"); sch.parentNode.insertBefore(sz, sch); }
+    if (!sz && sch) { sz = document.createElement("div"); sz.id = "sp-hw"; sz.setAttribute("data-ziel", "home"); sch.parentNode.insertBefore(sz, sch);
+      sz.addEventListener("touchstart", function (e) { e.stopPropagation(); }, false); } // Henning 12.12.: Berührung der Karte weckt den Sperrbildschirm nicht (ruhe.js zählt sonst jede Berührung)
     if (sz) einsetzen(sz, d);
   }
   /* OwnTracks (Henning 11.12.): Kinder-iPhones senden im Significant-Modus an den Cloudflare-Worker (owntracks/worker.js).
