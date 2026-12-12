@@ -5988,6 +5988,28 @@ window.MIT_ANGEBOTE = true;
     ziel.lastChild.innerHTML = info;
     karte(m, d);
   }
+  // Henning 12.12.: Zoomen sprang nach Home – iPad-Safari schickt nach dem Loslassen der Finger noch einen „click“.
+  // Darum: war das Anfassen auf der Karte eine Geste (2 Finger oder bewegt), den folgenden click verschlucken (vor ruhe.js).
+  (function () {
+    var geste = false, x0 = 0, y0 = 0, bis = 0;
+    function aufKarte(t) { while (t && t.nodeType === 1) { if (/\bhw-map\b/.test(t.className || "")) return true; t = t.parentNode; } return false; }
+    document.addEventListener("touchstart", function (e) {
+      if (!aufKarte(e.target)) return;
+      if (e.touches.length > 1) geste = true; else if (e.touches.length === 1) { geste = false; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }
+    }, { passive: true, capture: true });
+    document.addEventListener("touchmove", function (e) {
+      if (!aufKarte(e.target)) return;
+      var p = e.touches[0];
+      if (e.touches.length > 1 || Math.abs(p.clientX - x0) > 8 || Math.abs(p.clientY - y0) > 8) geste = true;
+    }, { passive: true, capture: true });
+    document.addEventListener("touchend", function (e) {
+      if (geste) bis = Date.now() + 900;
+      if (e.touches.length === 0) geste = false;
+    }, { passive: true, capture: true });
+    window.addEventListener("click", function (e) {
+      if (Date.now() < bis && aufKarte(e.target)) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); }
+    }, true);
+  })();
   var HW_HOME = false; // true: Karte auch auf Home (dann Klasse hw-home setzen)
   function heimwegNeu() { var a = document.querySelectorAll("#heimweg, #sp-hw"); for (var i = 0; i < a.length; i++) a[i].removeAttribute("data-h"); heimweg(); }
   function heimweg() {
