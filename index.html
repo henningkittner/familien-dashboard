@@ -2909,10 +2909,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   document.addEventListener("touchmove", function (e) {
     if (!istVoll() && !/\bvb-rand\b/.test(el.className)) return;
     // Henning 12.12.: Scrollen hakte – ein leicht schräger Wisch wurde als „falsche Richtung“ ganz abgebrochen.
-    // Jetzt nur noch blocken, wo in Wischrichtung klar nichts scrollen kann.
     var p = e.touches[0], dx = Math.abs(p.clientX - startX), dy = Math.abs(p.clientY - startY);
-    if (!senk && !waag) e.preventDefault();
-    else if (!senk && dy >= 4 && dy > 2 * dx) e.preventDefault(); // klar senkrecht, aber nur seitlich scrollbar
+    // 12.12. 9:01: mit 4-px-Schwelle fiel er wieder raus → schon die erste Bewegung zählt. Seitliches Wischen über
+    // einer senkrechten Liste bleibt erlaubt (beendet den Vollbild nicht, war der Grund fürs Haken).
+    if (!senk && (!waag || dy >= dx)) e.preventDefault();
   }, { passive: false });
   rand();
   window.addEventListener("resize", function () { rand(); setTimeout(rand, 500); }, false);
