@@ -3919,7 +3919,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-vp #vertretung .vp-info { color: #8f9bb0 !important; }
   body.fokus-vp #vertretung .vp-ok { color: #30d158 !important; font-size: 15px !important; }
   body.fokus-vp #vertretung .vp-sp { background: transparent !important; border: 0 !important; border-top: 1px solid rgba(255,255,255,.06) !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
-  body.fokus-vp #vertretung .vp-fuss { color: #5d6a7e; }
+  body.fokus-vp #vertretung .vp-fuss { color: #5d6a7e; padding: 0 0 10px 10px; } /* nicht in die runde Ecke der Kachel */
   body.fokus-kal .kal-bereich { background: #1b2433 !important; border-top: 3px solid #30d158; border-radius: 14px !important; margin: 4px 12px 8px !important; padding: 14px 18px !important; }
   body.fokus-kal .kal-titel { font-size: 21px !important; margin: 0 0 8px !important; }
   body.fokus-kal .kal-titel:before { display: none !important; }
@@ -5899,14 +5899,23 @@ window.MIT_ANGEBOTE = true;
     var m = el._ml;
     if (!m || !el.contains(m.getContainer())) {
       el.innerHTML = '<div class="hw-ml"></div><div class="hw-pins"></div><div class="hw-osm">' + (SAT ? "Luftbild © Bayerische Vermessungsverwaltung · " : "") + "© OpenFreeMap © OpenStreetMap</div>";
-      try { m = el._ml = new maplibregl.Map({ container: el.firstChild, style: SAT ? SAT_STIL : APPLE_STIL, interactive: false, attributionControl: false, fadeDuration: 0, center: [pts[0][1], pts[0][0]], zoom: 14 }); }
+      try { m = el._ml = new maplibregl.Map({ container: el.firstChild, style: SAT ? SAT_STIL : APPLE_STIL, interactive: true, dragRotate: false, pitchWithRotate: false, touchPitch: false, doubleClickZoom: false, keyboard: false, boxZoom: false, attributionControl: false, fadeDuration: 0, minZoom: 10, maxZoom: 19, center: [pts[0][1], pts[0][0]], zoom: 14 }); }
       catch (x) { ML_LADEN = 3; el._ml = null; return false; }
+      // Henning 12.12.: mit zwei Fingern zoomen, mit einem verschieben; 60 s nach dem letzten Anfassen wieder Ausgangsansicht
+      try { m.touchZoomRotate.disableRotation(); } catch (x) {}
       m.on("render", function () { pinsSetzen(el); });
+      m.on("movestart", function (ev) { if (ev && ev.originalEvent) el._anfass = Date.now(); });
+      m.on("moveend", function (ev) {
+        if (!ev || !ev.originalEvent) return;
+        el._anfass = Date.now(); clearTimeout(el._zurueck);
+        el._zurueck = setTimeout(function () { el._anfass = 0; if (el._bbox) m.fitBounds(el._bbox, { padding: { top: 120, bottom: 24, left: 40, right: 40 }, maxZoom: 17.5, duration: 600 }); }, 60000);
+      });
     }
     var a = 90, b = 90, c = -90, e2 = -90;
     for (var i = 0; i < pts.length; i++) { a = Math.min(a, pts[i][0]); c = Math.max(c, pts[i][0]); b = Math.min(b, pts[i][1]); e2 = Math.max(e2, pts[i][1]); }
     m.resize();
-    m.fitBounds([[b, a], [e2, c]], { padding: { top: 120, bottom: 24, left: 40, right: 40 }, maxZoom: 17.5, duration: 0 });
+    el._bbox = [[b, a], [e2, c]];
+    if (!(el._anfass && Date.now() - el._anfass < 60000)) m.fitBounds(el._bbox, { padding: { top: 120, bottom: 24, left: 40, right: 40 }, maxZoom: 17.5, duration: 0 });
     var h = "";
     for (var k = 0; k < KINDER.length; k++) if (pos[k]) h += pinHtml(k, pos[k], d[KINDER[k][0]]).replace('<div class="hw-pin', '<div data-ll="' + pos[k].lat + "," + pos[k].lon + '" class="hw-pin');
     el.childNodes[1].innerHTML = h;
