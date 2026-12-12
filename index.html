@@ -2899,37 +2899,20 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     return null;
   }
-  // Henning 12.12. (Video): Er fiel raus, sobald die Liste beim Zurückscrollen oben ankam (Safaris eigenes
-  // Scrollen federt am Rand nach, und dieses Nachfedern beendet den Vollbild). Darum scrollt im Vollbild jetzt
-  // die Seite selbst: jedes Wischen wird abgefangen und der Scrollbereich per JS bewegt, inkl. Auslaufen.
-  var lx = 0, ly = 0, lt = 0, vx = 0, vy = 0, richtung = null, ziel = null, lauf = null;
-  function voll() { return istVoll() || /\bvb-rand\b/.test(el.className); }
-  function stopp() { if (lauf) { clearInterval(lauf); lauf = null; } }
-  function bewegen(z, quer, d) {
-    if (!z) return;
-    if (quer) z.scrollLeft = Math.max(0, Math.min(z.scrollWidth - z.clientWidth, z.scrollLeft - d));
-    else z.scrollTop = Math.max(0, Math.min(z.scrollHeight - z.clientHeight, z.scrollTop - d));
-  }
+  // Henning 12.12.: Ein schneller Wisch nach UNTEN beendet Safaris Vollbild immer – das ist eine Geste von Safari
+  // selbst (WebKit WKFullScreenWindowController, UISwipeGestureRecognizer), die Seite kann sie nicht abfangen.
+  // Darum blättern lange Seiten (Angebote) seitlich statt senkrecht. Hier nur noch: Wischen ohne Scrollbereich abfangen.
+  var startX = 0, startY = 0, senk = null, waag = null;
   document.addEventListener("touchstart", function (e) {
-    stopp(); if (!voll()) return;
-    var p = e.touches[0]; lx = p.clientX; ly = p.clientY; lt = Date.now(); vx = vy = 0; richtung = null;
-    ziel = { senk: scroller(e.target, false), waag: scroller(e.target, true) };
+    var p = e.touches[0]; startX = p.clientX; startY = p.clientY;
+    senk = scroller(e.target, false); waag = scroller(e.target, true);
+    if (senk) { var max = senk.scrollHeight - senk.clientHeight; if (senk.scrollTop <= 0) senk.scrollTop = 1; else if (senk.scrollTop >= max) senk.scrollTop = max - 1; }
   }, { passive: true });
   document.addEventListener("touchmove", function (e) {
-    if (!voll() || !ziel) return;
-    e.preventDefault(); // Safari darf nie selbst scrollen
-    var p = e.touches[0], dx = p.clientX - lx, dy = p.clientY - ly, t = Date.now(), dt = Math.max(1, t - lt);
-    if (!richtung && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) richtung = Math.abs(dx) > Math.abs(dy) && ziel.waag ? "x" : "y";
-    if (richtung === "x") { bewegen(ziel.waag, true, dx); vx = .8 * (dx / dt) + .2 * vx; }
-    else if (richtung === "y") { bewegen(ziel.senk, false, dy); vy = .8 * (dy / dt) + .2 * vy; }
-    lx = p.clientX; ly = p.clientY; lt = t;
+    if (!istVoll() && !/\bvb-rand\b/.test(el.className)) return;
+    var p = e.touches[0], dx = Math.abs(p.clientX - startX), dy = Math.abs(p.clientY - startY);
+    if (!senk && (!waag || dy >= dx)) e.preventDefault();
   }, { passive: false });
-  document.addEventListener("touchend", function () {
-    if (!voll() || !ziel || !richtung || Date.now() - lt > 80) return;
-    var z = richtung === "x" ? ziel.waag : ziel.senk, quer = richtung === "x", v = quer ? vx : vy;
-    if (!z || Math.abs(v) < .1) return;
-    lauf = setInterval(function () { bewegen(z, quer, v * 16); v *= .95; if (Math.abs(v) < .03) stopp(); }, 16);
-  }, { passive: true });
   rand();
   window.addEventListener("resize", function () { rand(); setTimeout(rand, 500); }, false);
   setInterval(rand, 5000);
@@ -4282,6 +4265,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   .kn-kopf b { font-size: 30px; font-weight: 900; font-style: italic; letter-spacing: -1px; margin-right: 14px; }
   .kn-kopf span { font-size: 15px; font-weight: 600; }
   .kn-kopf i { margin-left: auto; background: #ffd60a; color: #e30613; font-style: normal; font-weight: 900; padding: 2px 10px; border-radius: 6px; -webkit-transform: rotate(-2deg); transform: rotate(-2deg); }
+  .kn { overflow: hidden !important; }
+  .kn-seiten { display: -webkit-flex; display: flex; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; -webkit-scroll-snap-type: x mandatory; scroll-snap-type: x mandatory; }
+  .kn-seite { -webkit-flex: 0 0 100%; flex: 0 0 100%; min-width: 100%; scroll-snap-align: start; overflow: hidden; }
+  .kn-pkt { text-align: center; height: 26px; line-height: 26px; } .kn-pkt s { display: inline-block; width: 9px; height: 9px; border-radius: 5px; background: #d5d5d5; margin: 0 4px; vertical-align: middle; } .kn-pkt s.an { background: #e30613; }
+  .kn-pkt span { font-size: 12px; color: #999; margin-left: 10px; vertical-align: middle; }
   .kn-raster { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; padding: 10px 6px 4px 12px; }
   .kn-k { position: relative; width: -webkit-calc(16.66% - 8px); width: calc(16.66% - 8px); height: 150px; margin: 0 8px 8px 0; border: 2px solid #f0f0f0; border-radius: 10px; padding: 6px 8px; box-sizing: border-box; overflow: hidden; }
   .kn-gross { width: -webkit-calc(50% - 8px); width: calc(50% - 8px); height: 308px; padding: 10px 14px; }
@@ -4990,7 +4978,7 @@ window.MIT_ANGEBOTE = true;
   }
   var suchText = "";
   // Henning 6.12. 15:35: Angebotsseite als fiktiver Prospekt „Wochen-Knüller“ (Entwurf P1)
-  var PROSPEKT = true, prodOffen = null, einzelOffen = null;
+  var PROSPEKT = true, prodOffen = null, einzelOffen = null, knSeite = 0;
   var LOGO_DATEI = { "EDEKA": "edeka", "dm": "dm", "ALDI SÜD": "aldi", "Orterer": "orterer" };
   function kwInfo() { // Woche von „bald“ (sonntags schon die neue)
     var d = new Date(Date.now() + 36 * 3600e3), mo = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
@@ -5009,15 +4997,15 @@ window.MIT_ANGEBOTE = true;
     function app(x) { return x.a && x.a.app ? '<div class="kn-app">NUR MIT APP</div>' : ""; }
     h += '<div class="kn"><div class="kn-kopf"><b>Angebote</b><span>' + kwInfo() + '</span><i>' + L.length + (L.length === 1 ? " Angebot!" : " Angebote!") + "</i></div>";
     if (!L.length) h += '<div class="kn-leer">Gerade keine Angebote aus deiner Liste. GitHub sucht 2× am Tag neu.</div>';
-    h += '<div class="kn-raster">';
+    var kach = []; // Henning 12.12.: Seiten zum seitlichen Blättern (Wisch nach unten beendet Safaris Vollbild)
+    h += '<div class="kn-seiten"></div><div class="kn-pkt"></div>';
     for (i = 0; i < L.length; i++) { var x = L[i], gross = i < 2;
-      h += '<div class="kn-k' + (gross ? " kn-gross" : "") + '" data-prod="' + esc(x.t) + '">' + ban(x) + app(x) +
+      kach.push('<div class="kn-k' + (gross ? " kn-gross" : "") + '" data-prod="' + esc(x.t) + '">' + ban(x) + app(x) +
         (gross ? '<div class="kn-t">' + esc(x.t) + '</div><div class="kn-u">' + esc(titel(x.a)) + '</div><div class="kn-b">' + pic(x) + "</div>"
                : '<div class="kn-b">' + pic(x) + '</div><div class="kn-t">' + esc(x.t) + "</div>") +
-        '<div class="kn-l">' + logo(x) + "</div>" + stoer(x) + "</div>"; }
-    h += "</div>";
-    var leer = []; for (i = 0; i < fl.length; i++) { var da = false; for (var k = 0; k < L.length; k++) if (L[k].t === fl[i].t) da = true; if (!da) leer.push(fl[i].t); }
-    if (leer.length) h += '<div class="kn-fuss">Diese Woche nicht im Angebot: ' + esc(leer.join(", ")) + "</div>";
+        '<div class="kn-l">' + logo(x) + "</div>" + stoer(x) + "</div>"); }
+    var leer = [], fuss = ""; for (i = 0; i < fl.length; i++) { var da = false; for (var k = 0; k < L.length; k++) if (L[k].t === fl[i].t) da = true; if (!da) leer.push(fl[i].t); }
+    if (leer.length) fuss = '<div class="kn-fuss">Diese Woche nicht im Angebot: ' + esc(leer.join(", ")) + "</div>";
     h += "</div>";
     if (prodOffen && alle[prodOffen]) { var ao = alle[prodOffen].slice(0).sort(function (a, b) { return a.preis - b.preis; });
       h += '<div class="kn-blatt" data-zu3="1"><div class="kn-bi"><div class="kn-bk">' + esc(prodOffen) + " <small>" + ao.length + (ao.length === 1 ? " Angebot" : " Angebote") + '</small><b data-zu3="1">✕</b></div><div class="ag3-reihe">';
@@ -5031,7 +5019,24 @@ window.MIT_ANGEBOTE = true;
           '<div class="kn-pp"><span class="kn-pz">' + preisTxt(e, " €") + '</span>' + (e.statt ? '<span class="ag2-st">' + euro(e.statt) + " €</span>" : "") + "</div>" +
           '<div class="kn-pf">' + logoKlein(e.markt, 26) + '<span class="ag2-km">' + kmText(e.markt.km) + '</span><span class="ag2-bis">' + bisText(e) + "</span></div></div></div>"; } }
     el.innerHTML = h;
-    var kn = el.querySelector(".kn"); if (kn) kn.style.height = Math.max(240, (window.innerHeight || 768) - kn.getBoundingClientRect().top) + "px";
+    var kn = el.querySelector(".kn"); if (!kn) return;
+    kn.style.height = Math.max(240, (window.innerHeight || 768) - kn.getBoundingClientRect().top) + "px";
+    var sb = kn.querySelector(".kn-seiten"), pk = kn.querySelector(".kn-pkt");
+    var hoch = kn.getBoundingClientRect().bottom - sb.getBoundingClientRect().top - 26, reihe = 158, proReihe = 6, seiten = [], j = 0;
+    var r1 = Math.max(0, Math.floor((hoch - 12 - 316) / reihe)), rn = Math.max(1, Math.floor((hoch - 12) / reihe));
+    if (kach.length) { seiten.push(kach.slice(0, 2 + r1 * proReihe)); j = 2 + r1 * proReihe; }
+    while (j < kach.length) { seiten.push(kach.slice(j, j + rn * proReihe)); j += rn * proReihe; }
+    if (!seiten.length) seiten.push([]);
+    var hs = "";
+    for (i = 0; i < seiten.length; i++) hs += '<div class="kn-seite"><div class="kn-raster">' + seiten[i].join("") + "</div>" + (i === seiten.length - 1 ? fuss : "") + "</div>";
+    sb.innerHTML = hs; sb.style.height = hoch + "px";
+    var breite = sb.clientWidth, ps = "";
+    for (i = 0; i < seiten.length; i++) ps += "<s" + (i === knSeite ? ' class="an"' : "") + "></s>";
+    pk.innerHTML = seiten.length > 1 ? ps + "<span>wischen zum Blättern</span>" : "";
+    if (knSeite >= seiten.length) knSeite = seiten.length - 1;
+    sb.scrollLeft = knSeite * breite;
+    sb.onscroll = function () { var n = Math.round(sb.scrollLeft / Math.max(1, breite)); if (n === knSeite) return; knSeite = n;
+      var d = pk.getElementsByTagName("s"); for (var q = 0; q < d.length; q++) d[q].className = q === n ? "an" : ""; };
   }
   function zeichnenSpezi() {
     if (PROSPEKT && window.AngeboteWoche) { zeichnenProspekt(); return; }
