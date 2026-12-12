@@ -2891,7 +2891,6 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     el.className = voll ? (c + " vb-rand") : c;
   }
   // Henning 6.12.: Beim Scrollen fiel Safari aus dem Vollbild (Wischen nach unten am oberen Rand beendet ihn).
-  // Darum: Scrollbereiche nie ganz oben/unten stehen lassen, und Wischen außerhalb von Scrollbereichen abfangen.
   function scroller(t, quer) {
     while (t && t !== document.body && t.nodeType === 1) {
       var st = window.getComputedStyle(t), o = quer ? st.overflowX : st.overflowY;
@@ -2900,20 +2899,37 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     return null;
   }
-  var startX = 0, startY = 0, senk = null, waag = null;
+  // Henning 12.12. (Video): Er fiel raus, sobald die Liste beim Zurückscrollen oben ankam (Safaris eigenes
+  // Scrollen federt am Rand nach, und dieses Nachfedern beendet den Vollbild). Darum scrollt im Vollbild jetzt
+  // die Seite selbst: jedes Wischen wird abgefangen und der Scrollbereich per JS bewegt, inkl. Auslaufen.
+  var lx = 0, ly = 0, lt = 0, vx = 0, vy = 0, richtung = null, ziel = null, lauf = null;
+  function voll() { return istVoll() || /\bvb-rand\b/.test(el.className); }
+  function stopp() { if (lauf) { clearInterval(lauf); lauf = null; } }
+  function bewegen(z, quer, d) {
+    if (!z) return;
+    if (quer) z.scrollLeft = Math.max(0, Math.min(z.scrollWidth - z.clientWidth, z.scrollLeft - d));
+    else z.scrollTop = Math.max(0, Math.min(z.scrollHeight - z.clientHeight, z.scrollTop - d));
+  }
   document.addEventListener("touchstart", function (e) {
-    var p = e.touches[0]; startX = p.clientX; startY = p.clientY;
-    senk = scroller(e.target, false); waag = scroller(e.target, true);
-    if (senk) { var max = senk.scrollHeight - senk.clientHeight; if (senk.scrollTop <= 0) senk.scrollTop = 1; else if (senk.scrollTop >= max) senk.scrollTop = max - 1; }
+    stopp(); if (!voll()) return;
+    var p = e.touches[0]; lx = p.clientX; ly = p.clientY; lt = Date.now(); vx = vy = 0; richtung = null;
+    ziel = { senk: scroller(e.target, false), waag: scroller(e.target, true) };
   }, { passive: true });
   document.addEventListener("touchmove", function (e) {
-    if (!istVoll() && !/\bvb-rand\b/.test(el.className)) return;
-    // Henning 12.12.: Scrollen hakte – ein leicht schräger Wisch wurde als „falsche Richtung“ ganz abgebrochen.
-    var p = e.touches[0], dx = Math.abs(p.clientX - startX), dy = Math.abs(p.clientY - startY);
-    // 12.12. 9:01: mit 4-px-Schwelle fiel er wieder raus → schon die erste Bewegung zählt. Seitliches Wischen über
-    // einer senkrechten Liste bleibt erlaubt (beendet den Vollbild nicht, war der Grund fürs Haken).
-    if (!senk && (!waag || dy >= dx)) e.preventDefault();
+    if (!voll() || !ziel) return;
+    e.preventDefault(); // Safari darf nie selbst scrollen
+    var p = e.touches[0], dx = p.clientX - lx, dy = p.clientY - ly, t = Date.now(), dt = Math.max(1, t - lt);
+    if (!richtung && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) richtung = Math.abs(dx) > Math.abs(dy) && ziel.waag ? "x" : "y";
+    if (richtung === "x") { bewegen(ziel.waag, true, dx); vx = .8 * (dx / dt) + .2 * vx; }
+    else if (richtung === "y") { bewegen(ziel.senk, false, dy); vy = .8 * (dy / dt) + .2 * vy; }
+    lx = p.clientX; ly = p.clientY; lt = t;
   }, { passive: false });
+  document.addEventListener("touchend", function () {
+    if (!voll() || !ziel || !richtung || Date.now() - lt > 80) return;
+    var z = richtung === "x" ? ziel.waag : ziel.senk, quer = richtung === "x", v = quer ? vx : vy;
+    if (!z || Math.abs(v) < .1) return;
+    lauf = setInterval(function () { bewegen(z, quer, v * 16); v *= .95; if (Math.abs(v) < .03) stopp(); }, 16);
+  }, { passive: true });
   rand();
   window.addEventListener("resize", function () { rand(); setTimeout(rand, 500); }, false);
   setInterval(rand, 5000);
