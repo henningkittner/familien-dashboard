@@ -5837,9 +5837,19 @@ window.MIT_ANGEBOTE = true;
     if (!quelle() && !d._abruf) return false; // erst, wenn OwnTracks eingerichtet ist (oder Kurzbefehl-Daten kamen)
     var j = new Date(), m = j.getHours() * 60 + j.getMinutes();
     if (j.getDay() === 0 || j.getDay() === 6 || m < HW_START || m >= HW_ENDE) return false; // Henning 11.12.: nur Mo–Fr
-    for (var k = 0; k < KINDER.length; k++) { var s = stelle(d[KINDER[k][0]]); if (!s || !s.zuhause) return true; }
-    return false;
+    // Henning 14.12.: Wer heute schon zu Hause angekommen ist, gilt bis zum Abend als zu Hause (Anna ging 16:40 wieder los →
+    // Karte kam zurück). Karte bleibt noch 10 Min, nachdem das letzte Kind angekommen ist (Ankunftszeit = Zeit der Meldung).
+    var h = {}, tag = j.toDateString(), fertig = 0;
+    try { h = JSON.parse(localStorage.getItem("standort_heim") || "{}") || {}; } catch (x) {}
+    if (h.tag !== tag) h = { tag: tag };
+    for (var k = 0; k < KINDER.length; k++) {
+      var n = KINDER[k][0], s = stelle(d[n]);
+      if (!h[n] && s && s.zuhause) { h[n] = d[n].zeit || Date.now(); try { localStorage.setItem("standort_heim", JSON.stringify(h)); } catch (x) {} }
+      fertig = h[n] && fertig >= 0 ? Math.max(fertig, h[n]) : -1;
+    }
+    return fertig < 0 || Date.now() < fertig + HW_NACH;
   }
+  var HW_NACH = 10 * 60000;
   /* Apple-Karten-Look (Henning 11.12.: „wie bei OwnTracks/Apple Maps“): OSM-Kachelfarben per Tabelle in dunkle Apple-Farben umsetzen */
   var UMF = [ // OSM-Farbe → dunkle Apple-Farbe
     ["f2efe9", "48546a"], ["e0dfdf", "505b74"], ["d9d0c9", "63708f"], ["c4b6ab", "5a6681"], ["eef0d5", "4a5767"], ["f5e9c6", "515b70"],
