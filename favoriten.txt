@@ -13,6 +13,8 @@ Cheddar
 Joghurt
 Sahne
 Quark
+Körniger Frischkäse
+Lachs
 Hackfleisch
 Hähnchenbrust
 Parmesan
