@@ -5663,6 +5663,8 @@ window.MIT_ANGEBOTE = true;
   .hw-map { position: relative; overflow: hidden; -webkit-flex: 1; flex: 1; min-width: 0; border-radius: 12px; background: #46516a; }
   .hw-map img { position: absolute; max-width: none; visibility: hidden; }
   .hw-map img.hw-ok { visibility: visible; }
+  .hw-lage { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
+  .hw-map img.hw-dop { -webkit-filter: brightness(1.12) saturate(1.15) contrast(.95); filter: brightness(1.12) saturate(1.15) contrast(.95); } /* Farben wie Apple Karten (wie raster-brightness in der Vektorkarte) */
   .hw-map img.hw-filter { visibility: visible; -webkit-filter: invert(.9) hue-rotate(185deg) saturate(.8) brightness(1.1) contrast(.8); filter: invert(.9) hue-rotate(185deg) saturate(.8) brightness(1.1) contrast(.8); }
   .hw-map:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 65%, rgba(8,12,20,.22) 100%); pointer-events: none; }
   .hw-map svg { position: absolute; left: 0; top: 0; }
@@ -5990,6 +5992,13 @@ window.MIT_ANGEBOTE = true;
     for (var i = 0; i < p.length; i++) { var ll = p[i].getAttribute("data-ll").split(","), q = m.project([+ll[1], +ll[0]]); p[i].style.left = q.x + "px"; p[i].style.top = q.y + "px"; }
   }
   // Web-Mercator: Pixel bei Zoom z (256er-Kacheln)
+  // Amtliches Luftbild Bayern (DOP40, WMS) als normale Bildkachel x/y/z – wie in der Vektorkarte, aber ohne WebGL
+  function dopKachel(z, x, y) {
+    var R = 20037508.342789244, g = 2 * R / Math.pow(2, z), x0 = -R + x * g, y1 = R - y * g;
+    return "https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX=" +
+      x0.toFixed(2) + "," + (y1 - g).toFixed(2) + "," + (x0 + g).toFixed(2) + "," + y1.toFixed(2) + "&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg" // 512 Pixel je Kachel: scharf auf Retina;
+  }
+  function unpx(x, y, z) { var n = 256 * Math.pow(2, z); return [Math.atan((Math.exp(Math.PI * (1 - 2 * y / n)) - Math.exp(-Math.PI * (1 - 2 * y / n))) / 2) * 180 / Math.PI, x / n * 360 - 180]; }
   function px(lat, lon, z) { var n = 256 * Math.pow(2, z), r = lat * Math.PI / 180; return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; }
   function karte(el, d) {
     var W = el.offsetWidth, H = el.offsetHeight;
@@ -5997,7 +6006,11 @@ window.MIT_ANGEBOTE = true;
     var pts = [], i, k, s, pos = [];
     for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.0012, s.lon + 0.0018]); pts.push([s.lat - 0.0012, s.lon - 0.0018]); } }
     if (!pts.length) pts = [[STOPPS[0][2], STOPPS[0][3]], [STOPPS[6][2], STOPPS[6][3]]];
-    if (/[?&]raster=1/.test(location.search)) ML_LADEN = 3;
+    // Henning 15.12.: Dashboard hing sich immer wieder auf, reagierte auf keine Berührung. Seit 11.12. (Heimweg-Karte) läuft
+    // MapLibre mit WebGL – WebGL in Safari 15 hängt bekanntlich den ganzen Tab auf (WebKit-Bugs 235515, 239896), auf dem
+    // alten iPad Air 2 erst recht. Darum standardmäßig die einfache Bilderkarte (nur <img>-Kacheln, kein WebGL).
+    // Die Vektorkarte (Straßennamen, Zoomen mit zwei Fingern) nur noch zum Testen mit ?vektor=1.
+    if (!/[?&]vektor=1/.test(location.search)) ML_LADEN = 3;
     if (ML_LADEN === 2 && vektorKarte(el, d, pos, pts)) return;
     if (!ML_LADEN) mlLaden();
     el._ml = null;
@@ -6009,14 +6022,23 @@ window.MIT_ANGEBOTE = true;
       if (maxx - minx <= W - 2 * RAND && maxy - miny <= H - 2 * RAND - 30) break;
     }
     var f = Math.min(2, (W - 2 * RAND) / Math.max(1, maxx - minx), (H - 2 * RAND - 30) / Math.max(1, maxy - miny)); // Zwischenzoom
+    var ox = (minx + maxx) / 2 * f - W / 2, oy = (miny + maxy) / 2 * f - H / 2 - 14;
+    // Henning 15.12.: Zoomen/Verschieben behalten (ohne WebGL). Gesten-Ansicht = Mittelpunkt (lat/lon) + stufenloser Zoom.
+    var zc = z + Math.log(f) / Math.LN2, mz = unpx((ox + W / 2) / f, (oy + H / 2) / f, z);
+    el._start = { lat: mz[0], lon: mz[1], zc: zc };
+    var v = el._view && Date.now() - el._view.t < 60000 ? el._view : null;
+    if (v) { zc = v.zc; mz = [v.lat, v.lon]; } else el._view = null;
+    z = Math.min(19, Math.floor(zc + 1e-9)); f = Math.pow(2, zc - z);
+    a = px(mz[0], mz[1], z); ox = a[0] * f - W / 2; oy = a[1] * f - H / 2;
+    el._lage = { z: z, f: f, ox: ox, oy: oy, zc: zc };
     function P(lat, lon) { var q = px(lat, lon, z); return [q[0] * f - ox, q[1] * f - oy]; }
-    var T = 256 * f, ox = (minx + maxx) / 2 * f - W / 2, oy = (miny + maxy) / 2 * f - H / 2 - 14, h = "";
-    var hz = z < 18 && (window.devicePixelRatio || 1) >= 2 && f > 1.05 ? z + 1 : z; // Retina: eine Stufe feiner, sonst unscharf
+    var T = 256 * f, h = '<div class="hw-lage">';
+    var hz = SAT ? z : z < 18 && (window.devicePixelRatio || 1) >= 2 && f > 1.05 ? z + 1 : z; // Retina: eine Stufe feiner, sonst unscharf (Luftbild: 512er-Bild je Kachel)
     T = T / Math.pow(2, hz - z);
     var t0x = Math.floor(ox / T), t0y = Math.floor(oy / T), t1x = Math.floor((ox + W) / T), t1y = Math.floor((oy + H) / T);
     for (var tx = t0x; tx <= t1x; tx++) for (var ty = t0y; ty <= t1y; ty++)
-      if (SAT) h += '<img class="hw-ok" src="' + KACHEL_SAT.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty) + '"';
-      else h += (function (u) { return UMF_CACHE[u] ? '<img class="hw-ok" src="' + UMF_CACHE[u] + '"' : '<img crossorigin="anonymous" data-src="' + u + '" src="' + u + '"'; })(KACHEL.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty)) + ' style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
+      h += (SAT ? '<img class="hw-ok hw-dop" src="' + dopKachel(hz, tx, ty) + '"' :
+        (function (u) { return UMF_CACHE[u] ? '<img class="hw-ok" src="' + UMF_CACHE[u] + '"' : '<img crossorigin="anonymous" data-src="' + u + '" src="' + u + '"'; })(KACHEL.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty))) + ' style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
     for (k = 0; k < KINDER.length; k++) {
       s = pos[k];
       if (!s) continue;
@@ -6024,13 +6046,52 @@ window.MIT_ANGEBOTE = true;
       var e = d[KINDER[k][0]], z2 = new Date(e.zeit);
       h += '<div class="hw-pin' + (s.weg ? " hw-unterwegs" : "") + (k ? " hw-pin2" : "") + '" style="left:' + a[0] + "px;top:" + a[1] + 'px"><b' + avatar(k) + "</b><small>" + zwei(z2.getHours()) + ":" + zwei(z2.getMinutes()) + "</small></div>";
     }
-    h += '<div class="hw-osm">' + (SAT ? "Luftbild © Esri, Maxar" : "© OpenStreetMap") + "</div>";
+    h += '</div><div class="hw-osm">' + (SAT ? "Luftbild © Bayerische Vermessungsverwaltung" : "© OpenStreetMap") + "</div>";
     el.innerHTML = h;
     var bilder = el.getElementsByTagName("img");
     for (i = 0; i < bilder.length; i++) if (bilder[i].getAttribute("data-src")) {
       if (bilder[i].complete && bilder[i].naturalWidth) umfaerben(bilder[i]);
       else { bilder[i].onload = function () { umfaerben(this); }; bilder[i].onerror = function () { this.className = "hw-filter"; }; }
     }
+  }
+  /* Henning 15.12.: Zoomen (zwei Finger) und Verschieben (ein Finger) auf der Bilderkarte, ohne WebGL.
+     Während der Geste nur CSS-Transform auf .hw-lage (billig), beim Loslassen neu mit passenden Kacheln zeichnen.
+     60 s nach dem letzten Anfassen zurück auf die Ausgangsansicht. */
+  function gestenKarte(el) {
+    if (el._gesten) return;
+    el._gesten = true;
+    var g = null;
+    function mitte(t) { return t.length > 1 ? [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2] : [t[0].clientX, t[0].clientY]; }
+    function abst(t) { return t.length > 1 ? Math.max(1, Math.sqrt(Math.pow(t[0].clientX - t[1].clientX, 2) + Math.pow(t[0].clientY - t[1].clientY, 2))) : 0; }
+    function start(e) {
+      var l = el._lage; if (!l || el._ml) return;
+      var r = el.getBoundingClientRect(), m = mitte(e.touches);
+      g = { l: l, rx: r.left, ry: r.top, m0: m, d0: abst(e.touches), s: g ? g.s : 1, tx: g ? g.tx : 0, ty: g ? g.ty : 0 };
+      g.bs = g.s; g.btx = g.tx; g.bty = g.ty; // Stand beim Wechsel der Fingerzahl weiterführen
+    }
+    el.addEventListener("touchstart", function (e) { if (e.touches.length <= 2) start(e); }, { passive: true });
+    el.addEventListener("touchmove", function (e) {
+      if (!g || !e.touches.length) return;
+      e.preventDefault();
+      var m = mitte(e.touches), k = g.d0 && e.touches.length > 1 ? abst(e.touches) / g.d0 : 1;
+      var zc = g.l.zc + Math.log(g.bs * k) / Math.LN2;
+      if (zc > 19) k = Math.pow(2, 19 - g.l.zc) / g.bs; else if (zc < 11) k = Math.pow(2, 11 - g.l.zc) / g.bs;
+      var px0 = g.m0[0] - g.rx, py0 = g.m0[1] - g.ry; // Punkt unter den Fingern bleibt unter den Fingern
+      g.s = g.bs * k; g.tx = px0 - (px0 - g.btx) * k + (m[0] - g.m0[0]); g.ty = py0 - (py0 - g.bty) * k + (m[1] - g.m0[1]);
+      var w = el.firstChild; if (w) w.style.webkitTransform = w.style.transform = "translate(" + g.tx + "px," + g.ty + "px) scale(" + g.s + ")";
+    }, { passive: false });
+    el.addEventListener("touchend", function (e) {
+      if (!g) return;
+      if (e.touches.length) { start(e); return; }
+      var l = g.l, s = g.s, tx = g.tx, ty = g.ty; g = null;
+      if (s === 1 && Math.abs(tx) < 3 && Math.abs(ty) < 3) return;
+      var W = el.offsetWidth, H = el.offsetHeight, cx = (W / 2 - tx) / s + l.ox, cy = (H / 2 - ty) / s + l.oy; // neue Mitte in Pixeln der alten Ansicht
+      var ll = unpx(cx / l.f, cy / l.f, l.z);
+      el._view = { lat: ll[0], lon: ll[1], zc: l.zc + Math.log(s) / Math.LN2, t: Date.now() };
+      karte(el, el._d);
+      clearTimeout(el._zurueck);
+      el._zurueck = setTimeout(function () { el._view = null; karte(el, el._d); }, 60000);
+    }, { passive: true });
   }
   function hwInfo(d) {
     var h = '<div class="hw-titel">Heimweg</div>';
@@ -6048,7 +6109,7 @@ window.MIT_ANGEBOTE = true;
     if (ziel.getAttribute("data-h") === sig) return;
     ziel.setAttribute("data-h", sig);
     ziel.lastChild.innerHTML = info;
-    karte(m, d);
+    m._d = d; karte(m, d); gestenKarte(m);
   }
   // Henning 12.12.: Zoomen sprang nach Home – iPad-Safari schickt nach dem Loslassen der Finger noch einen „click“.
   // Darum: war das Anfassen auf der Karte eine Geste (2 Finger oder bewegt), den folgenden click verschlucken (vor ruhe.js).
