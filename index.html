@@ -5663,6 +5663,7 @@ window.MIT_ANGEBOTE = true;
   .hw-map { position: relative; overflow: hidden; -webkit-flex: 1; flex: 1; min-width: 0; border-radius: 12px; background: #46516a; }
   .hw-map img { position: absolute; max-width: none; visibility: hidden; }
   .hw-map img.hw-ok { visibility: visible; }
+  .hw-map img.hw-dop { -webkit-filter: brightness(1.12) saturate(1.15) contrast(.95); filter: brightness(1.12) saturate(1.15) contrast(.95); } /* Farben wie Apple Karten (wie raster-brightness in der Vektorkarte) */
   .hw-map img.hw-filter { visibility: visible; -webkit-filter: invert(.9) hue-rotate(185deg) saturate(.8) brightness(1.1) contrast(.8); filter: invert(.9) hue-rotate(185deg) saturate(.8) brightness(1.1) contrast(.8); }
   .hw-map:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 65%, rgba(8,12,20,.22) 100%); pointer-events: none; }
   .hw-map svg { position: absolute; left: 0; top: 0; }
@@ -5990,6 +5991,12 @@ window.MIT_ANGEBOTE = true;
     for (var i = 0; i < p.length; i++) { var ll = p[i].getAttribute("data-ll").split(","), q = m.project([+ll[1], +ll[0]]); p[i].style.left = q.x + "px"; p[i].style.top = q.y + "px"; }
   }
   // Web-Mercator: Pixel bei Zoom z (256er-Kacheln)
+  // Amtliches Luftbild Bayern (DOP40, WMS) als normale Bildkachel x/y/z – wie in der Vektorkarte, aber ohne WebGL
+  function dopKachel(z, x, y) {
+    var R = 20037508.342789244, g = 2 * R / Math.pow(2, z), x0 = -R + x * g, y1 = R - y * g;
+    return "https://geoservices.bayern.de/od/wms/dop/v1/dop40?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=by_dop40c&STYLES=&CRS=EPSG:3857&BBOX=" +
+      x0.toFixed(2) + "," + (y1 - g).toFixed(2) + "," + (x0 + g).toFixed(2) + "," + y1.toFixed(2) + "&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg";
+  }
   function px(lat, lon, z) { var n = 256 * Math.pow(2, z), r = lat * Math.PI / 180; return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; }
   function karte(el, d) {
     var W = el.offsetWidth, H = el.offsetHeight;
@@ -5997,7 +6004,11 @@ window.MIT_ANGEBOTE = true;
     var pts = [], i, k, s, pos = [];
     for (k = 0; k < KINDER.length; k++) { s = stelle(d[KINDER[k][0]]); pos.push(s); if (s) { pts.push([s.lat, s.lon]); pts.push([s.lat + 0.0012, s.lon + 0.0018]); pts.push([s.lat - 0.0012, s.lon - 0.0018]); } }
     if (!pts.length) pts = [[STOPPS[0][2], STOPPS[0][3]], [STOPPS[6][2], STOPPS[6][3]]];
-    if (/[?&]raster=1/.test(location.search)) ML_LADEN = 3;
+    // Henning 15.12.: Dashboard hing sich immer wieder auf, reagierte auf keine Berührung. Seit 11.12. (Heimweg-Karte) läuft
+    // MapLibre mit WebGL – WebGL in Safari 15 hängt bekanntlich den ganzen Tab auf (WebKit-Bugs 235515, 239896), auf dem
+    // alten iPad Air 2 erst recht. Darum standardmäßig die einfache Bilderkarte (nur <img>-Kacheln, kein WebGL).
+    // Die Vektorkarte (Straßennamen, Zoomen mit zwei Fingern) nur noch zum Testen mit ?vektor=1.
+    if (!/[?&]vektor=1/.test(location.search)) ML_LADEN = 3;
     if (ML_LADEN === 2 && vektorKarte(el, d, pos, pts)) return;
     if (!ML_LADEN) mlLaden();
     el._ml = null;
@@ -6015,8 +6026,8 @@ window.MIT_ANGEBOTE = true;
     T = T / Math.pow(2, hz - z);
     var t0x = Math.floor(ox / T), t0y = Math.floor(oy / T), t1x = Math.floor((ox + W) / T), t1y = Math.floor((oy + H) / T);
     for (var tx = t0x; tx <= t1x; tx++) for (var ty = t0y; ty <= t1y; ty++)
-      if (SAT) h += '<img class="hw-ok" src="' + KACHEL_SAT.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty) + '"';
-      else h += (function (u) { return UMF_CACHE[u] ? '<img class="hw-ok" src="' + UMF_CACHE[u] + '"' : '<img crossorigin="anonymous" data-src="' + u + '" src="' + u + '"'; })(KACHEL.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty)) + ' style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
+      h += (SAT ? '<img class="hw-ok hw-dop" src="' + dopKachel(hz, tx, ty) + '"' :
+        (function (u) { return UMF_CACHE[u] ? '<img class="hw-ok" src="' + UMF_CACHE[u] + '"' : '<img crossorigin="anonymous" data-src="' + u + '" src="' + u + '"'; })(KACHEL.replace("{z}", hz).replace("{x}", tx).replace("{y}", ty))) + ' style="left:' + (tx * T - ox) + "px;top:" + (ty * T - oy) + "px;width:" + (T + 0.5) + "px;height:" + (T + 0.5) + 'px">';
     for (k = 0; k < KINDER.length; k++) {
       s = pos[k];
       if (!s) continue;
@@ -6024,7 +6035,7 @@ window.MIT_ANGEBOTE = true;
       var e = d[KINDER[k][0]], z2 = new Date(e.zeit);
       h += '<div class="hw-pin' + (s.weg ? " hw-unterwegs" : "") + (k ? " hw-pin2" : "") + '" style="left:' + a[0] + "px;top:" + a[1] + 'px"><b' + avatar(k) + "</b><small>" + zwei(z2.getHours()) + ":" + zwei(z2.getMinutes()) + "</small></div>";
     }
-    h += '<div class="hw-osm">' + (SAT ? "Luftbild © Esri, Maxar" : "© OpenStreetMap") + "</div>";
+    h += '<div class="hw-osm">' + (SAT ? "Luftbild © Bayerische Vermessungsverwaltung" : "© OpenStreetMap") + "</div>";
     el.innerHTML = h;
     var bilder = el.getElementsByTagName("img");
     for (i = 0; i < bilder.length; i++) if (bilder[i].getAttribute("data-src")) {
