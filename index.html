@@ -5846,6 +5846,9 @@ window.MIT_ANGEBOTE = true;
     if (h.tag !== tag) h = { tag: tag };
     for (var k = 0; k < KINDER.length; k++) {
       var n = KINDER[k][0], s = stelle(d[n]);
+      // Henning 15.12.: krank/Ferien → letzte Meldung „Zuhause“ kann von gestern sein (im Modus „Wesentlich“ kommt dann nichts Neues).
+      // Zählt trotzdem als zu Hause, Ankunft = Zeit dieser Meldung (vor 13:00) → Karte erscheint gar nicht.
+      if (!s && d[n] && d[n].zeit && /zuhause|daheim|home/i.test(d[n].was || "") && !/verlassen|weg\b|los/i.test(d[n].was)) s = { zuhause: true };
       if (!h[n] && s && s.zuhause) { h[n] = d[n].zeit || Date.now(); try { localStorage.setItem("standort_heim", JSON.stringify(h)); } catch (x) {} }
       fertig = h[n] && fertig >= 0 ? Math.max(fertig, h[n]) : -1;
     }
