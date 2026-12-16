@@ -1007,9 +1007,21 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return r;
   }
   var gruppen = {}; // je Behälter (Übersichtskachel, Detailansicht) eine Liste
+  /* Henning 16.12.: Sperrbildschirm reagierte nur mit großer Verspätung. Gemessen: Das animierte Wettersymbol (16 Bilder/s)
+     lässt die Seite etwa 8-mal so viel arbeiten wie ohne – auf dem alten iPad Air 2 ist der Prozessor damit fast voll.
+     Darum bewegt sich das Symbol auf dem Sperrbildschirm nur noch in kurzen Schüben: die ersten 15 s nach dem Einblenden,
+     danach alle 2 Minuten für 10 s. Dazwischen steht es still (keine Rechenlast). Test: ?wetteranim=immer */
+  var IMMER = /[?&]wetteranim=immer/.test(location.search), ruheSeit = 0;
+  function ruheSchub(jetzt) {
+    if (IMMER) return true;
+    var s = (jetzt - ruheSeit) / 1000;
+    return s < 15 || s % 120 < 10;
+  }
   function schritt() {
-    var ruhe = document.getElementById("ruhe"), ruheAn = ruhe && ruhe.style.display === "block";
-    var t = (new Date().getTime() - t0) / 1000;
+    var ruhe = document.getElementById("ruhe"), ruheAn = ruhe && ruhe.style.display === "block", jetzt = new Date().getTime();
+    if (!ruheAn) ruheSeit = 0; else if (!ruheSeit) ruheSeit = jetzt;
+    if (ruheAn && !ruheSchub(jetzt)) return;
+    var t = (jetzt - t0) / 1000;
     for (var id in gruppen) {
       var g = gruppen[id];
       if (!g.el.offsetWidth) continue; // ausgeblendet: nicht zeichnen
@@ -3058,7 +3070,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   #sp-termine .sp-tz i { font-style: normal; display: inline-block; min-width: 62px; color: #8f9bb0; font-variant-numeric: tabular-nums; }
   #sp-termine .sp-tz.sp-rot i { color: #ff8a80; }
   #sp-termine .sp-tz i.sp-ganz { margin-right: 10px; } /* Henning 2.12.: „ganztags“ schob sich über den Titel */
-  .sp-badge { position: absolute; right: -11px; top: -13px; min-width: 32px; height: 32px; line-height: 32px; text-align: center; background: #ff453a; color: #fff; font-size: 18px; font-weight: 600; border-radius: 16px; padding: 0 9px; box-sizing: border-box; box-shadow: 0 0 0 3px #000, 0 0 0 9px rgba(255,69,58,.25); -webkit-transition: box-shadow 1s, -webkit-transform 1s; transition: box-shadow 1s, transform 1s; }
+  .sp-badge { position: absolute; right: -11px; top: -13px; min-width: 32px; height: 32px; line-height: 32px; text-align: center; background: #ff453a; color: #fff; font-size: 18px; font-weight: 600; border-radius: 16px; padding: 0 9px; box-sizing: border-box; box-shadow: 0 0 0 3px #000, 0 0 0 9px rgba(255,69,58,.25); -webkit-transition: -webkit-transform 1s; transition: transform 1s; will-change: transform; } /* Henning 16.12.: nur noch transform animieren – box-shadow-Übergang ließ das iPad jede Sekunde komplett neu malen */
   #sp-abf { text-align: left; -webkit-flex-shrink: 0; flex-shrink: 0; margin-top: 24px; }
   .sp-lin { display: inline-block; font-size: 15px; font-weight: 700; padding: 3px 9px; border-radius: 6px; background: #fff; color: #0d2a6b; line-height: 1.2; }
   .sp-lin.s { background: #951b81; color: #fff; border-radius: 12px; }
@@ -3197,7 +3209,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function hm(t) { var d = new Date(t); return zwei(d.getHours()) + ":" + zwei(d.getMinutes()); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function txt(el) { return el ? (el.textContent || "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "") : ""; }
-  function setze(id, html) { var el = $(id); if (el && el.innerHTML !== html) { el.innerHTML = html; return true; } return false; }
+  // Henning 16.12.: mit dem zuletzt gesetzten Text vergleichen, nicht mit innerHTML – der Browser schreibt SVG beim Auslesen
+  // anders zurück, darum wurden Stunden-Wetter und Geräte-Ringe alle 2 s komplett neu aufgebaut.
+  function setze(id, html) { var el = $(id); if (el && (el._h !== html || el.innerHTML === "")) { el.innerHTML = html; el._h = html; return true; } return false; }
   function sichtbar() { return ruhe.style.display === "block"; }
 
   /* ---------- Wetter ---------- */
@@ -3226,7 +3240,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       for (var i = 0; i < H.time.length && n < 4; i++) {
         var t = new Date(H.time[i]).getTime(), std = parseInt(H.time[i].substr(11, 2), 10);
         if (t <= jetzt || std % 3 !== 2) continue;
-        var sym = window.WetterAnim ? window.WetterAnim(H.weather_code[i], !!H.is_day[i]).replace('width="100%" height="100%"', 'width="34" height="34"') : "";
+        var sym = window.WetterAnim ? window.WetterAnim(H.weather_code[i], !!H.is_day[i]).replace('width="100%" height="100%"', 'width="34" height="34"').replace(/<animate(Transform)?\b[^>]*\/>/g, "") : ""; // Henning 16.12.: kleine Stunden-Symbole ohne SMIL-Animation (lief dauernd im Hintergrund mit, Sperrbildschirm reagierte verzögert)
         h += "<div>" + std + " Uhr<b>" + grad(H.temperature_2m[i]).replace("-", "−") + "</b>" + sym + "</div>";
         n++;
       }
@@ -3500,7 +3514,6 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var b = sp.querySelectorAll(".sp-badge");
     for (var i = 0; i < b.length; i++) {
       b[i].style.webkitTransform = b[i].style.transform = puls ? "scale(1.12)" : "scale(1)";
-      b[i].style.boxShadow = puls ? "0 0 0 3px #000,0 0 0 14px rgba(255,69,58,.18)" : "0 0 0 3px #000,0 0 0 6px rgba(255,69,58,.35)";
     }
   }, 1000);
   // Sichtbar werden: sofort zeichnen (ruhe.js setzt display)
