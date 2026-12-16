@@ -2097,6 +2097,47 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   window.SolarGeraetZeigen = function (k) {
     for (var i = 0; i < GERAETE.length; i++) if (GERAETE[i].k === k) { WUNSCH = { t: Date.now(), i: i }; GERAET_OFFEN = i; if (/\bfokus-solar\b/.test(document.body.className)) detail(); }
   };
+  // Henning 16.12.: auf dem Sperrbildschirm die Infokarte als Popup darüber zeigen (nicht zu Solar wechseln)
+  var POP = null;
+  function popZu() { if (POP && POP.parentNode) POP.parentNode.removeChild(POP); POP = null; }
+  function popZeichnen(k) {
+    var d = laden(), st = d && geraeteStand(d), s = null;
+    if (st) for (var i = 0; i < st.length; i++) if (st[i].g.k === k) s = st[i];
+    if (!s) { popZu(); return false; }
+    POP.innerHTML = geraetInfo(s);
+    return true;
+  }
+  window.SolarKartePopup = function (k) {
+    if (!POP) {
+      POP = document.createElement("div"); POP.id = "sg-pop";
+      POP.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000";
+      document.body.appendChild(POP);
+      POP.addEventListener("touchstart", function (e) { e.stopPropagation(); }, false);
+      POP.addEventListener("click", function (e) {
+        e.preventDefault(); e.stopPropagation(); // Sperrbildschirm bleibt
+        var t = e.target;
+        while (t && t !== POP) {
+          var sh = t.getAttribute && t.getAttribute("data-sh");
+          if (sh) {
+            var teil = sh.split(":"), m = document.getElementById("sg-sh-meld");
+            if (m) m.textContent = "Schalte …";
+            (teil[0] === "warten" ? window.ShellyWarten : window.ShellyEinschalten)(teil[1], function (ok, f) {
+              var m2 = document.getElementById("sg-sh-meld");
+              if (!ok) { if (m2) m2.textContent = "Hat nicht geklappt: " + (f || "Fehler"); return; }
+              if (m2) { m2.textContent = teil[0] === "warten" ? "✓ Startet bei Sonne" : "✓ Eingeschaltet"; m2.style.color = "#30d158"; m2.style.fontSize = "20px"; m2.style.fontWeight = "600"; }
+              setTimeout(popZu, 2500);
+            });
+            return;
+          }
+          if (t.getAttribute && t.getAttribute("data-g") === "zu") { popZu(); return; }
+          t = t.parentNode;
+        }
+      }, false);
+    }
+    if (!popZeichnen(k)) return false;
+    var meinPop = POP; setTimeout(function () { if (POP === meinPop) popZu(); }, 120000); // nach 2 Min von selbst zu
+    return true;
+  };
   setInterval(function () {
     var offen = /\bfokus-solar\b/.test(document.body.className);
     if (offen && !warOffen) { ANSICHT = "heute"; GERAET_OFFEN = Date.now() - WUNSCH.t < 5000 ? WUNSCH.i : -1; detail(); } // Alter-Anzeige auffrischen
@@ -3548,6 +3589,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var el = e.target, ziel = null, gk = null;
     while (el && el !== sp) { if (!gk && el.getAttribute && el.getAttribute("data-gk")) gk = el.getAttribute("data-gk"); if (el.getAttribute && el.getAttribute("data-ziel")) { ziel = el.getAttribute("data-ziel"); break; } el = el.parentNode; }
     if (!ziel) return;
+    if (gk && window.SolarKartePopup && window.SolarKartePopup(gk)) { e.preventDefault(); e.stopPropagation(); if (window.RuheBleiben) window.RuheBleiben(); return; } // Henning 16.12.: Karte als Popup, Sperrbildschirm bleibt
     if (ziel === "home") return; // Antippen weckt ohnehin die Übersicht
     setTimeout(function () {
       if (!window.Fokus) return;
@@ -3790,6 +3832,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (Date.now() < sperreBis && !ruhe.contains(e.target)) { e.preventDefault(); e.stopPropagation(); return; } // Nachzügler-Klicks schlucken
     if (!sichtbar()) beruehrt();
   }, true);
+  window.RuheBleiben = function () { if (sichtbar()) letzte = 0; }; // Henning 16.12.: Antippen eines Rings öffnet Popup, Sperrbildschirm bleibt
   window.RuheJetzt = function () { if (aus) return; letzte = 0; sperreBis = Date.now() + 800; pruefe(); }; // Henning 8.12.: Knopf „Sperren“ auf Home (icons.js)
   ruhe.style.display = "none";
   pruefe(); setInterval(pruefe, 5000);
