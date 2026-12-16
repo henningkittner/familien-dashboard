@@ -1686,6 +1686,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var ausHeiz = w > frei ? h / w * frei : h;
     return Math.min(P.kwh, P.kwh - h + ausHeiz);
   }
+  var VOLL_AB = 0.97; // Henning 16.12.: ab 97 % gilt der Ring als voll (Rest liegt unter der Schätzgenauigkeit)
   var GRUNDLAST = 0.2, RESERVE = 5, PROGRAMM_H = 2, EICH = "solar_eich_v1", PROG = "solar_prognose_v1";
   var prognose = null;
   // Henning 12.12. (Diagnose): Open-Meteo meldet bei „13:00“ das Mittel von 12 bis 13 Uhr. Wir legen jeden Wert auf den
@@ -1747,15 +1748,15 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var minus = 0;
     function status(kwh) {
       basis = Math.max(0, basis0 - minus);
-      var fuell = Math.min(1, basis / kwh), txt, ab = null, sum = akku - minus, k;
+      var fuell = basis / kwh >= VOLL_AB ? 1 : basis / kwh, txt, ab = null, sum = akku - minus, k;
       if (fuell >= 1) txt = "Jetzt genug Solarstrom";
       else {
-        for (k = 0; k < stunden.length; k++) { sum += stunden[k][1]; if (sum >= kwh) { ab = Math.max(stunden[k][0] + 1, now.getHours() + 1); break; } }
+        for (k = 0; k < stunden.length; k++) { sum += stunden[k][1]; if (sum >= kwh * VOLL_AB) { ab = Math.max(stunden[k][0] + 1, now.getHours() + 1); break; } }
         if (ab != null && ab <= 19) txt = "Ab ca. " + ab + " Uhr";
         else { // morgen: ohne Akku gerechnet (der leert sich über Nacht)
           var mo = new Date(now.getTime() + 864e5), moISO = mo.getFullYear() + "-" + zwei(mo.getMonth() + 1) + "-" + zwei(mo.getDate()), s2 = 0;
-          for (k = 0; prognose && k < prognose.zeit.length; k++) if (prognose.zeit[k].slice(0, 10) === moISO) { s2 += Math.max(0, (prognose.ghi[k] || 0) / 1000 * f - GRUNDLAST); if (s2 >= kwh) { ab = parseInt(prognose.zeit[k].slice(11, 13), 10) + 1; break; } }
-          txt = now.getHours() >= 15 && s2 >= kwh ? "Morgen ab ca. " + ab + " Uhr" : "Heute nicht mehr";
+          for (k = 0; prognose && k < prognose.zeit.length; k++) if (prognose.zeit[k].slice(0, 10) === moISO) { s2 += Math.max(0, (prognose.ghi[k] || 0) / 1000 * f - GRUNDLAST); if (s2 >= kwh * VOLL_AB) { ab = parseInt(prognose.zeit[k].slice(11, 13), 10) + 1; break; } }
+          txt = now.getHours() >= 15 && s2 >= kwh * VOLL_AB ? "Morgen ab ca. " + ab + " Uhr" : "Heute nicht mehr";
         }
       }
       return { fuell: fuell, txt: txt, ok: fuell >= 1 };
@@ -2288,6 +2289,15 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       neu.zustand = kurz(op && op.value); neu.tuer = kurz(tuer && tuer.value) === "Open";
       neu.laeuft = /^(Run|DelayedStart|Pause|ActionRequired)$/.test(neu.zustand); neu.fertig = neu.zustand === "Finished";
       var fs = wert(s, "BSH.Common.Status.RemoteControlStartAllowed"); neu.fernstart = !!(fs && fs.value === true); // Henning 7.12.: Start bei Sonne
+      if (!neu.laeuft && neu.fernstart) { // Henning 16.12.: an der Maschine gewähltes Programm fürs Popup und den Start
+        endeErkannt(neu, s0);
+        holen("/api/homeappliances/" + g.haId + "/programs/selected", function (st3, j3) {
+          var k3 = kurz(j3 && j3.data && j3.data.key);
+          if (k3) { neu.gewaehltKey = j3.data.key; neu.gewaehlt = PROGRAMME[k3] || (j3.data.name) || k3; }
+          stand = neu; schreib(STAND, stand); merkeLauf(neu); naechste();
+        });
+        return;
+      }
       if (!neu.laeuft) { endeErkannt(neu, s0); stand = neu; schreib(STAND, stand); merkeLauf(neu); naechste(); return; }
       holen("/api/homeappliances/" + g.haId + "/programs/active", function (st2, j2) {
         var o = j2 && j2.data && j2.data.options || [], rest = wert(o, "BSH.Common.Option.RemainingProgramTime"), pr = wert(o, "BSH.Common.Option.ProgramProgress"), start = wert(o, "BSH.Common.Option.StartInRelative");
@@ -2368,10 +2378,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   window.SpuelStarten = function (sek, fertig) {
     var g = spuelmaschine(); if (!g) return fertig("Spülmaschine nicht eingerichtet");
     var opt = sek > 0 ? [{ key: "BSH.Common.Option.StartInRelative", value: Math.min(86340, Math.round(sek / 60) * 60), unit: "seconds" }] : [];
+    // Henning 16.12.: das an der Maschine gewählte Programm starten, nur ohne Auswahl Eco 50°
+    var wahl = stand && stand.gewaehltKey && /^Dishcare\.Dishwasher\.Program\./.test(stand.gewaehltKey) ? stand.gewaehltKey : "Dishcare.Dishwasher.Program.Eco50";
     token(function (t, fehler) {
       if (!t) return fertig(fehler);
       anfrage("PUT", "/api/homeappliances/" + g.haId + "/programs/active", { Authorization: "Bearer " + t, "Content-Type": "application/vnd.bsh.sdk.v1+json", Accept: "application/vnd.bsh.sdk.v1+json", "Accept-Language": "de-DE" },
-        JSON.stringify({ data: { key: "Dishcare.Dishwasher.Program.Eco50", options: opt } }), function (st, j) {
+        JSON.stringify({ data: { key: wahl, options: opt } }), function (st, j) {
           if (st === 204 || st === 200) { try { localStorage.removeItem(STAND); } catch (e) {} setTimeout(abfragen, 3000); return fertig(null); }
           fertig((j && j.error && (j.error.description || j.error.key)) || "Fehler " + st);
         });
@@ -5550,7 +5562,7 @@ window.MIT_ANGEBOTE = true;
       '<div class="pp-k pp-k2" data-start="0">Sofort starten</div>';
     else knoepfe = '<div class="pp-k pp-k2" data-start="0">Sofort starten</div>';
     return { id: "fern", icon: "spuel", farbe: "#ffd60a", titel: "Spülmaschine bereit", haupt: sek === 0 ? "Genug Sonne – jetzt spülen?" : sek ? "Mit Sonnenstrom spülen?" : sek === undefined ? "Jetzt spülen?" : "Heute reicht die Sonne nicht mehr",
-      zusatz: "Eco 50°" + (sek ? " · startet " + (umT.indexOf("morgen") ? "um " : "") + umT : ""), knoepfe: knoepfe };
+      zusatz: (S.gewaehlt || "Eco 50°") + (sek ? " · startet " + (umT.indexOf("morgen") ? "um " : "") + umT : ""), knoepfe: knoepfe };
   }
   var MIT_SONNE_POPUP = false; // Henning 8.12.: kein „Genug Sonne“-Popup mehr, Sperrbildschirm + Home reichen (Test ?popup=sonne geht weiter)
   function sonnePopup(m) {
@@ -5609,7 +5621,7 @@ window.MIT_ANGEBOTE = true;
       haupt: und(heute) + (heute.length > 1 ? " haben" : " hat") + " heute Geburtstag",
       zusatz: morgen.length ? "Morgen: " + und(morgen) : "Gratulieren nicht vergessen \ud83c\udf89" };
   }
-  var startet = false;
+  var startet = false, meldBis = 0;
   function zu(ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
     var k = ev && ev.target && ev.target.getAttribute ? ev.target.getAttribute("data-start") : null;
@@ -5619,7 +5631,7 @@ window.MIT_ANGEBOTE = true;
       if (TEST === "fern") { startet = false; if (meld) meld.textContent = "Test: würde in " + Math.round(k / 60) + " Min starten"; return; }
       window.SpuelStarten(parseInt(k, 10), function (fehler) {
         startet = false;
-        if (fehler) { if (meld) { meld.textContent = "Ging nicht: " + fehler; meld.style.color = "#ff5d6c"; } return; }
+        if (fehler) { meldBis = Date.now() + 2 * 60000; if (meld) { meld.textContent = "Ging nicht: " + fehler; meld.style.color = "#ff5d6c"; } return; }
         var m2 = lies(); m2.fernWeg = true; m2.fernWegZeit = Date.now(); schreib(m2); offen = null; if (el) el.style.display = "none";
       });
       return;
@@ -5649,6 +5661,8 @@ window.MIT_ANGEBOTE = true;
     }
     if (!p) { offen = null; el.style.display = "none"; return; }
     var h = karte(p);
+    // Henning 16.12.: während des Startens und kurz nach einer Fehlermeldung nicht neu zeichnen (sonst verschwand die Meldung)
+    if (offen && offen.id === "fern" && p.id === "fern" && (startet || Date.now() < meldBis)) return;
     if (el.innerHTML !== h) el.innerHTML = h;
     offen = p; el.style.display = "block";
   }
