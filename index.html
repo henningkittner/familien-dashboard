@@ -2089,9 +2089,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   // Mina 26.11.: kein Sprung in die Kurzbefehle-App; Werte kommen über Kurzbefehl/Automation.
   // Fluss-Punkte wandern lassen (nur wenn die Detailansicht offen ist)
   var versatz = 0, warOffen = false;
+  // Henning 16.12.: Antippen eines Rings (Sperrbildschirm, Home) öffnet gleich dessen Infokarte (mit „Bei Sonne starten“)
+  var WUNSCH = { t: 0, i: -1 };
+  window.SolarGeraetZeigen = function (k) {
+    for (var i = 0; i < GERAETE.length; i++) if (GERAETE[i].k === k) { WUNSCH = { t: Date.now(), i: i }; GERAET_OFFEN = i; if (/\bfokus-solar\b/.test(document.body.className)) detail(); }
+  };
   setInterval(function () {
     var offen = /\bfokus-solar\b/.test(document.body.className);
-    if (offen && !warOffen) { ANSICHT = "heute"; GERAET_OFFEN = -1; detail(); } // Alter-Anzeige auffrischen
+    if (offen && !warOffen) { ANSICHT = "heute"; GERAET_OFFEN = Date.now() - WUNSCH.t < 5000 ? WUNSCH.i : -1; detail(); } // Alter-Anzeige auffrischen
     warOffen = offen;
     if (!offen) return;
     versatz = (versatz - 1.5) % 18;
@@ -3263,7 +3268,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:118px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '" data-gk="' + s.st[i].g.k + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:118px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
@@ -3532,13 +3537,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   setInterval(function () { var s = sichtbar(); if (s && !warSichtbar) zeichnen(); warSichtbar = s; }, 250);
   // Antippen: Dashboard aufwecken und gleich die passende Detailseite öffnen (Mina 29.11.)
   sp.addEventListener("click", function (e) {
-    var el = e.target, ziel = null;
-    while (el && el !== sp) { if (el.getAttribute && el.getAttribute("data-ziel")) { ziel = el.getAttribute("data-ziel"); break; } el = el.parentNode; }
+    var el = e.target, ziel = null, gk = null;
+    while (el && el !== sp) { if (!gk && el.getAttribute && el.getAttribute("data-gk")) gk = el.getAttribute("data-gk"); if (el.getAttribute && el.getAttribute("data-ziel")) { ziel = el.getAttribute("data-ziel"); break; } el = el.parentNode; }
     if (!ziel) return;
     if (ziel === "home") return; // Antippen weckt ohnehin die Übersicht
     setTimeout(function () {
       if (!window.Fokus) return;
       window.Fokus(ziel);
+      if (ziel === "solar" && gk && window.SolarGeraetZeigen) window.SolarGeraetZeigen(gk); // Henning 16.12.
       if (ziel === "solar" && window.SolarGeoeffnet) window.SolarGeoeffnet();
     }, 60);
   }, false);
@@ -4259,7 +4265,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var zeigen = !!(sg && sg.st && sg.st.length); // Henning 8.12.: Maschinen-Kachel dauerhaft
     var h = "";
     if (zeigen) {
-      for (var i = 0; i < sg.st.length; i++) { var g = sg.st[i]; h += '<div class="sp-g' + (g.ok ? " sp-g-ok" : "") + '">' + sg.ring(g, 70) + "<div" + (g.laeuft ? ' style="color:#30d158"' : "") + ">" + g.g.n + "</div></div>"; } // Henning 8.12.: ohne „Solarstrom …“-Text darunter
+      for (var i = 0; i < sg.st.length; i++) { var g = sg.st[i]; h += '<div class="sp-g' + (g.ok ? " sp-g-ok" : "") + '" data-gk="' + g.g.k + '">' + sg.ring(g, 70) + "<div" + (g.laeuft ? ' style="color:#30d158"' : "") + ">" + g.g.n + "</div></div>"; } // Henning 8.12.: ohne „Solarstrom …“-Text darunter
     }
     if (h) h = '<div class="ue-st-ringe">' + h + "</div>"; // Henning 8.12.: eigene Kachel, ohne Überschrift
     if (el.innerHTML !== h) { el.innerHTML = h; setTimeout(kalKuerzen, 50); }
@@ -4267,7 +4273,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (!!h !== an) { document.body.className = h ? document.body.className + " ue-strom" : document.body.className.replace(/\s*ue-strom/g, ""); if (window.Einpassen) window.Einpassen(); setTimeout(kalKuerzen, 50); }
   }
   var stEl = document.getElementById("ue-strom");
-  if (stEl) stEl.addEventListener("click", function (e) { e.stopPropagation(); if (window.Fokus) window.Fokus("solar"); if (window.SolarGeoeffnet) window.SolarGeoeffnet(); }, false);
+  if (stEl) stEl.addEventListener("click", function (e) { e.stopPropagation();
+    var t = e.target; while (t && t !== stEl && !(t.getAttribute && t.getAttribute("data-gk"))) t = t.parentNode; // Henning 16.12.: Ring → Infokarte
+    if (t && t !== stEl && window.SolarGeraetZeigen) window.SolarGeraetZeigen(t.getAttribute("data-gk"));
+    if (window.Fokus) window.Fokus("solar"); if (window.SolarGeoeffnet) window.SolarGeoeffnet(); }, false);
   setTimeout(strom, 1500); setInterval(strom, 30000);
   window.addEventListener("hashchange", function () { setTimeout(strom, 500); }, false);
   var kalEl = document.getElementById("kalender");
