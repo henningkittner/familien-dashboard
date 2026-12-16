@@ -1815,7 +1815,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         if (o.gruen != null) { var ende = S.start + dauerMin(k) * 60000, anteil = sonne;
           o.txt = anteil >= 0.99 ? "Solarstrom" : anteil <= 0.01 ? "Strom aus Netz" : "Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now())); }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig um " + hhmm(S.ende) + " ✓"; }
-      else if (S.wartet) { o.wartet = S.wartet; o.txt = "Wartet auf Sonne · spätestens " + (new Date(S.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(S.wartet.spaet); }
+      else if (S.wartet) { o.wartet = S.wartet; var abM = /ab ca\. \d+ Uhr/i.exec(o.txt || ""); o.wartetAb = o.ok ? "jetzt" : abM ? abM[0].replace(/^ab/, "ab") : null; o.txt = "Startet bei Sonne · spätestens " + (new Date(S.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(S.wartet.spaet); }
       else if (S.an === false) o.txt = "Stecker ist aus";
       else if (S.offline) o.txt = "Stecker offline";
       else if (S.fehler) o.txt = "Shelly: " + String(S.fehler).slice(0, 40);
@@ -1865,7 +1865,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     // Henning 8.12.: bei Sonne einschalten (Stecker aus, Dashboard schaltet bei vollem Ring wieder ein)
     if (s.shelly && window.ShellyWarten && (!s.laeuft || Date.now() - s.hc.start < 15 * 60000)) { // gerade gestartet zählt noch
-      if (s.wartet) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz"><b>' + esc(s.txt) + '</b></div><div class="sg-ks"><span class="sg-knopf" data-sh="an:' + G.k + '">Jetzt einschalten</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
+      if (s.wartet) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz"><b>Startet automatisch, sobald genug Sonne da ist</b><br>' + // Henning 16.12.
+        (s.wartetAb ? "voraussichtlich " + esc(s.wartetAb) + " · " : "") + "spätestens " + (new Date(s.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(s.wartet.spaet) + ' Uhr</div><div class="sg-ks"><span class="sg-knopf" data-sh="an:' + G.k + '">Jetzt einschalten</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
       else if (!s.fertig && s.hc && s.hc.an !== false && (!s.ok || s.laeuft)) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz">Programm an der Maschine starten, dann tippen: Stecker geht aus und bei genug Strom wieder an, spätestens 15 Uhr.</div><div class="sg-ks"><span class="sg-knopf" data-sh="warten:' + G.k + '">Bei Sonne starten</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
     }
     if (s.shelly && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Shelly-Stecker)</div><div class="sg-pz"><b>' + esc(s.txt) + "</b>" + (s.laeuft && s.hc.watt != null ? " · jetzt " + watt(s.hc.watt) : "") + (s.hc.kwh != null ? " · bisher " + kwhT(s.hc.kwh) : "") + "</div></div>";
@@ -3275,7 +3276,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function geraete() {
     var s = window.SolarGeraete ? window.SolarGeraete(true) : null, h = "", ok = [];
     if (s) for (var i = 0; i < s.st.length; i++) {
-      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '" data-gk="' + s.st[i].g.k + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler ? '<div style="font-size:13px;white-space:normal;max-width:118px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
+      h += '<div class="sp-g' + (s.st[i].ok ? " sp-g-ok" : "") + '" data-gk="' + s.st[i].g.k + '">' + s.ring(s.st[i], 70) + "<div" + (s.st[i].laeuft ? ' style="color:#30d158"' : "") + ">" + esc(s.st[i].g.n) + "</div>" + (s.st[i].laeuft || s.st[i].fertig || s.st[i].hcFehler || s.st[i].wartet ? '<div style="font-size:13px;white-space:normal;max-width:118px;margin:0 auto;line-height:1.25;color:' + (s.st[i].hcFehler ? "#ff8a80" : s.st[i].wartet ? "#ffd60a" : "#64b5f6") + '">' + esc(s.st[i].txt) + "</div>" : "") + "</div>"; // Spülmaschine live (homeconnect.js)
       if (s.st[i].ok) ok.push(s.st[i]);
     }
     $("sp-trenn").style.display = $("sp-geraete").style.display = h ? "" : "none";
@@ -4272,7 +4273,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var zeigen = !!(sg && sg.st && sg.st.length); // Henning 8.12.: Maschinen-Kachel dauerhaft
     var h = "";
     if (zeigen) {
-      for (var i = 0; i < sg.st.length; i++) { var g = sg.st[i]; h += '<div class="sp-g' + (g.ok ? " sp-g-ok" : "") + '" data-gk="' + g.g.k + '">' + sg.ring(g, 70) + "<div" + (g.laeuft ? ' style="color:#30d158"' : "") + ">" + g.g.n + "</div></div>"; } // Henning 8.12.: ohne „Solarstrom …“-Text darunter
+      for (var i = 0; i < sg.st.length; i++) { var g = sg.st[i]; h += '<div class="sp-g' + (g.ok ? " sp-g-ok" : "") + '" data-gk="' + g.g.k + '">' + sg.ring(g, 70) + "<div" + (g.laeuft ? ' style="color:#30d158"' : "") + ">" + g.g.n + "</div>" + (g.wartet ? '<div style="font-size:12px;color:#ffd60a;white-space:normal;line-height:1.2">Startet bei Sonne</div>' : "") + "</div>"; } // Henning 16.12. // Henning 8.12.: ohne „Solarstrom …“-Text darunter
     }
     if (h) h = '<div class="ue-st-ringe">' + h + "</div>"; // Henning 8.12.: eigene Kachel, ohne Überschrift
     if (el.innerHTML !== h) { el.innerHTML = h; setTimeout(kalKuerzen, 50); }
