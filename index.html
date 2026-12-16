@@ -1858,7 +1858,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function kwhT(n) { return komma(n, n < 10 ? 2 : 1).replace(/0$/, "") + " kWh"; }
   function geraetInfo(s) {
     var G = s.g, h = '<div class="sg-info" data-g="zu"><div class="sg-karte">' +
-      '<div class="sg-kopf">' + ring(s, 80) + '<div><div class="sg-titel">' + G.n + '</div><div class="sg-modell">' + esc(G.modell) + "</div></div></div>";
+      '<div class="sg-kopf">' + ring(s, 80) + '<div><div class="sg-titel">' + G.n + '</div><div class="sg-modell">' + esc(G.modell) + "</div>" +
+      (s.wartet ? '<div style="color:#ffd60a;font-size:17px;font-weight:600;margin-top:4px">' + esc(s.txt) + "</div>" : "") + "</div></div>"; // Henning 16.12.: auch im Popup oben
     for (var p = 0; p < G.prog.length; p++) {
       var P = G.prog[p], S = s.progs[p];
       h += '<div class="sg-prog"><div class="sg-pn">' + esc(P.p) + '</div><div class="sg-pz"><b>ca. ' + kwhT(P.kwh) + "</b> pro Durchgang · " + P.dauer + '</div><div class="sg-pz">davon aus der Solaranlage möglich: <b>ca. ' + kwhT(deckbar(P)) + " (" + Math.round(deckbar(P) / P.kwh * 100) + " %)</b></div>" + '<div class="sg-ps' + (S.ok ? " sg-gruen" : "") + '">' + S.txt + "</div></div>";
