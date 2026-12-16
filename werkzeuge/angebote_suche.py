@@ -48,7 +48,9 @@ def passt(z, begriff):
 
 
 # Henning 12.12.: „Eier“ fand auch „Eier-Salat“. Begriff gefolgt von diesen Wörtern = anderes Produkt.
-WEG_DAHINTER = {"eier": "salat|likoer|nudel|spaetzle|waffel|kuchen|teig|punsch|spaetzl"}
+WEG_DAHINTER = {"eier": "salat|likoer|nudel|spaetzle|waffel|kuchen|teig|punsch|spaetzl",
+                # Henning 16.12.: „Reis“ fand „Reisen“ (Aldi-Urlaub), „Kaffee“ fand Kaffeemaschinen
+                "reis": "en|e|ende|enden", "kaffee": "maschine|maschinen|vollautomat|automat"}
 
 
 def wort_passt(w, text):
