@@ -1007,9 +1007,8 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return r;
   }
   var gruppen = {}; // je Behälter (Übersichtskachel, Detailansicht) eine Liste
-  /* Henning 16.12.: Sperrbildschirm reagierte nur mit großer Verspätung. Gemessen: Das animierte Wettersymbol (16 Bilder/s)
-     lässt die Seite etwa 8-mal so viel arbeiten wie ohne – auf dem alten iPad Air 2 ist der Prozessor damit fast voll.
-     Darum bewegt sich das Symbol auf dem Sperrbildschirm nur noch in kurzen Schüben: die ersten 15 s nach dem Einblenden,
+  /* Henning 16.12.: Sperrbildschirm reagierte nur mit großer Verspätung. Das animierte Wettersymbol (16 Bilder/s)
+     kostet dauernd Rechenzeit, die dem alten iPad Air 2 beim Antippen fehlt. Darum bewegt sich das Symbol auf dem Sperrbildschirm nur noch in kurzen Schüben: die ersten 15 s nach dem Einblenden,
      danach alle 2 Minuten für 10 s. Dazwischen steht es still (keine Rechenlast). Test: ?wetteranim=immer */
   var IMMER = /[?&]wetteranim=immer/.test(location.search), ruheSeit = 0;
   function ruheSchub(jetzt) {
