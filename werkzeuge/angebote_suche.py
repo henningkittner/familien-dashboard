@@ -56,6 +56,8 @@ WEG_DAHINTER = {"eier": "salat|likoer|nudel|spaetzle|waffel|kuchen|teig|punsch|s
 def wort_passt(w, text):
     if w not in text:
         return False
+    if w == "reis" and not re.search(r"(?<![a-z])reis", text):
+        return False  # Henning/Mina 21.12.: „Milchreis“ ist kein Reis
     weg = WEG_DAHINTER.get(w)
     return not (weg and re.search(w + r"[-\s]?(?:" + weg + ")", text))
 
