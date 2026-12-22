@@ -60,6 +60,9 @@ WEG_DAHINTER = {"eier": "salat|likoer|nudel|spaetzle|waffel|kuchen|teig|punsch|s
 def wort_passt(w, text):
     if w not in text:
         return False
+    # Mina 22.12.: unter „Parmesan“ nur Käse, keine Trüffel-Salami (Wurst)
+    if w == "parmesan" and re.search(r"salami|trüffel|truffel", text):
+        return False
     if w == "reis":  # Henning/Mina 21.12.: „Milchreis“ und „Milch-Reis“ sind kein Reis
         eigene = [m.start() for m in re.finditer(r"(?<![a-z])reis", text) if not re.search(r"milch[-\s]?$", text[:m.start()])]
         if not eigene:
