@@ -52,7 +52,9 @@ WEG_DAHINTER = {"eier": "salat|likoer|nudel|spaetzle|waffel|kuchen|teig|punsch|s
                 # Henning 16.12.: „Reis“ fand „Reisen“ (Aldi-Urlaub), „Kaffee“ fand Kaffeemaschinen
                 "reis": "en|e|ende|enden|drink|drinks", "kaffee": "maschine|maschinen|vollautomat|automat",
                 # Mina 22.12.: unter „Milch“ standen Milchreis und Milchschokolade (Wortteil „Milch“)
-                "milch": "reis|schokolade"}
+                "milch": "reis|schokolade",
+                # Mina 22.12.: unter „Sahne“ stand Sahne-Joghurt
+                "sahne": "joghurt"}
 
 
 def wort_passt(w, text):
