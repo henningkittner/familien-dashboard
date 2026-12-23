@@ -2119,6 +2119,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function popZu() { if (POP && POP.parentNode) POP.parentNode.removeChild(POP); POP = null; }
   function popZeichnen(k) {
     var d = laden(), st = d && geraeteStand(d), s = null;
+    // Mina 23.12.: abends sind die Solardaten älter als 90 Min → Popup kam nicht (es öffnete die Solar-Seite).
+    // Dann ohne aktuelle Akku- und Sonnenwerte rechnen (wie die leeren Ringe), damit das Popup trotzdem kommt.
+    if (d && !st) { var d2 = {}; for (var q in d) d2[q] = d[q]; d2.zeit = Date.now(); d2.pv = 0; d2.soc = null; st = geraeteStand(d2); }
     if (st) for (var i = 0; i < st.length; i++) if (st[i].g.k === k) s = st[i];
     if (!s) { popZu(); return false; }
     POP.innerHTML = geraetInfo(s);
