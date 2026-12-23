@@ -1831,7 +1831,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         if (o.gruen != null) { var ende = S.start + dauerMin(k) * 60000, anteil = sonne;
           o.txt = anteil >= 0.99 ? "Solarstrom" : anteil <= 0.01 ? "Strom aus Netz" : "Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now())); }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig um " + hhmm(S.ende) + " ✓"; }
-      else if (S.wartet) { o.wartet = S.wartet; var abM = /ab ca\. \d+ Uhr/i.exec(o.txt || ""); o.wartetAb = o.ok ? "jetzt" : abM ? abM[0].replace(/^ab/, "ab") : null; o.txt = "Startet bei Sonne · spätestens " + (new Date(S.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(S.wartet.spaet); }
+      else if (S.wartet) { o.wartet = S.wartet; var abM = /ab ca\. \d+ Uhr/i.exec(o.txt || ""); o.wartetAb = o.ok ? "jetzt" : abM ? abM[0].replace(/^ab/, "ab") : null; o.txt = (S.wartet.erinnern ? "Erinnert bei Sonne" : "Startet bei Sonne") + " · spätestens " + (new Date(S.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(S.wartet.spaet); }
       else if (S.an === false) o.txt = "Stecker ist aus";
       else if (S.offline) o.txt = "Stecker offline";
       else if (S.fehler) o.txt = "Shelly: " + String(S.fehler).slice(0, 40);
@@ -1882,9 +1882,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     // Henning 8.12.: bei Sonne einschalten (Stecker aus, Dashboard schaltet bei vollem Ring wieder ein)
     if (s.shelly && window.ShellyWarten && (!s.laeuft || Date.now() - s.hc.start < 15 * 60000)) { // gerade gestartet zählt noch
-      if (s.wartet) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz"><b>Startet automatisch, sobald genug Sonne da ist</b><br>' + // Henning 16.12.
-        (s.wartetAb ? "voraussichtlich " + esc(s.wartetAb) + " · " : "") + "spätestens " + (new Date(s.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(s.wartet.spaet) + ' Uhr</div><div class="sg-ks"><span class="sg-knopf" data-sh="an:' + G.k + '">Jetzt einschalten</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
-      else if (!s.fertig && s.hc && s.hc.an !== false && (!s.ok || s.laeuft)) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz">Programm an der Maschine starten, dann tippen: Stecker geht aus und bei genug Strom wieder an, spätestens 15 Uhr.</div><div class="sg-ks"><span class="sg-knopf" data-sh="warten:' + G.k + '">Bei Sonne starten</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
+      var ER = window.ShellyNurErinnern && window.ShellyNurErinnern(G.k); // Henning 16.12.: Trockner nur erinnern
+      if (s.wartet) h += '<div class="sg-prog"><div class="sg-pn">' + (ER ? "Bei Sonne erinnern" : "Bei Sonne starten") + '</div><div class="sg-pz"><b>' + (ER ? "Popup „" + G.n + " jetzt starten“ kommt, sobald genug Sonne da ist" : "Startet automatisch, sobald genug Sonne da ist") + '</b><br>' + // Henning 16.12.
+        (s.wartetAb ? "voraussichtlich " + esc(s.wartetAb) + " · " : "") + "spätestens " + (new Date(s.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(s.wartet.spaet) + ' Uhr</div><div class="sg-ks"><span class="sg-knopf" data-sh="an:' + G.k + '">' + (ER ? "Erinnerung löschen" : "Jetzt einschalten") + '</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
+      else if (ER && !s.fertig && !s.laeuft && s.hc && !s.ok) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne erinnern</div><div class="sg-pz">Der Stecker bleibt an. Sobald genug Sonne da ist, kommt ein Popup „' + G.n + ' jetzt starten“, spätestens um 15 Uhr.</div><div class="sg-ks"><span class="sg-knopf" data-sh="warten:' + G.k + '">Bei Sonne erinnern</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
+      else if (!ER && !s.fertig && s.hc && s.hc.an !== false && (!s.ok || s.laeuft)) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz">Programm an der Maschine starten, dann tippen: Stecker geht aus und bei genug Strom wieder an, spätestens 15 Uhr.</div><div class="sg-ks"><span class="sg-knopf" data-sh="warten:' + G.k + '">Bei Sonne starten</span></div><div class="sg-pz" id="sg-sh-meld"></div></div>';
     }
     if (s.shelly && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Shelly-Stecker)</div><div class="sg-pz"><b>' + esc(s.txt) + "</b>" + (s.laeuft && s.hc.watt != null ? " · jetzt " + watt(s.hc.watt) : "") + (s.hc.kwh != null ? " · bisher " + kwhT(s.hc.kwh) : "") + "</div></div>";
     else if (s.hc && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Home Connect)</div><div class="sg-pz"><b>' + esc(s.hc.programm || "Programm") + "</b> · " + esc(s.txt) + (s.hc.prozent != null && s.laeuft ? " · " + s.hc.prozent + " %" : "") + (s.hc.tuer ? " · Tür offen" : "") + "</div></div>";
@@ -2058,7 +2060,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
               var m2 = document.getElementById("sg-sh-meld");
               if (!ok) { if (m2) m2.textContent = "Hat nicht geklappt: " + (f || "Fehler"); return; }
               // Henning 16.12.: klare Bestätigung, dann Karte zu
-              if (m2) { m2.textContent = teil[0] === "warten" ? "✓ Startet bei Sonne" : "✓ Eingeschaltet"; m2.style.color = "#30d158"; m2.style.fontSize = "20px"; m2.style.fontWeight = "600"; }
+              if (m2) { m2.textContent = shMeld(teil); m2.style.color = "#30d158"; m2.style.fontSize = "20px"; m2.style.fontWeight = "600"; }
               setTimeout(function () { GERAET_OFFEN = -1; detail(); }, 2500);
             });
             return;
@@ -2115,13 +2117,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     for (var i = 0; i < GERAETE.length; i++) if (GERAETE[i].k === k) { WUNSCH = { t: Date.now(), i: i }; GERAET_OFFEN = i; if (/\bfokus-solar\b/.test(document.body.className)) detail(); }
   };
   // Henning 16.12.: auf dem Sperrbildschirm die Infokarte als Popup darüber zeigen (nicht zu Solar wechseln)
+  function shMeld(teil) { var er = window.ShellyNurErinnern && window.ShellyNurErinnern(teil[1]); return teil[0] === "warten" ? (er ? "✓ Erinnert bei Sonne" : "✓ Startet bei Sonne") : (er ? "✓ Erinnerung gelöscht" : "✓ Eingeschaltet"); }
   var POP = null;
   function popZu() { if (POP && POP.parentNode) POP.parentNode.removeChild(POP); POP = null; }
+  function standOhneFrisch(d) { var d2 = {}; for (var q in d) d2[q] = d[q]; d2.zeit = Date.now(); d2.pv = 0; d2.soc = null; return geraeteStand(d2); }
+  // Mina 23.12.: Schätzung nur aus der Sonnenprognose (ohne Akku), für „Bei Sonne starten“ der Spülmaschine am Abend
+  window.SolarGeraeteSchaetzung = function () { var d = laden(); if (!d) return null; var st = geraeteStand(d) || standOhneFrisch(d); return st ? { st: st, ring: ring } : null; };
   function popZeichnen(k) {
     var d = laden(), st = d && geraeteStand(d), s = null;
     // Mina 23.12.: abends sind die Solardaten älter als 90 Min → Popup kam nicht (es öffnete die Solar-Seite).
     // Dann ohne aktuelle Akku- und Sonnenwerte rechnen (wie die leeren Ringe), damit das Popup trotzdem kommt.
-    if (d && !st) { var d2 = {}; for (var q in d) d2[q] = d[q]; d2.zeit = Date.now(); d2.pv = 0; d2.soc = null; st = geraeteStand(d2); }
+    if (d && !st) st = standOhneFrisch(d);
     if (st) for (var i = 0; i < st.length; i++) if (st[i].g.k === k) s = st[i];
     if (!s) { popZu(); return false; }
     POP.innerHTML = geraetInfo(s);
@@ -2132,7 +2138,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       POP = document.createElement("div"); POP.id = "sg-pop";
       POP.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000";
       document.body.appendChild(POP);
-      POP.addEventListener("touchstart", function (e) { e.stopPropagation(); }, false);
+      // Mina 23.12.: kein stopPropagation bei touchstart mehr – sonst erkennt vollbild.js den Scrollbereich nicht und blockt das Scrollen
       POP.addEventListener("click", function (e) {
         e.preventDefault(); e.stopPropagation(); // Sperrbildschirm bleibt
         var t = e.target;
@@ -2144,7 +2150,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
             (teil[0] === "warten" ? window.ShellyWarten : window.ShellyEinschalten)(teil[1], function (ok, f) {
               var m2 = document.getElementById("sg-sh-meld");
               if (!ok) { if (m2) m2.textContent = "Hat nicht geklappt: " + (f || "Fehler"); return; }
-              if (m2) { m2.textContent = teil[0] === "warten" ? "✓ Startet bei Sonne" : "✓ Eingeschaltet"; m2.style.color = "#30d158"; m2.style.fontSize = "20px"; m2.style.fontWeight = "600"; }
+              if (m2) { m2.textContent = shMeld(teil); m2.style.color = "#30d158"; m2.style.fontSize = "20px"; m2.style.fontWeight = "600"; }
               setTimeout(popZu, 2500);
             });
             return;
@@ -2599,7 +2605,13 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
     return d.getTime();
   }
+  // Henning 16.12.: der Trockner läuft nach Strom weg/wieder da NICHT weiter → Stecker bleibt an, bei Sonne kommt ein Popup
+  var NUR_ERINNERN = { trock: 1 };
+  window.ShellyNurErinnern = function (k) { return !!NUR_ERINNERN[k]; };
+  window.ShellyErinnerung = function (k) { var w = (lies(WARTE) || {})[k]; return w && w.popup && Date.now() - w.an < 3 * 36e5 ? w : null; };
+  window.ShellyErinnerungWeg = function (k) { var w = lies(WARTE) || {}; if (w[k] && w[k].erinnern) { delete w[k]; schreib(WARTE, w); } };
   window.ShellyWarten = function (k, fertig) {
+    if (NUR_ERINNERN[k]) { var w0 = lies(WARTE) || {}; w0[k] = { seit: Date.now(), spaet: spaetZeit(), erinnern: 1 }; schreib(WARTE, w0); if (fertig) fertig(true); return; }
     schalten(k, false, function (ok, f) {
       if (ok) {
         var w = lies(WARTE) || {}; w[k] = { seit: Date.now(), spaet: spaetZeit() }; schreib(WARTE, w);
@@ -2609,6 +2621,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     });
   };
   window.ShellyEinschalten = function (k, fertig) { // „Jetzt einschalten“ und „Abbrechen“
+    var w1 = (lies(WARTE) || {})[k]; if (w1 && w1.erinnern) { window.ShellyErinnerungWeg(k); if (fertig) fertig(true); return; } // „Erinnerung löschen“
     schalten(k, true, function (ok, f) {
       if (ok) { var w = lies(WARTE) || {}; delete w[k]; schreib(WARTE, w); }
       if (fertig) fertig(ok, f); setTimeout(abfragen, 3000);
@@ -2625,6 +2638,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         try { sg = sg || (window.SolarGeraete ? window.SolarGeraete() : null); } catch (e) {}
         for (var i = 0; sg && i < sg.st.length; i++) if (sg.st[i].g.k === k && sg.st[i].ok) { ok = true; grund = "sonne"; }
       }
+      if (ok && w[k].erinnern) { w[k] = { an: Date.now(), grund: grund, erinnern: 1, popup: 1 }; schreib(WARTE, w); continue; } // nur Popup, nichts schalten
       if (ok) {
         pruefeLaeuft = true;
         (function (k2, g) { schalten(k2, true, function (erfolg) {
@@ -5592,7 +5606,7 @@ window.MIT_ANGEBOTE = true;
    3) Solarbank voll (Akku 100 %): einmal am Tag.
    2) Genug Sonne für ein Gerät (window.SolarGeraete, ok = genug Akku/Sonne): je Gerät einmal am Tag.
    4) Geburtstag heute (Kalender, window.Kalender.geburtstage): einmal am Tag, steht vorne.
-   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =spuelerinnerung, =sonne, =akku, =geburtstag, =angebote, =wasch, =trock oder =fern */
+   Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =spuelerinnerung, =sonne, =akku, =geburtstag, =angebote, =wasch, =trock, =erinnern oder =fern */
 (function () {
   var KEY = "popups_v1", TEST = (location.search.match(/[?&]popup=(\w+)/) || [])[1];
   var el = null, offen = null, ERINNERN = 60 * 60000; // Spülmaschine: Erinnerung nach 60 Min
@@ -5651,10 +5665,25 @@ window.MIT_ANGEBOTE = true;
     }
     return null;
   }
+  // Henning 16.12.: Trockner „Bei Sonne erinnern“ (shelly.js) → bei genug Sonne bzw. spätestens 15 Uhr Popup
+  function erinnerPopup(m) {
+    var ks = ["trock"];
+    for (var i = 0; i < ks.length; i++) {
+      var k = ks[i], E = window.ShellyErinnerung ? window.ShellyErinnerung(k) : null, S = window.Shelly ? window.Shelly(k) : null;
+      if (TEST === "erinnern") E = { an: Date.now(), grund: "sonne" };
+      if (!E) continue;
+      if (S && S.laeuft && TEST !== "erinnern") { window.ShellyErinnerungWeg(k); continue; } // gestartet → erledigt
+      var sonne = E.grund === "sonne";
+      return { id: "erinnern", k: k, icon: k, farbe: sonne ? "#30d158" : "#ffd60a", titel: "Trockner", haupt: sonne ? "Jetzt genug Solarstrom – Trockner starten" : "Trockner jetzt starten",
+        zusatz: sonne ? "Akku und Sonne reichen jetzt" : "Heute reicht die Sonne nicht mehr ganz" };
+    }
+    return null;
+  }
   /* Henning 7.12.: Fernstart gedrückt (Spülmaschine bereit, Tür zu) → Popup mit Knopf „Bei Sonne starten“.
      Startzeit aus dem Geräte-Ring (Akku + Sonnenprognose). Erst nach Antippen wird gestartet (Mina-Wahl: mit Knopf). */
   function startZiel() {
     var sg = window.SolarGeraete ? window.SolarGeraete(true) : null, s = null, i;
+    if (sg && sg.alt && window.SolarGeraeteSchaetzung) sg = window.SolarGeraeteSchaetzung() || sg; // Mina 23.12.: abends ohne frische Solardaten trotzdem „Bei Sonne starten“
     for (i = 0; sg && sg.st && i < sg.st.length; i++) if (sg.st[i].g.k === "spuel") s = sg.st[i];
     if (TEST === "fern") s = { ok: false, txt: "Morgen ab ca. 11 Uhr" };
     if (!s || !s.txt || s.leer || s.hcFehler) return undefined; // keine frischen Solardaten
@@ -5764,6 +5793,7 @@ window.MIT_ANGEBOTE = true;
     if (offen && offen.id === "fern") { m.fernWeg = true; m.fernWegZeit = Date.now(); }
     if (offen && offen.id === "waesche") { m.waescheWeg = m.waescheWeg || {}; m.waescheWeg[offen.k] = offen.ende; }
     if (offen && offen.id === "geb") m.gebTag = tag();
+    if (offen && offen.id === "erinnern" && window.ShellyErinnerungWeg) window.ShellyErinnerungWeg(offen.k);
     if (offen && offen.id === "ang") m.angGesehen = offen.alle;
     if (offen && offen.id === "sonne") { if (m.sonneTag !== tag()) { m.sonneTag = tag(); m.sonneWeg = []; } m.sonneWeg = (m.sonneWeg || []).concat(offen.ks); }
     schreib(m);
@@ -5772,7 +5802,7 @@ window.MIT_ANGEBOTE = true;
     setTimeout(pruefen, 400);
   }
   function pruefen() {
-    var m = lies(), p = gebPopup(m) || spuelPopup(m) || fernPopup(m) || waeschePopup(m) || (MIT_SONNE_POPUP || TEST === "sonne" ? sonnePopup(m) : null) || akkuPopup(m) || angPopup(m);
+    var m = lies(), p = gebPopup(m) || spuelPopup(m) || fernPopup(m) || erinnerPopup(m) || waeschePopup(m) || (MIT_SONNE_POPUP || TEST === "sonne" ? sonnePopup(m) : null) || akkuPopup(m) || angPopup(m);
     if (!el) {
       el = document.createElement("div"); el.id = "popup";
       el.addEventListener("touchend", zu, false); el.addEventListener("click", zu, false);
