@@ -800,7 +800,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (html) html += "</div>";
     if (!html) html = '<div class="kal-leer">Keine Termine in den nächsten Tagen</div>';
     if (rest) html += '<div class="kal-mehr">+ ' + rest + " weitere" + (fokus ? "" : " · antippen") + "</div>";
-    el.innerHTML = window.Starship ? window.Starship.mitIcon(html) : html;
+    el.innerHTML = html;
     // Henning 8.12.: Stand des letzten Abrufs in der Überschrift (wie Schul-Kachel)
     var titel = el.parentNode && el.parentNode.querySelector(".kal-titel");
     if (titel && d.zeit) {
@@ -3516,7 +3516,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       n++;
     }
     var kopf = (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>";
-    function html() { var h = ""; for (var k = 0; k < z.length; k++) h += z[k].h; if (window.Starship) h = window.Starship.mitIcon(h); return h || '<span class="sp-gr">' + (d ? "Keine Termine in den nächsten Tagen" : "Noch keine Termine geladen") + "</span>"; }
+    function html() { var h = ""; for (var k = 0; k < z.length; k++) h += z[k].h; return h || '<span class="sp-gr">' + (d ? "Keine Termine in den nächsten Tagen" : "Noch keine Termine geladen") + "</span>"; }
     setze("sp-termine", kopf + html() + "</p>");
     // keine halb abgeschnittene letzte Zeile – so lange Zeilen weglassen, bis alles passt (Tagesüberschrift nie allein)
     var p = $("sp-termine").querySelector("p");
@@ -5640,7 +5640,7 @@ window.MIT_ANGEBOTE = true;
   function termine() { // im Format von kalender_v1
     var L = starts(), raus = [];
     for (var i = 0; i < L.length; i++) raus.push({ start: L[i].start, ende: L[i].ganz ? mitternacht(L[i].start, 1) : L[i].start + STD / 6, ganz: L[i].ganz,
-      kal: "Starship", titel: "\ud83d\ude80 Starship-Start" + (L[i].flug ? " (Flug " + L[i].flug + ")" : "") });
+      kal: "Starship", titel: "Starship-Start" + (L[i].flug ? " (Flug " + L[i].flug + ")" : "") });
     return raus;
   }
   function abstand(d) {
@@ -5741,10 +5741,7 @@ window.MIT_ANGEBOTE = true;
     for (i = 0; i < P.length; i++) { k = 10 + 34 * lampe; g = x.createRadialGradient(P[i][0], P[i][1], 0, P[i][0], P[i][1], k); g.addColorStop(0, "rgba(255,250,232," + (0.55 + 0.45 * lampe) + ")"); g.addColorStop(0.2, "rgba(255,240,205," + 0.6 * lampe + ")"); g.addColorStop(1, "rgba(255,236,196,0)"); x.fillStyle = g; x.fillRect(P[i][0] - k, P[i][1] - k, 2 * k, 2 * k); }
     x.restore();
   }
-  // kleines Icon für die Terminzeile: Booster mit Starship (wie im Popup, popups.js)
-  var ICON = '<svg viewBox="14 0 20 48" style="width:.52em;height:1.25em;vertical-align:-.28em;margin:0 .38em 0 .1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M20 21V10c0-4 2-7 4-9 2 2 4 5 4 9v11z" fill="currentColor"/><path d="M20 16l-2 2v3h2M28 16l2 2v3h-2M20 25v21h8V25zM17 28h3M28 28h3"/></svg>';
-  function mitIcon(html) { return html.replace(/\ud83d\ude80 (?=Starship)/g, ICON); }
-  window.Starship = { heute: heute, termine: termine, malen: malen, mitIcon: mitIcon };
+  window.Starship = { heute: heute, termine: termine, malen: malen };
   if (window.Kalender) window.Kalender.zeichnen();
   setTimeout(holen, 5000);
   setInterval(holen, 60000);
