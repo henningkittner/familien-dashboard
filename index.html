@@ -3415,8 +3415,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         if (/^(heute|morgen)$/.test(wann)) { nach.push('<span class="sp-rot sp-sa">● ' + (wann === "heute" ? "Heute " : "Morgen ") + esc(titel) + "</span>"); rot++; }
         else nach.push('<span class="sp-gr sp-sa">' + esc(txt(sa.querySelector(".vp-sa-dat"))) + " " + esc(titel) + "</span>");
       }
-      kd.push({ kopf: '<div class="sp-k">' + esc(name) + (kl ? "<small>" + esc(kl) + "</small>" : "") + "</div>" + (k.querySelector(".xm-ferien") && window.Weihnachten ? window.Weihnachten.block(i) : ""), vor: vor, aen: aen, nach: nach });
+      kd.push({ kopf: '<div class="sp-k">' + esc(name) + (kl ? "<small>" + esc(kl) + "</small>" : "") + "</div>", vor: vor, aen: aen, nach: nach });
     }
+    var ferien = "", eng = /\bsp-mitbanner\b/.test(document.body.className); // Henning 23.12.: ein Weihnachtsbaum mittig, kleiner bei wenig Platz
+    for (i = 0; i < kd.length; i++) if (kd[i].aen.length) eng = true;
+    if (kd.length && window.Weihnachten && window.Weihnachten.an()) ferien = window.Weihnachten.block(eng);
     function bauen(grenze) {
       var h = "";
       for (var x = 0; x < kd.length; x++) {
@@ -3424,7 +3427,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         if (e.aen.length > grenze) zz.push('<span class="sp-gr">+ ' + (e.aen.length - grenze) + " weitere</span>");
         h += "<div>" + e.kopf + "<p>" + zz.concat(e.nach).join("<br>") + "</p></div>";
       }
-      return (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + '<h3>Schule' + stand() + '</h3><div class="sp-zw">' + (h || '<div><p class="sp-gr">Noch kein Vertretungsplan geladen</p></div>') + "</div>";
+      return (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + '<h3>Schule' + stand() + '</h3>' + ferien + '<div class="sp-zw">' + (h || '<div><p class="sp-gr">Noch kein Vertretungsplan geladen</p></div>') + "</div>";
     }
     var grenze = 0;
     for (i = 0; i < kd.length; i++) grenze = Math.max(grenze, kd[i].aen.length);
@@ -6322,16 +6325,17 @@ window.MIT_ANGEBOTE = true;
 <style>
   .xm-wirt { position: relative !important; z-index: 0; } /* eigener Stapel: Schnee liegt über dem Hintergrund, aber hinter der Schrift */
   .xm-schnee { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: -1; overflow: hidden; border-radius: 12px; pointer-events: none; }
-  .xm-ferien { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin: 8px 0 4px; }
-  .xm-baum { position: relative; width: 74px; height: 96px; margin-right: 14px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .xm-ferien { -webkit-order: -1; order: -1; width: 100%; -webkit-flex-shrink: 0; flex-shrink: 0; text-align: center; margin: 0 0 14px; }
+  .xm-baum { position: relative; width: 115px; height: 150px; margin: 0 auto 8px; }
   .xm-baum svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .xm-l { -webkit-transition: opacity 1.6s ease-in-out; transition: opacity 1.6s ease-in-out; will-change: opacity; }
-  .xm-text { font-size: 22px; font-weight: 300; color: #fff; line-height: 1.25; white-space: nowrap; }
+  .xm-text { font-size: 28px; font-weight: 300; color: #fff; line-height: 1.2; white-space: nowrap; }
   .xm-text small { display: block; font-size: 15px; font-weight: 400; color: #b9c4d6; margin-top: 3px; }
   body:not(.fokus-vp) #vertretung .xm-ferien { display: none; } /* nicht auf Home */
-  body.fokus-vp #vertretung .xm-baum { width: 108px; height: 140px; margin-right: 20px; }
-  body.fokus-vp #vertretung .xm-text { font-size: 28px; }
-  #sp-schule .xm-baum { width: 62px; height: 81px; margin-right: 8px; } #sp-schule .xm-text { font-size: 18px; } #sp-schule .xm-text small { font-size: 13px; }
+  body.fokus-vp #vertretung .xm-ferien { margin-top: -34px; }
+  #sp-schule .xm-ferien { order: 0; -webkit-order: 0; margin: -18px 0 10px; }
+  #sp-schule .xm-baum { width: 104px; height: 135px; margin-bottom: 4px; } #sp-schule .xm-text { font-size: 25px; }
+  #sp-schule .xm-eng .xm-baum { width: 62px; height: 80px; } #sp-schule .xm-eng .xm-text { font-size: 20px; } #sp-schule .xm-eng .xm-text small { font-size: 13px; margin-top: 0; }
 </style><script>
 /* Weihnachtsferien (Henning 23.12.2026): bei Anna und Felix ein Weihnachtsbaum mit „Weihnachtsferien“, dahinter Schneetreiben.
    Detailseite Vertretung und Sperrbildschirm. Läuft von selbst aus: letzter Tag = vorletzter Ferientag.
@@ -6347,14 +6351,14 @@ window.MIT_ANGEBOTE = true;
 
   /* ---------- Baum ---------- */
   var KUGELN = [[50, 38], [39, 50], [60, 55], [33, 72], [50, 68], [68, 76], [24, 97], [42, 92], [60, 99], [77, 97]];
-  var FARBEN = [["#ff5a5f", "#ffd76a", "#c99bff"], ["#ff5a5f", "#ffd76a", "#6cc0ff"]]; // Anna / Felix
+  var FARBEN = ["#ff5a5f", "#ffd76a", "#6cc0ff"];
   function lichter(rest) { // Lichterkette in zwei Gruppen, die abwechselnd leuchten
     var P = [[44, 43], [56, 46], [45, 59], [66, 64], [38, 62], [58, 74], [40, 82], [30, 86], [70, 88], [50, 103], [33, 104], [70, 105]], h = "";
     for (var i = rest; i < P.length; i += 2) h += '<circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="4.2" fill="#ffe9a8" opacity=".3"/><circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="1.7" fill="#fff6d8"/>';
     return '<svg class="xm-l xm-l' + rest + '" viewBox="0 0 100 130">' + h + "</svg>";
   }
-  function baum(nr) {
-    var f = FARBEN[nr % 2], h = "", i;
+  function baum() {
+    var f = FARBEN, h = "", i;
     for (i = 0; i < KUGELN.length; i++) h += '<circle cx="' + KUGELN[i][0] + '" cy="' + KUGELN[i][1] + '" r="3.7" fill="' + f[i % 3] + '"/><circle cx="' + (KUGELN[i][0] - 1.2) + '" cy="' + (KUGELN[i][1] - 1.3) + '" r="1" fill="#fff" opacity=".75"/>';
     return '<div class="xm-baum"><svg viewBox="0 0 100 130">' +
       '<ellipse cx="50" cy="123" rx="40" ry="5" fill="#e8f1fb" opacity=".9"/>' +
@@ -6365,8 +6369,8 @@ window.MIT_ANGEBOTE = true;
       '<path d="M31 55 Q40 60 50 58 Q60 60 69 55 M22 80 Q36 86 50 84 Q64 86 78 80 M12 106 Q31 113 50 111 Q69 113 88 106" fill="none" stroke="#f3f8ff" stroke-width="3" stroke-linecap="round"/>' + h +
       '<path d="M50 4 L53.4 12.3 L62.4 13 L55.5 18.8 L57.7 27.5 L50 22.7 L42.3 27.5 L44.5 18.8 L37.6 13 L46.6 12.3 Z" fill="#ffd34d"/></svg>' + lichter(0) + lichter(1) + "</div>";
   }
-  function block(nr) {
-    return '<div class="xm-ferien">' + baum(nr) + '<div class="xm-text">Weihnachtsferien<small>' + ZEILE + "</small></div></div>";
+  function block(eng) {
+    return '<div class="xm-ferien' + (eng ? " xm-eng" : "") + '">' + baum() + '<div class="xm-text">Weihnachtsferien<small>' + ZEILE + "</small></div></div>";
   }
 
   /* ---------- Schnee: je Tiefe eine einmal gemalte Ebene, die sich nach P Pixeln wiederholt und nur verschoben wird ---------- */
@@ -6416,7 +6420,7 @@ window.MIT_ANGEBOTE = true;
     if (r && r.style.display === "block") return s ? [s] : [];
     var v = document.getElementById("vertretung");
     if (!v || !v.offsetHeight) return [];
-    return /\bfokus-vp\b/.test(document.body.className) ? [].slice.call(v.querySelectorAll(".vp-kind")) : []; // nicht auf Home (Henning 23.12.: Home entfällt)
+    return /\bfokus-vp\b/.test(document.body.className) ? [v.parentNode] : []; // ganzer Bereich, auch hinter dem Baum; nicht auf Home (Henning 23.12.: Home entfällt)
   }
   function tick() {
     var l = an() && !document.hidden ? wirte() : [], alt = document.querySelectorAll(".xm-schnee"), jetzt = Date.now(), i, j;
@@ -6783,7 +6787,6 @@ window.MIT_ANGEBOTE = true;
     for (var i = 0; i < d.kinder.length; i++) {
       var k = d.kinder[i], gezeigt = 0, zeilen = 0;
       html += '<div class="vp-kind"><div class="vp-kopf"><span class="vp-avatar vp-avatar' + (i % 2) + '">' + esc(k.name.charAt(0)) + "</span>" + esc(k.name.split(" ")[0]) + (k.klasse ? "<small>Klasse " + esc(k.klasse) + "</small>" : "") + "</div>";
-      if (ferien) html += window.Weihnachten.block(i); // Henning 23.12.: Weihnachtsbaum (weihnachten.js)
       for (var j = 0; j < k.tage.length && gezeigt < TAGE_ANZEIGEN; j++) {
         var t = k.tage[j];
         if (t.datum < heute || (t.datum === heute && abMittag)) continue; // Mina 30.11.: ab 12:00 nur noch die nächsten Tage
@@ -6804,6 +6807,7 @@ window.MIT_ANGEBOTE = true;
       for (; zeilen < ZEILEN; zeilen++) html += '<div class="vp-zeile vp-leer-zeile"><div class="vp-std">&nbsp;</div><div class="vp-was">&nbsp;</div></div>';
       html += spHtml + "</div>";
     }
+    if (ferien) html += window.Weihnachten.block(); // Henning 23.12.: ein Weihnachtsbaum mittig über beiden Kindern (weihnachten.js, per CSS order nach oben)
     var alter = Math.round((new Date().getTime() - d.aktualisiert) / 60000);
     var zeit = new Date(d.aktualisiert);
     var hhmm = (zeit.getHours() < 10 ? "0" : "") + zeit.getHours() + ":" + (zeit.getMinutes() < 10 ? "0" : "") + zeit.getMinutes();
