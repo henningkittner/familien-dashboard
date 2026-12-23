@@ -6341,8 +6341,9 @@ window.MIT_ANGEBOTE = true;
   .xm-baum { position: relative; width: 115px; height: 150px; margin: 0 auto 8px; }
   .xm-baum svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .xm-fall, .xm-fall.xm-wirt { position: absolute !important; left: -16%; right: -16%; top: 45%; bottom: 7%; } .xm-fall .xm-schnee { border-radius: 0; }
+  .xm-g { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; opacity: 0; z-index: 2; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.9'/%3E%3Cstop offset='.35' stop-color='%23ffdf9a' stop-opacity='.4'/%3E%3Cstop offset='1' stop-color='%23ffdf9a' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle r='8' fill='url(%23g)'/%3E%3Cpath d='M0-12L1.2-1.2 12 0 1.2 1.2 0 12-1.2 1.2-12 0-1.2-1.2Z' fill='%23fffdf4'/%3E%3C/svg%3E") center / 100% 100% no-repeat; will-change: transform, opacity; } #sp-schule .xm-eng .xm-g { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; }
   .xm-bild { position: relative; z-index: 1; width: 100%; height: 100%; background-size: 100% 100%; }
-  .xm-l { -webkit-transition: opacity 1.6s ease-in-out; transition: opacity 1.6s ease-in-out; will-change: opacity; }
+  .xm-l { z-index: 1; -webkit-transition: opacity 1.6s ease-in-out; transition: opacity 1.6s ease-in-out; will-change: opacity; }
   .xm-text { font-size: 28px; font-weight: 300; color: #fff; line-height: 1.2; white-space: nowrap; }
   .xm-text small { display: block; font-size: 15px; font-weight: 400; color: #b9c4d6; margin-top: 3px; }
   body:not(.fokus-vp) #vertretung .xm-ferien { display: none; } /* nicht auf Home */
@@ -6381,6 +6382,7 @@ window.MIT_ANGEBOTE = true;
   function an() { return !!aktiv(); }
 
   /* ---------- Motive: einmal auf eine Leinwand gemalt (100 × 130 Einheiten), danach nur noch ein festes Bild ---------- */
+  var LAMPEN = []; // Lichter am Weihnachtsbaum (dort glitzert es)
   var x, saat; // Leinwand-Kontext, Startwert der Zufallszahlen (damit jedes Bild immer gleich aussieht)
   function zf(a, b) { saat = (saat * 16807) % 2147483647; return a + (b - a) * saat / 2147483647; }
   function aus(l) { return l[Math.floor(zf(0, l.length - 0.001))]; }
@@ -6421,7 +6423,7 @@ window.MIT_ANGEBOTE = true;
       }
       var K = [[43, 40], [58, 51], [36, 63], [52, 70], [68, 78], [28, 87], [45, 92], [61, 99], [77, 104], [24, 107]], F = [["#ff9a8a", "#a81e28", "#5a0c14"], ["#fff0c2", "#c9973a", "#6b4711"]];
       for (i = 0; i < K.length; i++) oval(K[i][0], K[i][1], 2.7, 2.7, (function (f) { var g = x.createRadialGradient(-0.35, -0.4, 0, 0, 0, 1); g.addColorStop(0, f[0]); g.addColorStop(0.45, f[1]); g.addColorStop(1, f[2]); return g; })(F[i % 2]));
-      for (y = 30; y < 110; y += 5.2) { var w = (y - 13) * 0.36; for (i = 0; i < 1 + w / 11; i++) { var lx = 50 + zf(-w, w), ly = y + zf(-2, 2); schein(lx, ly, 4, "255,208,120", 0.55); oval(lx, ly, 0.75, 0.75, "#fff3d0"); } }
+      for (y = 30; y < 110; y += 5.2) { var w = (y - 13) * 0.36; for (i = 0; i < 1 + w / 11; i++) { var lx = 50 + zf(-w, w), ly = y + zf(-2, 2); schein(lx, ly, 4, "255,208,120", 0.55); oval(lx, ly, 0.75, 0.75, "#fff3d0"); LAMPEN.push([Math.round(lx * 10) / 10, Math.round(ly * 10) / 10]); } }
       schein(50, 13, 13, "255,214,130", 0.7);
       x.fillStyle = "#ffe9b5"; x.beginPath(); for (i = 0; i < 16; i++) { var r = i % 2 ? 1.3 : i % 4 ? 4 : 8.5; x.lineTo(50 + Math.sin(i * Math.PI / 8) * r, 13 - Math.cos(i * Math.PI / 8) * r); } x.fill();
     },
@@ -6531,13 +6533,14 @@ window.MIT_ANGEBOTE = true;
   }
   // Funkelnde Punkte in zwei Gruppen, die abwechselnd leuchten
   var LICHT = {
-    weihnachten: [[46, 33], [55, 41], [42, 52], [61, 60], [34, 72], [56, 80], [71, 88], [38, 98], [20, 100], [66, 106], [50, 13], [50, 13]],
+    weihnachten: LAMPEN,
     fasching: [[20, 74], [50, 80], [80, 74], [30, 106], [70, 106], [50, 6]], sommer: [[38, 78], [34, 86], [42, 92], [37, 99]], ostern: [], pfingsten: [], herbst: []
   };
   function lichter(art, rest) {
     var P = LICHT[art], h = "";
-    for (var i = rest; i < P.length; i += 2) h += '<circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="3.6" fill="#ffdf9e" opacity=".28"/><circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="1.1" fill="#fff6d8"/>';
-    return h ? '<svg class="xm-l xm-l' + rest + '" viewBox="0 0 100 130">' + h + "</svg>" : "";
+    for (var i = rest; i < P.length; i += 2) h += '<circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="' + (art === "weihnachten" ? 2.2 : 3.6) + '" fill="#ffdf9e" opacity="' + (art === "weihnachten" ? 0.16 : 0.28) + '"/><circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="1.1" fill="#fff6d8"/>';
+    var g = art === "weihnachten" && rest ? 9 : 0; // Glitzersterne
+    return h ? '<svg class="xm-l xm-l' + rest + '" viewBox="0 0 100 130">' + h + "</svg>" + new Array(g + 1).join('<i class="xm-g"></i>') : "";
   }
   function block(eng) {
     var f = aktiv(); if (!f) return "";
@@ -6632,7 +6635,22 @@ window.MIT_ANGEBOTE = true;
     var a = document.querySelectorAll(".xm-l");
     for (var i = 0; i < a.length; i++) a[i].style.opacity = /xm-l0/.test(a[i].getAttribute("class")) === hell ? 1 : 0.15;
   }
-  setInterval(tick, 500); setInterval(funkeln, 2000);
+  // Henning 23.12.: Lichter am Weihnachtsbaum glitzern – kleine Sterne blitzen an zufälligen Lichtern kurz auf
+  function glitzern() {
+    if (document.hidden || !LAMPEN.length) return;
+    var g = document.querySelectorAll(".xm-g"), jetzt = Date.now(), r = document.getElementById("ruhe"), sperr = r && r.style.display === "block";
+    for (var i = 0; i < g.length; i++) {
+      var e = g[i], s = e.style;
+      if (sperr !== !!(r && r.contains(e))) continue; // nur die sichtbare Ansicht
+      if (e._an) { if (jetzt - e._an > 260) { s.webkitTransition = s.transition = "opacity .5s ease-in, -webkit-transform .5s ease-in, transform .5s ease-in"; s.opacity = 0; s.webkitTransform = s.transform = "rotate(35deg) scale(.3)"; e._an = 0; e._ab = jetzt + 550 + Math.random() * 1300; } continue; }
+      if (jetzt < (e._ab || 0)) continue;
+      var p = LAMPEN[Math.floor(Math.random() * LAMPEN.length)];
+      s.webkitTransition = s.transition = "none"; s.left = p[0] + "%"; s.top = p[1] / 1.3 + "%"; s.webkitTransform = s.transform = "rotate(-10deg) scale(.2)";
+      e.getBoundingClientRect();
+      s.webkitTransition = s.transition = "opacity .2s ease-out, -webkit-transform .25s ease-out, transform .25s ease-out"; s.opacity = 1; s.webkitTransform = s.transform = "rotate(10deg) scale(" + (0.55 + Math.random() * 0.6).toFixed(2) + ")"; e._an = jetzt;
+    }
+  }
+  setInterval(glitzern, 140); setInterval(tick, 500); setInterval(funkeln, 2000);
   window.Ferien = { an: an, block: block };
 })();
 
