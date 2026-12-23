@@ -3418,9 +3418,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       }
       kd.push({ kopf: '<div class="sp-k">' + esc(name) + (kl ? "<small>" + esc(kl) + "</small>" : "") + "</div>", vor: vor, aen: aen, nach: nach });
     }
-    var ferien = "", eng = /\bsp-mitbanner\b/.test(document.body.className); // Henning 23.12.: ein Weihnachtsbaum mittig, kleiner bei wenig Platz
+    var ferien = "", eng = /\bsp-mitbanner\b/.test(document.body.className); // Henning 23.12.: Ferienmotiv mittig, kleiner bei wenig Platz
     for (i = 0; i < kd.length; i++) if (kd[i].aen.length) eng = true;
-    if (kd.length && window.Weihnachten && window.Weihnachten.an()) ferien = window.Weihnachten.block(eng);
+    if (kd.length && window.Ferien && window.Ferien.an()) ferien = window.Ferien.block(eng);
     function bauen(grenze) {
       var h = "";
       for (var x = 0; x < kd.length; x++) {
@@ -3552,7 +3552,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     info.bus = best ? best.linie + " in " + Math.max(0, Math.round(((best.echt || best.plan) - jetzt) / 60000)) + " Min" : "keine Abfahrten";
     var n = 0, kinder = document.querySelectorAll("#vertretung .vp-kind");
     for (i = 0; i < kinder.length; i++) { var tg = kinder[i].querySelector(".vp-tag"); if (tg) n += tg.querySelectorAll(".vp-zeile:not(.vp-leer-zeile)").length; }
-    info.schule = n ? n + (n === 1 ? " Änderung" : " Änderungen") : window.Weihnachten && window.Weihnachten.an() ? "Ferien" : "keine Änderungen";
+    info.schule = n ? n + (n === 1 ? " Änderung" : " Änderungen") : window.Ferien && window.Ferien.an() ? "Ferien" : "keine Änderungen";
     var kd = null; try { kd = JSON.parse(localStorage.getItem("kalender_v1")); } catch (e) {}
     var heute = tagBeginn(jetzt), k = 0;
     if (kd && kd.termine) for (i = 0; i < kd.termine.length; i++) { var te = kd.termine[i]; if (te.ende > jetzt && te.start < heute + 864e5) k++; }
@@ -6349,70 +6349,162 @@ window.MIT_ANGEBOTE = true;
   #sp-schule .xm-baum { width: 104px; height: 135px; margin-bottom: 4px; } #sp-schule .xm-text { font-size: 25px; }
   #sp-schule .xm-eng .xm-baum { width: 62px; height: 80px; } #sp-schule .xm-eng .xm-text { font-size: 20px; } #sp-schule .xm-eng .xm-text small { font-size: 13px; margin-top: 0; }
 </style><script>
-/* Weihnachtsferien (Henning 23.12.2026): bei Anna und Felix ein Weihnachtsbaum mit „Weihnachtsferien“, dahinter Schneetreiben.
-   Detailseite Vertretung und Sperrbildschirm. Läuft von selbst aus: letzter Tag = vorletzter Ferientag.
-   Bewegt wird nur transform/opacity (kein laufendes Neumalen, siehe Leistung iPad Air 2). Test: ?weihnachten=1 / =0. ES5. */
+/* Ferienmotive im Vertretungsplan (Henning 23.12.2026): in allen bayerischen Schulferien ein Motiv mittig in der Schul-Kachel
+   des Sperrbildschirms und auf der Detailseite Vertretung, dazu fallende oder steigende Teilchen im Hintergrund.
+   Beginn: letzter Schultag 13:00 Uhr. Ende: nach dem vorletzten Ferientag. Danach läuft alles von selbst aus.
+   Bewegt wird nur transform/opacity (kein laufendes Neumalen, siehe Leistung iPad Air 2).
+   Test: ?ferien=fasching, ostern, pfingsten, sommer, herbst, weihnachten oder 0 (aus). ES5. */
 (function () {
-  var VON = new Date(2026, 11, 23), BIS = new Date(2027, 0, 8); // BIS = ab hier aus; Ferien in Bayern 24.12.2026–08.01.2027
-  var ZEILE = "bis Freitag, 8. Januar";
-  function an() {
-    var m = /[?&]weihnachten=([01])/.exec(location.search);
-    if (m) return m[1] === "1";
-    var d = new Date(); return d >= VON && d < BIS;
+  // Motiv, letzter Schultag, letzter Ferientag (2027 laut muenchen.de/KMK, 2028 laut kalenderpedia.de; danach bitte ergänzen)
+  var FERIEN = [
+    ["weihnachten", "2026-12-23", "2027-01-08"], ["fasching", "2027-02-05", "2027-02-12"], ["ostern", "2027-03-19", "2027-04-02"],
+    ["pfingsten", "2027-05-14", "2027-05-28"], ["sommer", "2027-07-30", "2027-09-13"], ["herbst", "2027-10-29", "2027-11-05"],
+    ["weihnachten", "2027-12-23", "2028-01-07"], ["fasching", "2028-02-25", "2028-03-03"], ["ostern", "2028-04-07", "2028-04-21"],
+    ["pfingsten", "2028-06-02", "2028-06-16"], ["sommer", "2028-07-28", "2028-09-11"], ["herbst", "2028-10-27", "2028-11-03"],
+    ["weihnachten", "2028-12-22", "2029-01-05"]
+  ];
+  var NAMEN = { weihnachten: "Weihnachtsferien", fasching: "Faschingsferien", ostern: "Osterferien", pfingsten: "Pfingstferien", sommer: "Sommerferien", herbst: "Herbstferien" };
+  var WT = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+  var MO = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  function tag(s, plus, std) { var p = s.split("-"); return new Date(+p[0], p[1] - 1, +p[2] + (plus || 0), std || 0); }
+  function aktiv() { // laufende Ferien { art, letzter } oder null
+    var m = /[?&]ferien=(\w+)/.exec(location.search), d = new Date(), i, f;
+    if (m && !NAMEN[m[1]]) return null;
+    for (i = 0; i < FERIEN.length; i++) {
+      f = FERIEN[i];
+      if (m ? f[0] === m[1] && d < tag(f[2], 1) : d >= tag(f[1], 0, 13) && d < tag(f[2])) return { art: f[0], letzter: tag(f[2]) };
+    }
+    return null;
   }
+  function an() { return !!aktiv(); }
 
-  /* ---------- Baum ---------- */
-  var KUGELN = [[50, 38], [39, 50], [60, 55], [33, 72], [50, 68], [68, 76], [24, 97], [42, 92], [60, 99], [77, 97]];
-  var FARBEN = ["#ff5a5f", "#ffd76a", "#6cc0ff"];
-  function lichter(rest) { // Lichterkette in zwei Gruppen, die abwechselnd leuchten
-    var P = [[44, 43], [56, 46], [45, 59], [66, 64], [38, 62], [58, 74], [40, 82], [30, 86], [70, 88], [50, 103], [33, 104], [70, 105]], h = "";
-    for (var i = rest; i < P.length; i += 2) h += '<circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="4.2" fill="#ffe9a8" opacity=".3"/><circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="1.7" fill="#fff6d8"/>';
+  /* ---------- Motive (alle 100 × 130) ---------- */
+  function kreis(x, y, r, f, mehr) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + f + '"' + (mehr || "") + "/>"; }
+  function oval(x, y, rx, ry, f, dreh, mehr) { return '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="' + f + '"' + (dreh ? ' transform="rotate(' + dreh + " " + x + " " + y + ')"' : "") + (mehr || "") + "/>"; }
+  function pfad(d, f, mehr) { return '<path d="' + d + '" fill="' + f + '"' + (mehr || "") + "/>"; }
+  function strich(d, f, b) { return '<path d="' + d + '" fill="none" stroke="' + f + '" stroke-width="' + b + '" stroke-linecap="round"/>'; }
+  function boden(f) { return oval(50, 123, 40, 5, f, 0, ' opacity=".9"'); }
+  var MOTIV = {
+    weihnachten: function () {
+      var f = ["#ff5a5f", "#ffd76a", "#6cc0ff"], K = [[50, 38], [39, 50], [60, 55], [33, 72], [50, 68], [68, 76], [24, 97], [42, 92], [60, 99], [77, 97]], h = "", i;
+      for (i = 0; i < K.length; i++) h += kreis(K[i][0], K[i][1], 3.7, f[i % 3]) + kreis(K[i][0] - 1.2, K[i][1] - 1.3, 1, "#fff", ' opacity=".75"');
+      return boden("#e8f1fb") + '<rect x="44" y="106" width="12" height="17" rx="2" fill="#7a5236"/>' +
+        pfad("M50 60 L88 106 Q69 113 50 111 Q31 113 12 106 Z", "#17713f") + pfad("M50 60 L88 106 Q69 113 50 111 Z", "#125c33") +
+        pfad("M50 38 L78 80 Q64 86 50 84 Q36 86 22 80 Z", "#1f8a4c") + pfad("M50 38 L78 80 Q64 86 50 84 Z", "#19733f") +
+        pfad("M50 17 L69 55 Q60 60 50 58 Q40 60 31 55 Z", "#2aa35c") + pfad("M50 17 L69 55 Q60 60 50 58 Z", "#22894d") +
+        strich("M31 55 Q40 60 50 58 Q60 60 69 55 M22 80 Q36 86 50 84 Q64 86 78 80 M12 106 Q31 113 50 111 Q69 113 88 106", "#f3f8ff", 3) + h +
+        pfad("M50 4 L53.4 12.3 L62.4 13 L55.5 18.8 L57.7 27.5 L50 22.7 L42.3 27.5 L44.5 18.8 L37.6 13 L46.6 12.3 Z", "#ffd34d");
+    },
+    fasching: function () { // Narrenkappe mit Maske
+      var h = pfad("M26 82 C22 54 27 40 10 46 C14 24 44 26 50 82 Z", "#8e5bd6") + pfad("M74 82 C78 54 73 40 90 46 C86 24 56 26 50 82 Z", "#2fa866") +
+        pfad("M35 82 C35 54 40 34 50 13 C60 34 65 54 65 82 Z", "#f0483e") + pfad("M50 13 C60 34 65 54 65 82 L50 82 Z", "#d1382f"), i;
+      var P = [[43, 62], [56, 50], [55, 70], [25, 42], [35, 55], [75, 42], [66, 55]];
+      for (i = 0; i < P.length; i++) h += kreis(P[i][0], P[i][1], 2.6, "#ffe07a");
+      var G = [[10, 50], [90, 50], [50, 12]];
+      for (i = 0; i < G.length; i++) h += kreis(G[i][0], G[i][1], 6.5, "#ffc93c") + strich("M" + (G[i][0] - 3.5) + " " + (G[i][1] + 2) + " h7", "#a8730f", 1.4) + kreis(G[i][0] - 2, G[i][1] - 2.4, 1.6, "#fff3c4");
+      h += '<rect x="22" y="79" width="56" height="11" rx="5.5" fill="#ffc93c"/>';
+      for (i = 0; i < 5; i++) h += kreis(30 + i * 10, 84.5, 2.2, i % 2 ? "#8e5bd6" : "#f0483e");
+      return h + pfad("M18 103 Q34 93 50 101 Q66 93 82 103 Q84 124 66 123 Q55 122 50 113 Q45 122 34 123 Q16 124 18 103 Z", "#3f8efc") +
+        pfad("M27 108 Q35 101 43 109 Q35 116 27 108 Z M57 109 Q65 101 73 108 Q65 116 57 109 Z", "#101826") + strich("M18 103 Q34 93 50 101 Q66 93 82 103", "#ffe07a", 2);
+    },
+    ostern: function () { // Hase hinter bunten Eiern
+      var ei = function (x, y, a, b) { return oval(x, y, 11, 14.5, a) + strich("M" + (x - 10) + " " + (y - 2) + " l4 -4 l4 4 l4 -4 l4 4 l4 -4", b, 2) + strich("M" + (x - 9) + " " + (y + 6) + " h18", b, 2) + oval(x - 4, y - 8, 2, 3, "#fff", 20, ' opacity=".5"'); };
+      return oval(39, 29, 8, 24, "#d9b48f", -9) + oval(61, 29, 8, 24, "#d9b48f", 9) + oval(39.5, 31, 4, 17, "#f5b9c0", -9) + oval(60.5, 31, 4, 17, "#f5b9c0", 9) +
+        oval(50, 98, 24, 24, "#c99f78") + oval(50, 65, 24, 21, "#d9b48f") + oval(41, 73, 9, 7.5, "#f3dfc8") + oval(59, 73, 9, 7.5, "#f3dfc8") +
+        oval(41, 60, 3.2, 4.4, "#2b1d14") + oval(59, 60, 3.2, 4.4, "#2b1d14") + kreis(42.1, 58.4, 1.2, "#fff") + kreis(60.1, 58.4, 1.2, "#fff") +
+        '<rect x="46.5" y="76" width="7" height="7" rx="1.5" fill="#fff"/>' + pfad("M46 67 Q50 65 54 67 Q53 72 50 72 Q47 72 46 67 Z", "#e8747f") +
+        strich("M33 71 l-13 -3 M33 74 l-13 2 M67 71 l13 -3 M67 74 l13 2", "#fff", 0.9) +
+        ei(26, 107, "#6cc0ff", "#fff") + ei(74, 107, "#c08bff", "#ffe07a") + ei(50, 109, "#ffcf4a", "#f0483e") +
+        pfad("M8 125 L12 112 L17 121 L21 110 L27 121 L32 113 L38 122 L43 114 L49 122 L55 113 L60 122 L66 112 L71 121 L78 110 L82 121 L88 112 L92 125 Q50 130 8 125 Z", "#35a35a");
+    },
+    pfingsten: function () { // Pfingstrose mit Schmetterling
+      var bl = function (x, y, g, a, b, c) { var h = "", i, w; for (i = 0; i < 9; i++) { w = i * 40; h += '<g transform="rotate(' + w + " " + x + " " + y + ')">' + oval(x, y - 15 * g, 9 * g, 11 * g, i % 2 ? a : b) + "</g>"; }
+        for (i = 0; i < 7; i++) h += '<g transform="rotate(' + (i * 51 + 20) + " " + x + " " + y + ')">' + oval(x, y - 8 * g, 6.5 * g, 8 * g, i % 2 ? b : c) + "</g>";
+        return h + kreis(x, y, 5 * g, "#ffd866") + kreis(x - 1.5 * g, y - 1.5 * g, 1.6 * g, "#fff3c4"); };
+      return boden("#2f7d46") + strich("M50 50 Q53 90 50 122", "#2f8f4e", 4) + strich("M22 86 Q28 106 46 121 M79 80 Q74 104 54 121", "#2f8f4e", 3) +
+        pfad("M51 98 Q66 78 84 92 Q70 106 51 98 Z", "#3aa95e") + pfad("M50 106 Q34 88 18 104 Q32 116 50 106 Z", "#3aa95e") +
+        bl(22, 80, 0.55, "#ff9cc2", "#ffb8d3", "#ffd5e5") + bl(79, 73, 0.6, "#ff9cc2", "#ffb8d3", "#ffd5e5") + bl(48, 43, 1.12, "#ec5a94", "#f77fae", "#ffb1cf") +
+        oval(82, 19, 7, 9.5, "#ffb43c", 35) + oval(92, 24, 6, 8, "#ffb43c", 75) + oval(79, 28, 4.5, 6, "#ff8f3c", -20) + oval(87, 32, 4.5, 6, "#ff8f3c", 0) + strich("M80 31 L90 20 M90 20 l1 -6 M90 20 l6 -3", "#e9eef5", 1.5);
+    },
+    sommer: function () { // Sonne, Schirm, Strand
+      var h = "", i;
+      for (i = 0; i < 12; i++) h += '<g transform="rotate(' + i * 30 + ' 79 24)">' + strich("M79 5 v5", "#ffc93c", 2.6) + "</g>";
+      return h + kreis(79, 24, 11, "#ffc93c") + pfad("M4 98 Q16 92 28 98 T52 98 T76 98 T96 98 V116 H4 Z", "#2f9be0") + strich("M10 105 q6 -4 12 0 t12 0 M66 104 q6 -4 12 0 t12 0", "#bfe6ff", 1.6) +
+        oval(50, 118, 46, 10, "#f0cd8a") + strich("M41 34 L49 116", "#e9eef5", 3) +
+        pfad("M5 72 Q10 30 42 32 Q74 34 77 65 Q70 60 63 67 Q55 60 47 69 Q39 62 31 71 Q23 64 15 73 Q10 67 5 72 Z", "#f0483e") +
+        pfad("M42 32 Q18 40 15 73 Q23 64 31 71 Q30 45 42 32 Z M42 32 Q50 44 47 69 Q55 60 63 67 Q60 40 42 32 Z", "#fff") + kreis(41.5, 31, 2.6, "#ffc93c") +
+        kreis(76, 109, 10, "#fff") + pfad("M76 99 Q66 104 69 116 Q74 108 76 99 Z", "#3f8efc") + pfad("M76 99 Q86 103 84 115 Q78 108 76 99 Z", "#ffc93c") + pfad("M69 116 Q76 121 84 115 Q77 111 69 116 Z", "#f0483e") +
+        pfad("M20 107 h15 l-2.5 13 h-10 Z", "#2fa866") + strich("M20.5 107 Q27.5 96 34.5 107", "#e9eef5", 1.6);
+    },
+    herbst: function () { // Herbstbaum mit Kürbis
+      var h = boden("#7a4d22") + pfad("M44 122 Q48 100 45 78 L35 64 L39 62 L48 73 L50 52 L54 52 L54 72 L64 60 L67 63 L56 80 Q54 104 59 122 Z", "#7a5236"), i;
+      var K = [[50, 26, 19, "#e8772e"], [30, 38, 16, "#d9542b"], [70, 38, 16, "#f0a02f"], [22, 56, 13, "#f0a02f"], [78, 56, 13, "#d9542b"], [40, 50, 14, "#f3b83f"], [61, 49, 14, "#e8772e"], [50, 38, 13, "#f6c95a"]];
+      for (i = 0; i < K.length; i++) h += kreis(K[i][0], K[i][1], K[i][2], K[i][3], ' opacity=".94"');
+      var B = [[14, 119, 20, "#e8772e"], [26, 122, -30, "#f3b83f"], [36, 119, 40, "#d9542b"], [92, 121, 15, "#f0a02f"]];
+      for (i = 0; i < B.length; i++) h += oval(B[i][0], B[i][1], 5, 2.6, B[i][3], B[i][2]);
+      return h + oval(66, 112, 8, 10.5, "#e06a1c") + oval(84, 112, 8, 10.5, "#e06a1c") + oval(75, 112, 9, 11.5, "#f58529") + strich("M71 103 Q68 112 71 121 M79 103 Q82 112 79 121", "#c9570f", 1.1) + strich("M75 101 q-1 -5 4 -7", "#4c8a3a", 3);
+    }
+  };
+  // Funkelnde Punkte in zwei Gruppen, die abwechselnd leuchten
+  var LICHT = {
+    weihnachten: [[44, 43], [56, 46], [45, 59], [66, 64], [38, 62], [58, 74], [40, 82], [30, 86], [70, 88], [50, 103], [33, 104], [70, 105]],
+    fasching: [[10, 48], [50, 10], [90, 48], [30, 84], [50, 84], [70, 84]], ostern: [[22, 101], [70, 101], [46, 102], [79, 112]],
+    pfingsten: [[36, 28], [60, 30], [48, 60], [20, 74], [82, 66], [84, 22]], sommer: [[79, 24], [16, 103], [86, 102], [44, 104], [70, 102]],
+    herbst: [[38, 28], [62, 26], [26, 46], [74, 46], [50, 44], [76, 106]]
+  };
+  function lichter(art, rest) {
+    var P = LICHT[art], h = "";
+    for (var i = rest; i < P.length; i += 2) h += kreis(P[i][0], P[i][1], 4.2, "#ffe9a8", ' opacity=".3"') + kreis(P[i][0], P[i][1], 1.7, "#fff6d8");
     return '<svg class="xm-l xm-l' + rest + '" viewBox="0 0 100 130">' + h + "</svg>";
   }
-  function baum() {
-    var f = FARBEN, h = "", i;
-    for (i = 0; i < KUGELN.length; i++) h += '<circle cx="' + KUGELN[i][0] + '" cy="' + KUGELN[i][1] + '" r="3.7" fill="' + f[i % 3] + '"/><circle cx="' + (KUGELN[i][0] - 1.2) + '" cy="' + (KUGELN[i][1] - 1.3) + '" r="1" fill="#fff" opacity=".75"/>';
-    return '<div class="xm-baum"><svg viewBox="0 0 100 130">' +
-      '<ellipse cx="50" cy="123" rx="40" ry="5" fill="#e8f1fb" opacity=".9"/>' +
-      '<rect x="44" y="106" width="12" height="17" rx="2" fill="#7a5236"/>' +
-      '<path d="M50 60 L88 106 Q69 113 50 111 Q31 113 12 106 Z" fill="#17713f"/><path d="M50 60 L88 106 Q69 113 50 111 Z" fill="#125c33"/>' +
-      '<path d="M50 38 L78 80 Q64 86 50 84 Q36 86 22 80 Z" fill="#1f8a4c"/><path d="M50 38 L78 80 Q64 86 50 84 Z" fill="#19733f"/>' +
-      '<path d="M50 17 L69 55 Q60 60 50 58 Q40 60 31 55 Z" fill="#2aa35c"/><path d="M50 17 L69 55 Q60 60 50 58 Z" fill="#22894d"/>' +
-      '<path d="M31 55 Q40 60 50 58 Q60 60 69 55 M22 80 Q36 86 50 84 Q64 86 78 80 M12 106 Q31 113 50 111 Q69 113 88 106" fill="none" stroke="#f3f8ff" stroke-width="3" stroke-linecap="round"/>' + h +
-      '<path d="M50 4 L53.4 12.3 L62.4 13 L55.5 18.8 L57.7 27.5 L50 22.7 L42.3 27.5 L44.5 18.8 L37.6 13 L46.6 12.3 Z" fill="#ffd34d"/></svg>' + lichter(0) + lichter(1) + "</div>";
-  }
   function block(eng) {
-    return '<div class="xm-ferien' + (eng ? " xm-eng" : "") + '">' + baum() + '<div class="xm-text">Weihnachtsferien<small>' + ZEILE + "</small></div></div>";
+    var f = aktiv(); if (!f) return "";
+    var l = f.letzter, a = f.art;
+    return '<div class="xm-ferien' + (eng ? " xm-eng" : "") + '"><div class="xm-baum"><svg viewBox="0 0 100 130">' + MOTIV[a]() + "</svg>" + lichter(a, 0) + lichter(a, 1) + "</div>" +
+      '<div class="xm-text">' + NAMEN[a] + "<small>bis " + WT[l.getDay()] + ", " + l.getDate() + ". " + MO[l.getMonth()] + "</small></div></div>";
   }
 
-  /* ---------- Schnee: je Tiefe eine einmal gemalte Ebene, die sich nach P Pixeln wiederholt und nur verschoben wird ---------- */
+  /* ---------- Teilchen ---------- */
+  // Farben, Größe, Form; hoch = steigt auf
+  var TEILCHEN = {
+    weihnachten: { farben: ["#fff"], g: 1, n: 1, form: function (x, r) { x.arc(0, 0, r, 0, 6.2832); } },
+    fasching: { farben: ["#ff5a5f", "#ffd34d", "#4fc36f", "#4da3ff", "#c08bff"], g: 1.7, n: 0.8, form: function (x, r) { x.rect(-r, -r * 0.55, r * 2, r * 1.1); } },
+    ostern: { farben: ["#ffc2d6", "#ffdfe9", "#ff9fbf"], g: 1.7, n: 0.7, form: function (x, r) { x.moveTo(0, -r * 1.3); x.quadraticCurveTo(r * 1.3, -r * 0.2, 0, r * 1.2); x.quadraticCurveTo(-r * 1.3, -r * 0.2, 0, -r * 1.3); } },
+    pfingsten: { farben: ["#fff"], g: 1.9, n: 0.5, hoch: true, dreh: 0.5, linie: true, form: function (x, r) { for (var i = -2; i <= 2; i++) { x.moveTo(0, 0); x.lineTo(Math.sin(i * 0.5) * r * 1.6, -Math.cos(i * 0.5) * r * 1.6); } x.moveTo(0, 0); x.lineTo(0, r * 1.5); } },
+    sommer: { farben: ["#bfe6ff", "#ffe9a8", "#ffd0e4"], g: 2.3, n: 0.5, hoch: true, linie: true, form: function (x, r) { x.arc(0, 0, r, 0, 6.2832); x.moveTo(-r * 0.6, 0); x.arc(0, 0, r * 0.6, 3.1416, 4.5); } },
+    herbst: { farben: ["#e8772e", "#d9542b", "#f3b83f", "#b5651d"], g: 2.1, n: 0.6, form: function (x, r) { x.moveTo(0, -r * 1.5); x.quadraticCurveTo(r * 1.4, 0, 0, r * 1.2); x.quadraticCurveTo(-r * 1.4, 0, 0, -r * 1.5); x.rect(-r * 0.1, r, r * 0.2, r * 0.9); } }
+  };
+  // je Tiefe eine einmal gemalte Ebene, die sich nach P Pixeln wiederholt und nur verschoben wird
   var P = 420, RAND = 30, TAKT = 4000, VORRAT = 230; // VORRAT: so weit fällt eine Ebene höchstens über P hinaus
-  var EBENEN = [ // Flocken je 10.000 px², Radius, Deckkraft, Tempo px/s
+  var EBENEN = [ // Teilchen je 10.000 px², Radius, Deckkraft, Tempo px/s
     { n: 4.2, r: 1.1, a: 0.4, v: 17 }, { n: 2.2, r: 1.9, a: 0.55, v: 29 }, { n: 0.9, r: 3, a: 0.7, v: 46 }];
   function verschieben(el, x, y, dauer, art) {
     el.style.webkitTransition = dauer ? "-webkit-transform " + dauer + "ms " + art : "none";
     el.style.transition = dauer ? "transform " + dauer + "ms " + art : "none";
     el.style.webkitTransform = el.style.transform = "translate3d(" + x + "px," + y + "px,0)";
   }
-  function ebene(e, b, h) {
-    var s = 1.5, w = b + 2 * RAND, c = document.createElement("canvas"), x = c.getContext("2d"), n = Math.round(w * P / 10000 * e.n), hoch = h + P + VORRAT;
+  function ebene(e, b, h, t) {
+    var s = 1.5, w = b + 2 * RAND, c = document.createElement("canvas"), x = c.getContext("2d"), n = Math.round(w * P / 10000 * e.n * t.n), hoch = h + P + VORRAT;
     c.width = Math.round(w * s); c.height = Math.round(hoch * s);
-    c.style.cssText = "position:absolute;left:0;top:" + -(P + VORRAT) + "px;width:" + w + "px;height:" + hoch + "px";
-    x.scale(s, s); x.fillStyle = "#fff";
+    c.style.cssText = "position:absolute;left:0;top:" + -(t.hoch ? P : P + VORRAT) + "px;width:" + w + "px;height:" + hoch + "px";
     for (var i = 0; i < n; i++) {
-      var fx = Math.random() * w, fy = Math.random() * P, r = e.r * (0.7 + Math.random() * 0.6);
+      var fx = Math.random() * w, fy = Math.random() * P, r = e.r * t.g * (0.7 + Math.random() * 0.6), dreh = (Math.random() - 0.5) * (t.dreh || 6.28);
+      x.fillStyle = x.strokeStyle = t.farben[i % t.farben.length]; x.lineWidth = Math.max(0.6, r * 0.18);
       x.globalAlpha = e.a * (0.6 + Math.random() * 0.4);
-      for (var y = fy - P; y < hoch + 8; y += P) { x.beginPath(); x.arc(fx, y, r, 0, 6.2832); x.fill(); }
+      for (var y = fy - P; y < hoch + 8; y += P) {
+        x.setTransform(s, 0, 0, s, fx * s, y * s); x.rotate(dreh);
+        x.beginPath(); t.form(x, r); if (t.linie) x.stroke(); else x.fill();
+      }
     }
     return c;
   }
-  function schneeBauen(wirt, b, h) {
-    var d = document.createElement("div"); d.className = "xm-schnee"; d._b = b; d._h = h; d._e = [];
+  function schneeBauen(wirt, b, h, art) {
+    var d = document.createElement("div"); d.className = "xm-schnee"; d._b = b; d._h = h; d._art = art; d._e = [];
     for (var i = 0; i < EBENEN.length; i++) {
-      var aussen = document.createElement("div"), c = ebene(EBENEN[i], b, h);
+      var aussen = document.createElement("div"), t = TEILCHEN[art], c = ebene(EBENEN[i], b, h, t);
       aussen.style.cssText = "position:absolute;top:0;left:" + -RAND + "px";
       aussen.appendChild(c); d.appendChild(aussen);
-      d._e.push({ c: c, aussen: aussen, v: EBENEN[i].v, y: 0, seite: i % 2 ? 1 : -1 });
+      d._e.push({ c: c, aussen: aussen, v: EBENEN[i].v, hoch: t.hoch, y: 0, seite: i % 2 ? 1 : -1 });
     }
     wirt.appendChild(d);
     return d;
@@ -6422,8 +6514,8 @@ window.MIT_ANGEBOTE = true;
     for (var i = 0; i < d._e.length; i++) {
       var e = d._e[i], weg = e.v * TAKT / 1000;
       e.y += neu ? 0 : e.v * dt / 1000; // so weit ist die Ebene jetzt gefallen
-      if (e.y >= P || neu) { e.y = e.y % P; verschieben(e.c, 0, e.y, 0); e.c.getBoundingClientRect(); } // unsichtbar um eine Periode zurück
-      verschieben(e.c, 0, e.y + weg * 1.15, TAKT * 1.15, "linear"); // etwas weiter zielen, damit nichts stockt
+      if (e.y >= P || neu) { e.y = e.y % P; verschieben(e.c, 0, e.hoch ? P - e.y : e.y, 0); e.c.getBoundingClientRect(); } // unsichtbar um eine Periode zurück
+      verschieben(e.c, 0, e.hoch ? P - e.y - weg * 1.15 : e.y + weg * 1.15, TAKT * 1.15, "linear"); // etwas weiter zielen, damit nichts stockt
       e.seite = -e.seite; verschieben(e.aussen, e.seite * (8 + i * 8), 0, TAKT, "ease-in-out"); // leichtes Taumeln
     }
   }
@@ -6435,17 +6527,17 @@ window.MIT_ANGEBOTE = true;
     return /\bfokus-vp\b/.test(document.body.className) ? [v.parentNode] : []; // ganzer Bereich, auch hinter dem Baum; nicht auf Home (Henning 23.12.: Home entfällt)
   }
   function tick() {
-    var l = an() && !document.hidden ? wirte() : [], alt = document.querySelectorAll(".xm-schnee"), jetzt = Date.now(), i, j;
+    var f = aktiv(), l = f && !document.hidden ? wirte() : [], alt = document.querySelectorAll(".xm-schnee"), jetzt = Date.now(), i, j;
     for (i = 0; i < alt.length; i++) { // was nicht mehr zu sehen ist oder eine neue Größe hat, weg
       var w = alt[i].parentNode;
-      if (l.indexOf(w) < 0 || Math.abs(w.clientWidth - alt[i]._b) > 2 || Math.abs(w.clientHeight - alt[i]._h) > 2) w.removeChild(alt[i]);
+      if (l.indexOf(w) < 0 || alt[i]._art !== f.art || Math.abs(w.clientWidth - alt[i]._b) > 2 || Math.abs(w.clientHeight - alt[i]._h) > 2) w.removeChild(alt[i]);
     }
     for (i = 0; i < l.length; i++) {
       var d = null, k = l[i].children;
       for (j = 0; j < k.length; j++) if (k[j].className === "xm-schnee") d = k[j];
       if (!l[i].clientWidth || !l[i].clientHeight) continue;
       if (!/\bxm-wirt\b/.test(l[i].className)) l[i].className += " xm-wirt";
-      if (!d) d = schneeBauen(l[i], l[i].clientWidth, l[i].clientHeight);
+      if (!d) d = schneeBauen(l[i], l[i].clientWidth, l[i].clientHeight, f.art);
       if (!d._t || jetzt - d._t >= TAKT) schritt(d, jetzt);
     }
   }
@@ -6457,7 +6549,7 @@ window.MIT_ANGEBOTE = true;
     for (var i = 0; i < a.length; i++) a[i].style.opacity = /xm-l0/.test(a[i].getAttribute("class")) === hell ? 1 : 0.15;
   }
   setInterval(tick, 500); setInterval(funkeln, 2000);
-  window.Weihnachten = { an: an, block: block };
+  window.Ferien = { an: an, block: block };
 })();
 
 </script>
@@ -6794,7 +6886,7 @@ window.MIT_ANGEBOTE = true;
       return;
     }
     var heute = iso(new Date()), html = "", abMittag = new Date().getHours() >= 13 || /[?&]mittag=1/.test(location.search);
-    var mitSA = false, ferien = !!(window.Weihnachten && window.Weihnachten.an());
+    var mitSA = false, ferien = !!(window.Ferien && window.Ferien.an());
     for (var q = 0; q < d.kinder.length; q++) if (d.kinder[q].schulaufgaben) mitSA = true;
     for (var i = 0; i < d.kinder.length; i++) {
       var k = d.kinder[i], gezeigt = 0, zeilen = 0;
@@ -6819,7 +6911,7 @@ window.MIT_ANGEBOTE = true;
       for (; zeilen < ZEILEN; zeilen++) html += '<div class="vp-zeile vp-leer-zeile"><div class="vp-std">&nbsp;</div><div class="vp-was">&nbsp;</div></div>';
       html += spHtml + "</div>";
     }
-    if (ferien) html += window.Weihnachten.block(); // Henning 23.12.: ein Weihnachtsbaum mittig über beiden Kindern (weihnachten.js, per CSS order nach oben)
+    if (ferien) html += window.Ferien.block(); // Henning 23.12.: Ferienmotiv mittig über beiden Kindern (ferien.js, per CSS order nach oben)
     var alter = Math.round((new Date().getTime() - d.aktualisiert) / 60000);
     var zeit = new Date(d.aktualisiert);
     var hhmm = (zeit.getHours() < 10 ? "0" : "") + zeit.getHours() + ":" + (zeit.getMinutes() < 10 ? "0" : "") + zeit.getMinutes();
