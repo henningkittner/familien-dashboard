@@ -707,7 +707,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 /* Familienkalender: Termine kommen vom Kurzbefehl im Link-Hash (&kal=<base64>), eine Zeile pro Termin:
    Start | Ende | Ganztägig | Kalender | Titel   (Datum als yyyy-MM-dd HH:mm). Gespeichert nur auf dem iPad. ES5. */
 (function () {
-  var SPEICHER = "kalender_v1", MAX_ZEILEN = 16, MAX_FOKUS = 90, TAGE_FOKUS = 14;
+  var SPEICHER = "kalender_v1", MAX_ZEILEN = 16, MAX_FOKUS = 150;
   var WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   var FARBEN = ["#ff9f0a", "#30d158", "#64d2ff", "#ff375f", "#bf5af2", "#ffd60a", "#0a84ff", "#ac8e68"];
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -769,6 +769,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var name = diff === 0 ? "Heute" : diff === 1 ? "Morgen" : WT[d.getDay()];
     return name + " · " + d.getDate() + "." + (d.getMonth() + 1) + ".";
   }
+  // Henning 23.12.: Detailseite zeigt so viele Tage, wie auf den Bildschirm passen; der Rest steht als „+ x weitere“ darunter
+  function einpassen(el, rest) {
+    var kachel = el.parentNode, g = el.querySelectorAll(".kal-gruppe"), i = g.length - 1, mehr = el.querySelector(".kal-mehr");
+    if (!kachel.offsetHeight) return;
+    function zuHoch() { return kachel.getBoundingClientRect().bottom > window.innerHeight - 8; }
+    for (; i > 0 && zuHoch(); i--) {
+      rest += g[i].querySelectorAll(".kal-termin").length; el.removeChild(g[i]);
+      if (!mehr) { mehr = document.createElement("div"); mehr.className = "kal-mehr"; el.appendChild(mehr); }
+      mehr.textContent = "+ " + rest + " weitere";
+    }
+  }
   function zeichnen() {
     var el = document.getElementById("kalender");
     if (!el) return;
@@ -780,7 +791,6 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var t = d.termine[i];
       if (t.ende <= jetzt) continue;
       var tag = Math.max(tagBeginn(t.start), heute);
-      if (fokus && Math.round((tag - heute) / 86400000) >= TAGE_FOKUS) continue; // Henning 23.12.: Detailseite zeigt zwei Wochen
       var text = istGeb(t) ? "\ud83c\udf82 " + esc(gebName(t.titel)) : esc(t.titel || "(ohne Titel)");
       if (t.ganz && ganzZeile && ganzZeile.tag === tag) { ganzZeile.texte.push(text); continue; } // Henning 2.12.: ganztägige am selben Tag in einer Zeile mit „&“
       var braucht = tag !== letzterTag ? 2 : 1;
@@ -802,6 +812,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (!html) html = '<div class="kal-leer">Keine Termine in den nächsten Tagen</div>';
     if (rest) html += '<div class="kal-mehr">+ ' + rest + " weitere" + (fokus ? "" : " · antippen") + "</div>";
     el.innerHTML = html;
+    if (fokus) einpassen(el, rest);
     // Henning 8.12.: Stand des letzten Abrufs in der Überschrift (wie Schul-Kachel)
     var titel = el.parentNode && el.parentNode.querySelector(".kal-titel");
     if (titel && d.zeit) {
@@ -4143,7 +4154,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-kal #kalender .kal-termin.laeuft { background: rgba(48,209,88,.12); border-radius: 6px; }
   body.fokus-kal #kalender .kal-zeit { color: #8f9bb0; font-weight: 300; font-size: 14px; width: auto; min-width: 44px; margin-right: 8px; white-space: nowrap; }
   body.fokus-kal #kalender .kal-punkt { margin-top: 5px; }
-  body.fokus-kal #kalender .kal-text { font-weight: 400; color: #dfe6f2; white-space: normal; overflow: visible; }
+  body.fokus-kal #kalender .kal-text { font-weight: 400; color: #dfe6f2; white-space: normal; overflow: visible; min-width: 0; -webkit-hyphens: auto; hyphens: auto; word-wrap: break-word; overflow-wrap: break-word; }
   body.fokus-kal #kalender { -webkit-column-count: auto !important; column-count: auto !important; -webkit-column-gap: 0 !important; column-gap: 0 !important; -webkit-column-rule: none !important; column-rule: none !important; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -6px; }
   body.fokus-kal #kalender .kal-gruppe { box-sizing: border-box; width: -webkit-calc(25% - 12px); width: calc(25% - 12px); margin: 5px 6px; background: #232d3e; border-radius: 12px; padding: 8px 12px 4px; }
   body.fokus-kal #kalender .kal-tag { margin: 0 0 4px; text-transform: none; letter-spacing: 0; }
