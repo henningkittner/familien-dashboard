@@ -7199,7 +7199,11 @@ Vertretung.start("vertretung");
   .pan #sp-wsym { display: none; } .pan #sp-wwerte { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .pan #sp-wwerte .sp-t { font-size: 66px; letter-spacing: -2px; margin-right: 16px; } .pan #sp-wwerte .sp-b { font-size: 16px; font-weight: 500; color: #fff; }
   .pan #sp-reihe > #sp-wetter > #sp-std { margin: 0 0 0 10px; color: #fff; font-size: 14px; } .pan #sp-std > div { margin: 0 0 0 16px; } .pan #sp-std b { color: #fff; margin: 2px 0 0; } .pan #sp-std svg { display: none; }
-  .pan #sp-reihe > #sp-wetter > #sp-whin { text-align: left; color: #fff; font-weight: 500; margin-top: 8px; }
+  .pan #sp-reihe > #sp-wetter > #sp-whin { position: absolute; left: 0; top: 74px; width: 100%; margin: 0; text-align: left; color: #fff; font-weight: 500; }
+  /* Henning 23.12.: Temperatur immer genau auf Höhe der Uhrzeit; langer Text schiebt nichts in eine zweite Zeile, dafür entfällt die letzte Stunde */
+  .pan #sp-reihe > #sp-wetter { width: 436px; height: 66px; -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
+  .pan #sp-wwerte .sp-t { font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; font-weight: 300; }
+  .pan #sp-reihe > #sp-wetter > #sp-std { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; height: 42px; overflow: hidden; -webkit-flex-wrap: wrap; flex-wrap: wrap; } .pan #sp-std > div { height: 60px; }
   .pan #sp-reihe > #sp-geraete { left: 36px; top: 216px; height: 138px; padding: 13px 10px 0; border-radius: 22px; background: rgba(9,15,28,.5); border: 1px solid rgba(255,255,255,.16); -webkit-align-items: flex-start; align-items: flex-start; }
   .pan #sp-geraete .sp-g { width: 106px; margin: 0 1px; color: #fff; font-size: 14px; font-weight: 500; } .pan #sp-geraete .sp-g > div + div { font-size: 12.5px !important; line-height: 1.15 !important; max-width: 106px !important; }
   .pan #sp-geraete circle[stroke="#2b3547"] { stroke: rgba(255,255,255,.22); fill: rgba(6,12,24,.35); }
