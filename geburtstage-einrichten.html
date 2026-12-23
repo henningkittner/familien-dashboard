@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Geburtstage einrichten</title>
+<style>
+  body { margin: 0; background: #11151c; color: #fff; font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 26px; margin: 0 0 6px; } p { color: #a8b3c5; }
+  .karte { background: #1b2433; border-radius: 16px; padding: 16px; margin: 16px 0; }
+  .zeile { display: flex; margin: 8px 0; } .zeile input { flex: 1; min-width: 0; margin-right: 8px; }
+  input, select { box-sizing: border-box; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a4558; background: #0f1520; color: #fff; }
+  button { margin-top: 14px; width: 100%; font-size: 18px; font-weight: 600; padding: 12px; border: 0; border-radius: 12px; background: #ffd166; color: #1b1b1b; }
+  a { color: #8fc1ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Geburtstage</h1>
+  <p>Am Geburtstag zeigt der Sperrbildschirm große Folienballons mit dem Alter. Die Daten bleiben <b>nur hier auf diesem Gerät</b>.</p>
+  <div class="karte"><div id="liste"></div><button id="sichern">Speichern</button><p id="aus"></p></div>
+  <p><a href="index.html">Zum Dashboard</a></p>
+</main>
+<script>
+(function () {
+  var S = "geburtstage_v1", L = [], neu = false, i, liste = document.getElementById("liste"), aus = document.getElementById("aus");
+  try { L = JSON.parse(localStorage.getItem(S) || "[]"); } catch (e) {}
+  var m = /[#&]g=([^&]*)/.exec(location.hash); // Link mit Daten: #g=Name:JJJJ-MM-TT:pink,Name:… (der Teil hinter # wird nie an den Server gesendet)
+  if (m) {
+    var T = decodeURIComponent(m[1]).split(","), N = [];
+    for (i = 0; i < T.length; i++) { var p = /^([^:]+):(\d{4}-\d\d-\d\d)(?::(\w+))?$/.exec(T[i]); if (p) N.push({ n: p[1], d: p[2], f: p[3] || "gold" }); }
+    if (N.length) { L = N; neu = true; }
+    if (history.replaceState) history.replaceState(null, "", location.pathname);
+  }
+  function zeile(o) { var z = document.createElement("div"), a = document.createElement("input"), b = document.createElement("input"); z.className = "zeile"; a.placeholder = "Name"; a.value = o.n || ""; b.type = "date"; b.value = o.d || ""; var c = document.createElement("select"); ["gold", "pink", "blau", "silber"].forEach(function (f) { var e = document.createElement("option"); e.value = f; e.textContent = f.charAt(0).toUpperCase() + f.slice(1); c.appendChild(e); }); c.value = o.f || "gold"; z.appendChild(a); z.appendChild(b); z.appendChild(c); liste.appendChild(z); }
+  for (i = 0; i < Math.max(4, L.length + 1); i++) zeile(L[i] || {});
+  function sichern() {
+    var z = liste.children, R = [], i; for (i = 0; i < z.length; i++) { var n = z[i].children[0].value.replace(/^\s+|\s+$/g, ""), d = z[i].children[1].value; if (n && /^\d{4}-\d\d-\d\d$/.test(d)) R.push({ n: n, d: d, f: z[i].children[2].value }); }
+    try { localStorage.setItem(S, JSON.stringify(R)); aus.textContent = "✓ Gespeichert: " + (R.map(function (r) { return r.n; }).join(", ") || "nichts"); } catch (e) { aus.textContent = "Speichern ging nicht: " + e.message; }
+  }
+  document.getElementById("sichern").onclick = sichern; if (neu) sichern();
+})();
+</script>
+</body>
+</html>
