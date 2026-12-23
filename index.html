@@ -6340,6 +6340,7 @@ window.MIT_ANGEBOTE = true;
   .xm-ferien { -webkit-order: -1; order: -1; width: 100%; -webkit-flex-shrink: 0; flex-shrink: 0; text-align: center; margin: 0 0 14px; }
   .xm-baum { position: relative; width: 115px; height: 150px; margin: 0 auto 8px; }
   .xm-baum svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .xm-bild { width: 100%; height: 100%; background-size: 100% 100%; }
   .xm-l { -webkit-transition: opacity 1.6s ease-in-out; transition: opacity 1.6s ease-in-out; will-change: opacity; }
   .xm-text { font-size: 28px; font-weight: 300; color: #fff; line-height: 1.2; white-space: nowrap; }
   .xm-text small { display: block; font-size: 15px; font-weight: 400; color: #b9c4d6; margin-top: 3px; }
@@ -6378,89 +6379,168 @@ window.MIT_ANGEBOTE = true;
   }
   function an() { return !!aktiv(); }
 
-  /* ---------- Motive (alle 100 × 130) ---------- */
-  function kreis(x, y, r, f, mehr) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + f + '"' + (mehr || "") + "/>"; }
-  function oval(x, y, rx, ry, f, dreh, mehr) { return '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="' + f + '"' + (dreh ? ' transform="rotate(' + dreh + " " + x + " " + y + ')"' : "") + (mehr || "") + "/>"; }
-  function pfad(d, f, mehr) { return '<path d="' + d + '" fill="' + f + '"' + (mehr || "") + "/>"; }
-  function strich(d, f, b) { return '<path d="' + d + '" fill="none" stroke="' + f + '" stroke-width="' + b + '" stroke-linecap="round"/>'; }
-  function boden(f) { return oval(50, 123, 40, 5, f, 0, ' opacity=".9"'); }
+  /* ---------- Motive: einmal auf eine Leinwand gemalt (100 × 130 Einheiten), danach nur noch ein festes Bild ---------- */
+  var x, saat; // Leinwand-Kontext, Startwert der Zufallszahlen (damit jedes Bild immer gleich aussieht)
+  function zf(a, b) { saat = (saat * 16807) % 2147483647; return a + (b - a) * saat / 2147483647; }
+  function aus(l) { return l[Math.floor(zf(0, l.length - 0.001))]; }
+  function linie(x1, y1, x2, y2, f, b) { x.strokeStyle = f; x.lineWidth = b; x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke(); }
+  function bogen(x1, y1, cx, cy, x2, y2, f, b) { x.strokeStyle = f; x.lineWidth = b; x.beginPath(); x.moveTo(x1, y1); x.quadraticCurveTo(cx, cy, x2, y2); x.stroke(); }
+  function aufBogen(a, t) { // Punkt und Richtung auf einer quadratischen Kurve [x1,y1,cx,cy,x2,y2]
+    var u = 1 - t, dx = 2 * u * (a[2] - a[0]) + 2 * t * (a[4] - a[2]), dy = 2 * u * (a[3] - a[1]) + 2 * t * (a[5] - a[3]);
+    return { x: u * u * a[0] + 2 * u * t * a[2] + t * t * a[4], y: u * u * a[1] + 2 * u * t * a[3] + t * t * a[5], w: Math.atan2(dy, dx) };
+  }
+  function verlauf(px, py, r, stufen, hx, hy) { var g = x.createRadialGradient(px + (hx || 0), py + (hy || 0), 0, px, py, r); for (var i = 0; i < stufen.length; i++) g.addColorStop(i / (stufen.length - 1), stufen[i]); return g; }
+  function oval(px, py, rx, ry, f, dreh) { x.save(); x.translate(px, py); x.rotate(dreh || 0); x.scale(rx, ry); x.fillStyle = f; x.beginPath(); x.arc(0, 0, 1, 0, 6.2832); x.fill(); x.restore(); }
+  function schein(px, py, r, rgb, a) { x.fillStyle = verlauf(px, py, r, ["rgba(" + rgb + "," + a + ")", "rgba(" + rgb + "," + a * 0.3 + ")", "rgba(" + rgb + ",0)"]); x.fillRect(px - r, py - r, 2 * r, 2 * r); }
+  function boden(rx, rgb, a) { oval(50, 121, rx, 5, verlauf(0, 0, 1, ["rgba(" + rgb + "," + a + ")", "rgba(" + rgb + "," + a * 0.6 + ")", "rgba(" + rgb + ",0)"])); }
+  function blatt(px, py, l, b, w, f1, f2) { // Laubblatt mit Mittelrippe
+    x.save(); x.translate(px, py); x.rotate(w); var g = x.createLinearGradient(0, -b, 0, b); g.addColorStop(0, f1); g.addColorStop(1, f2); x.fillStyle = g;
+    x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(l * 0.3, -b, l * 0.75, -b * 0.8, l, 0); x.bezierCurveTo(l * 0.75, b * 0.8, l * 0.3, b, 0, 0); x.fill();
+    if (l > 6) { x.globalAlpha = 0.35; linie(0, 0, l * 0.94, 0, "#e9f5d8", 0.35); x.globalAlpha = 1; }
+    x.restore();
+  }
   var MOTIV = {
-    weihnachten: function () {
-      var f = ["#ff5a5f", "#ffd76a", "#6cc0ff"], K = [[50, 38], [39, 50], [60, 55], [33, 72], [50, 68], [68, 76], [24, 97], [42, 92], [60, 99], [77, 97]], h = "", i;
-      for (i = 0; i < K.length; i++) h += kreis(K[i][0], K[i][1], 3.7, f[i % 3]) + kreis(K[i][0] - 1.2, K[i][1] - 1.3, 1, "#fff", ' opacity=".75"');
-      return boden("#e8f1fb") + '<rect x="44" y="106" width="12" height="17" rx="2" fill="#7a5236"/>' +
-        pfad("M50 60 L88 106 Q69 113 50 111 Q31 113 12 106 Z", "#17713f") + pfad("M50 60 L88 106 Q69 113 50 111 Z", "#125c33") +
-        pfad("M50 38 L78 80 Q64 86 50 84 Q36 86 22 80 Z", "#1f8a4c") + pfad("M50 38 L78 80 Q64 86 50 84 Z", "#19733f") +
-        pfad("M50 17 L69 55 Q60 60 50 58 Q40 60 31 55 Z", "#2aa35c") + pfad("M50 17 L69 55 Q60 60 50 58 Z", "#22894d") +
-        strich("M31 55 Q40 60 50 58 Q60 60 69 55 M22 80 Q36 86 50 84 Q64 86 78 80 M12 106 Q31 113 50 111 Q69 113 88 106", "#f3f8ff", 3) + h +
-        pfad("M50 4 L53.4 12.3 L62.4 13 L55.5 18.8 L57.7 27.5 L50 22.7 L42.3 27.5 L44.5 18.8 L37.6 13 L46.6 12.3 Z", "#ffd34d");
+    weihnachten: function () { // Tanne aus feinen Nadeln, warme Lichter
+      boden(46, "214,228,245", 0.75);
+      linie(50, 122, 50, 100, "#3b2a1e", 4.5); linie(49, 122, 49, 100, "#5c4431", 1.4);
+      var y, i, t, k, G = ["#134330", "#1b5a3b", "#247049", "#308459", "#45996c"];
+      for (y = 108; y > 15; y -= 2.9) {
+        var br = 3 + (y - 13) * 0.39 * zf(0.9, 1.06), n = 11;
+        for (i = 0; i < n; i++) {
+          var s = (i / (n - 1)) * 2 - 1; s = (i % 2 ? 1 : -1) * (1 - Math.floor(i / 2) / 5.6); // erst außen, dann vorn
+          var ex = 50 + s * br * zf(0.88, 1.05), ey = y + 3 + Math.abs(s) * br * 0.17 + (1 - Math.abs(s)) * 5, a = [50 + s * 1.5, y - 4, 50 + s * br * 0.55, y - 1.5 + (1 - Math.abs(s)) * 4, ex, ey];
+          var stufe = Math.min(4, Math.max(0, Math.round(1.6 + (1 - Math.abs(s)) * 1.2 - s * 0.9 + zf(-1, 1.1))));
+          bogen(a[0], a[1], a[2], a[3], a[4], a[5], "#17301f", 0.6);
+          for (t = 0.12; t <= 1; t += 0.075) {
+            var p = aufBogen(a, t), l = zf(2.6, 3.9) * (1.1 - t * 0.35);
+            for (k = -1; k <= 1; k += 2) linie(p.x, p.y, p.x + Math.cos(p.w + k * 0.75) * l, p.y + Math.sin(p.w + k * 0.75) * l + 0.5, G[Math.max(0, stufe - (k > 0 ? 1 : 0))], 0.55);
+          }
+          if (zf(0, 1) < 0.3) { x.globalAlpha = 0.5; oval(ex - s * zf(0, 5), ey - 0.8, zf(1, 2.2), zf(0.4, 0.8), "#eef4fb", s * 0.2); x.globalAlpha = 1; } // etwas Schnee
+        }
+      }
+      var K = [[43, 40], [58, 51], [36, 63], [52, 70], [68, 78], [28, 87], [45, 92], [61, 99], [77, 104], [24, 107]], F = [["#ff9a8a", "#a81e28", "#5a0c14"], ["#fff0c2", "#c9973a", "#6b4711"]];
+      for (i = 0; i < K.length; i++) oval(K[i][0], K[i][1], 2.7, 2.7, (function (f) { var g = x.createRadialGradient(-0.35, -0.4, 0, 0, 0, 1); g.addColorStop(0, f[0]); g.addColorStop(0.45, f[1]); g.addColorStop(1, f[2]); return g; })(F[i % 2]));
+      for (y = 30; y < 110; y += 5.2) { var w = (y - 13) * 0.36; for (i = 0; i < 1 + w / 11; i++) { var lx = 50 + zf(-w, w), ly = y + zf(-2, 2); schein(lx, ly, 4, "255,208,120", 0.55); oval(lx, ly, 0.75, 0.75, "#fff3d0"); } }
+      schein(50, 13, 13, "255,214,130", 0.7);
+      x.fillStyle = "#ffe9b5"; x.beginPath(); for (i = 0; i < 16; i++) { var r = i % 2 ? 1.3 : i % 4 ? 4 : 8.5; x.lineTo(50 + Math.sin(i * Math.PI / 8) * r, 13 - Math.cos(i * Math.PI / 8) * r); } x.fill();
     },
-    fasching: function () { // Narrenkappe mit Maske
-      var h = pfad("M26 82 C22 54 27 40 10 46 C14 24 44 26 50 82 Z", "#8e5bd6") + pfad("M74 82 C78 54 73 40 90 46 C86 24 56 26 50 82 Z", "#2fa866") +
-        pfad("M35 82 C35 54 40 34 50 13 C60 34 65 54 65 82 Z", "#f0483e") + pfad("M50 13 C60 34 65 54 65 82 L50 82 Z", "#d1382f"), i;
-      var P = [[43, 62], [56, 50], [55, 70], [25, 42], [35, 55], [75, 42], [66, 55]];
-      for (i = 0; i < P.length; i++) h += kreis(P[i][0], P[i][1], 2.6, "#ffe07a");
-      var G = [[10, 50], [90, 50], [50, 12]];
-      for (i = 0; i < G.length; i++) h += kreis(G[i][0], G[i][1], 6.5, "#ffc93c") + strich("M" + (G[i][0] - 3.5) + " " + (G[i][1] + 2) + " h7", "#a8730f", 1.4) + kreis(G[i][0] - 2, G[i][1] - 2.4, 1.6, "#fff3c4");
-      h += '<rect x="22" y="79" width="56" height="11" rx="5.5" fill="#ffc93c"/>';
-      for (i = 0; i < 5; i++) h += kreis(30 + i * 10, 84.5, 2.2, i % 2 ? "#8e5bd6" : "#f0483e");
-      return h + pfad("M18 103 Q34 93 50 101 Q66 93 82 103 Q84 124 66 123 Q55 122 50 113 Q45 122 34 123 Q16 124 18 103 Z", "#3f8efc") +
-        pfad("M27 108 Q35 101 43 109 Q35 116 27 108 Z M57 109 Q65 101 73 108 Q65 116 57 109 Z", "#101826") + strich("M18 103 Q34 93 50 101 Q66 93 82 103", "#ffe07a", 2);
+    fasching: function () { // venezianische Maske mit Federn
+      var i, t, k;
+      function feder(x1, y1, cx, cy, x2, y2, f) {
+        var a = [x1, y1, cx, cy, x2, y2];
+        for (t = 0.12; t <= 1; t += 0.011) { var p = aufBogen(a, t), l = 9.5 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.06)), 0.7);
+          for (k = -1; k <= 1; k += 2) { var w = p.w + k * zf(0.55, 0.75), q = l * zf(0.82, 1.05); x.globalAlpha = 0.8; bogen(p.x, p.y, p.x + Math.cos(w) * q * 0.6, p.y + Math.sin(w) * q * 0.6, p.x + Math.cos(w - k * 0.3) * q, p.y + Math.sin(w - k * 0.3) * q, aus(f), 0.42); } }
+        x.globalAlpha = 1; bogen(x1, y1, cx, cy, x2, y2, "rgba(255,240,215,.75)", 0.5);
+      }
+      var L = ["#3b1b52", "#5a2b7a", "#7a45a0"], T = ["#0d4650", "#146673", "#2b8c98"], R = ["#5c1226", "#8a1f3a", "#b03a55"];
+      feder(24, 78, 2, 58, 6, 26, T); feder(76, 78, 98, 58, 94, 26, T); feder(32, 76, 16, 44, 26, 12, L); feder(68, 76, 84, 44, 74, 12, L); feder(42, 74, 34, 40, 41, 6, R); feder(58, 74, 66, 40, 59, 6, R); feder(50, 74, 49, 38, 50, 3, ["#a87a2c", "#cfa552", "#e8cb86"]);
+      bogen(12, 88, 2, 104, 12, 124, "#7a45a0", 2); bogen(12, 88, 8, 106, 20, 122, "#5a2b7a", 1.6); bogen(88, 88, 98, 104, 88, 124, "#7a45a0", 2); bogen(88, 88, 92, 106, 80, 122, "#5a2b7a", 1.6);
+      var g = x.createLinearGradient(20, 66, 72, 116); g.addColorStop(0, "#f7e3ae"); g.addColorStop(0.3, "#c89b45"); g.addColorStop(0.55, "#efd592"); g.addColorStop(0.8, "#9a6f27"); g.addColorStop(1, "#d3a958");
+      x.save(); x.shadowColor = "rgba(0,0,0,.55)"; x.shadowBlur = 14; x.shadowOffsetY = 5; x.fillStyle = g; x.beginPath(); x.moveTo(50, 77);
+      x.bezierCurveTo(60, 68, 82, 66, 92, 76); x.bezierCurveTo(95, 96, 82, 112, 68, 110); x.bezierCurveTo(60, 109, 56, 101, 50, 100); x.bezierCurveTo(44, 101, 40, 109, 32, 110); x.bezierCurveTo(18, 112, 5, 96, 8, 76); x.bezierCurveTo(18, 66, 40, 68, 50, 77); x.fill(); x.restore();
+      for (k = -1; k <= 1; k += 2) { // Augen, Ornamente
+        x.save(); x.translate(50, 0); x.scale(k, 1);
+        x.fillStyle = "#0b0d14"; x.beginPath(); x.moveTo(10, 90); x.bezierCurveTo(15, 80, 27, 79, 33, 85); x.bezierCurveTo(28, 95, 17, 97, 10, 90); x.fill(); x.strokeStyle = "#6d4a16"; x.lineWidth = 0.9; x.stroke();
+        for (i = 0; i < 9; i++) { var b = 0.35 + i * 0.27; oval(21.5 + Math.cos(-b) * 14.5, 88 + Math.sin(-b) * 11, 0.65, 0.65, "#fff6da"); }
+        bogen(6, 96, 14, 106, 26, 103, "#7d5718", 0.6); bogen(12, 101, 18, 98, 22, 100.5, "#7d5718", 0.5); bogen(26, 103, 36, 100, 37, 90, "#7d5718", 0.6); bogen(33, 97, 30, 93, 33, 91, "#7d5718", 0.5); bogen(4, 82, 8, 76, 16, 76, "#7d5718", 0.6);
+        x.restore();
+      }
+      oval(50, 82, 3.4, 4.6, verlauf(0, 0, 1, ["#ff9fb4", "#a3153a", "#4a0719"], -0.3, -0.35)); x.strokeStyle = "#f7e3ae"; x.lineWidth = 0.6; x.beginPath(); x.arc(50, 82, 5, 0, 6.3); x.stroke();
     },
-    ostern: function () { // Hase hinter bunten Eiern
-      var ei = function (x, y, a, b) { return oval(x, y, 11, 14.5, a) + strich("M" + (x - 10) + " " + (y - 2) + " l4 -4 l4 4 l4 -4 l4 4 l4 -4", b, 2) + strich("M" + (x - 9) + " " + (y + 6) + " h18", b, 2) + oval(x - 4, y - 8, 2, 3, "#fff", 20, ' opacity=".5"'); };
-      return oval(39, 29, 8, 24, "#d9b48f", -9) + oval(61, 29, 8, 24, "#d9b48f", 9) + oval(39.5, 31, 4, 17, "#f5b9c0", -9) + oval(60.5, 31, 4, 17, "#f5b9c0", 9) +
-        oval(50, 98, 24, 24, "#c99f78") + oval(50, 65, 24, 21, "#d9b48f") + oval(41, 73, 9, 7.5, "#f3dfc8") + oval(59, 73, 9, 7.5, "#f3dfc8") +
-        oval(41, 60, 3.2, 4.4, "#2b1d14") + oval(59, 60, 3.2, 4.4, "#2b1d14") + kreis(42.1, 58.4, 1.2, "#fff") + kreis(60.1, 58.4, 1.2, "#fff") +
-        '<rect x="46.5" y="76" width="7" height="7" rx="1.5" fill="#fff"/>' + pfad("M46 67 Q50 65 54 67 Q53 72 50 72 Q47 72 46 67 Z", "#e8747f") +
-        strich("M33 71 l-13 -3 M33 74 l-13 2 M67 71 l13 -3 M67 74 l13 2", "#fff", 0.9) +
-        ei(26, 107, "#6cc0ff", "#fff") + ei(74, 107, "#c08bff", "#ffe07a") + ei(50, 109, "#ffcf4a", "#f0483e") +
-        pfad("M8 125 L12 112 L17 121 L21 110 L27 121 L32 113 L38 122 L43 114 L49 122 L55 113 L60 122 L66 112 L71 121 L78 110 L82 121 L88 112 L92 125 Q50 130 8 125 Z", "#35a35a");
+    ostern: function () { // Weidenkätzchen mit Eiern in einer Vase
+      boden(34, "150,165,185", 0.35);
+      var Z = [[49, 92, 44, 58, 22, 22], [51, 92, 54, 52, 50, 8], [52, 92, 60, 60, 80, 24], [48, 92, 36, 70, 10, 50], [53, 92, 66, 74, 92, 54]], i, t, j;
+      for (i = 0; i < Z.length; i++) { var a = Z[i]; bogen(a[0], a[1], a[2], a[3], a[4], a[5], "#4a3020", 1.5); bogen(a[0] - 0.3, a[1], a[2] - 0.3, a[3], a[4], a[5], "#7d5940", 0.5); }
+      function kaetzchen(px, py, w, g) {
+        x.save(); x.translate(px, py); x.rotate(w + 1.5708); oval(0, 0.6, 1.5 * g, 1.6 * g, "#5a3a26"); oval(0, -3 * g, 2.1 * g, 3.6 * g, verlauf(0, 0, 1, ["#f6f4ef", "#c9c6c4", "#85858c"], -0.3, -0.3));
+        for (var q = 0; q < 46; q++) { var u = zf(0, 6.283), rx = Math.cos(u) * 1.9 * g, ry = -3 * g + Math.sin(u) * 3.4 * g; x.globalAlpha = 0.55; linie(rx * zf(0.3, 0.9), -3 * g + (ry + 3 * g) * 0.8, rx * 1.25, ry * 1.03 - 0.4, "#f2f1ee", 0.18); } x.globalAlpha = 1; x.restore();
+      }
+      for (i = 0; i < Z.length; i++) for (t = 0.42, j = 0; t <= 1.001; t += 0.115, j++) { var p = aufBogen(Z[i], Math.min(1, t)); kaetzchen(p.x, p.y, t > 0.97 ? p.w : p.w + (j % 2 ? 0.55 : -0.55), zf(0.85, 1.1)); }
+      var E = [[25, 27, 45, ["#dff0f4", "#8fb9c6", "#48707f"]], [70, 38, 57, ["#fbeede", "#dcae8e", "#8d5d45"]], [50, 27, 43, ["#f6f2da", "#cfc07f", "#81713a"]], [86, 55, 74, ["#ece4f4", "#a796c0", "#5d4c78"]], [15, 53, 72, ["#f7e0e2", "#d09aa2", "#80505a"]]];
+      for (i = 0; i < E.length; i++) { var e = E[i]; linie(e[0], e[1] - 1, e[0], e[2] - 6, "rgba(235,230,215,.7)", 0.35);
+        oval(e[0], e[2], 5.2, 6.9, verlauf(0, 0, 1, e[3], -0.35, -0.4)); for (j = 0; j < 16; j++) { var u = zf(0, 6.28), r = Math.sqrt(zf(0, 0.8)); x.globalAlpha = 0.4; oval(e[0] + Math.cos(u) * r * 4.8, e[2] + Math.sin(u) * r * 6.4, zf(0.15, 0.4), zf(0.15, 0.4), "#5b4636"); } x.globalAlpha = 1; }
+      var g = x.createLinearGradient(33, 0, 67, 0); g.addColorStop(0, "#8d98a6"); g.addColorStop(0.3, "#eef2f6"); g.addColorStop(0.6, "#bac4d0"); g.addColorStop(1, "#5b6675");
+      x.fillStyle = g; x.beginPath(); x.moveTo(43, 86); x.bezierCurveTo(44, 94, 34, 98, 35, 109); x.bezierCurveTo(36, 118, 42, 122, 50, 122); x.bezierCurveTo(58, 122, 64, 118, 65, 109); x.bezierCurveTo(66, 98, 56, 94, 57, 86); x.fill();
+      oval(50, 86, 7, 1.7, "#dfe5ec"); oval(50, 86.2, 5.8, 1.1, "#3a424e"); for (i = -1; i < 2; i++) linie(50 + i * 2, 86.4, 50 + i * 1.6, 83, "#4a3020", 1.3);
     },
-    pfingsten: function () { // Pfingstrose mit Schmetterling
-      var bl = function (x, y, g, a, b, c) { var h = "", i, w; for (i = 0; i < 9; i++) { w = i * 40; h += '<g transform="rotate(' + w + " " + x + " " + y + ')">' + oval(x, y - 15 * g, 9 * g, 11 * g, i % 2 ? a : b) + "</g>"; }
-        for (i = 0; i < 7; i++) h += '<g transform="rotate(' + (i * 51 + 20) + " " + x + " " + y + ')">' + oval(x, y - 8 * g, 6.5 * g, 8 * g, i % 2 ? b : c) + "</g>";
-        return h + kreis(x, y, 5 * g, "#ffd866") + kreis(x - 1.5 * g, y - 1.5 * g, 1.6 * g, "#fff3c4"); };
-      return boden("#2f7d46") + strich("M50 50 Q53 90 50 122", "#2f8f4e", 4) + strich("M22 86 Q28 106 46 121 M79 80 Q74 104 54 121", "#2f8f4e", 3) +
-        pfad("M51 98 Q66 78 84 92 Q70 106 51 98 Z", "#3aa95e") + pfad("M50 106 Q34 88 18 104 Q32 116 50 106 Z", "#3aa95e") +
-        bl(22, 80, 0.55, "#ff9cc2", "#ffb8d3", "#ffd5e5") + bl(79, 73, 0.6, "#ff9cc2", "#ffb8d3", "#ffd5e5") + bl(48, 43, 1.12, "#ec5a94", "#f77fae", "#ffb1cf") +
-        oval(82, 19, 7, 9.5, "#ffb43c", 35) + oval(92, 24, 6, 8, "#ffb43c", 75) + oval(79, 28, 4.5, 6, "#ff8f3c", -20) + oval(87, 32, 4.5, 6, "#ff8f3c", 0) + strich("M80 31 L90 20 M90 20 l1 -6 M90 20 l6 -3", "#e9eef5", 1.5);
+    pfingsten: function () { // gefüllte Pfingstrose
+      var i, r, g = ["#5f9a5c", "#254f30"];
+      bogen(50, 60, 53, 92, 49, 124, "#3c6b41", 2.4); bogen(49.4, 60, 52.4, 92, 48.4, 124, "#75a56c", 0.6); bogen(51, 96, 66, 88, 74, 74, "#3c6b41", 1.4);
+      blatt(51, 100, 30, 6.5, -0.5, g[0], g[1]); blatt(51, 103, 31, 6, 0.02, "#4d8650", "#1f452a"); blatt(50.5, 92, 27, 6, 3.55, g[0], g[1]); blatt(50, 99, 31, 6.2, 3.05, "#4d8650", "#1f452a"); blatt(50, 107, 23, 5, 2.55, "#3f7545", "#1b3d25");
+      function bl(l, b, w, f) { // welliges Blütenblatt, unten dunkel, Rand hell
+        x.save(); x.rotate(w); var q = x.createRadialGradient(0, 0, l * 0.1, 0, -l * 0.35, l * 0.95); q.addColorStop(0, f[0]); q.addColorStop(0.55, f[1]); q.addColorStop(1, f[2]); x.fillStyle = q; x.shadowColor = "rgba(70,8,36,.5)"; x.shadowBlur = 5; x.beginPath(); x.moveTo(0, 0);
+        x.bezierCurveTo(-b * 0.9, -l * 0.25, -b * 1.15, -l * 0.8, -b * 0.55, -l * zf(0.93, 1)); x.quadraticCurveTo(-b * 0.3, -l * zf(1.02, 1.1), -b * 0.05, -l * zf(0.9, 0.97)); x.quadraticCurveTo(b * 0.28, -l * zf(1.03, 1.12), b * 0.55, -l * zf(0.92, 1)); x.bezierCurveTo(b * 1.15, -l * 0.8, b * 0.9, -l * 0.25, 0, 0); x.fill(); x.shadowBlur = 0;
+        for (var v = -2; v <= 2; v++) { x.globalAlpha = 0.13; bogen(0, -l * 0.15, v * b * 0.22, -l * 0.5, v * b * 0.26, -l * 0.86, "#fff", 0.3); } x.globalAlpha = 1; x.restore();
+      }
+      function bluete(px, py, s, sy) { x.save(); x.translate(px, py); x.scale(s, s * sy);
+        var R = [[33, 12, 9, ["#a83268", "#dc7fa6", "#f8d3e0"]], [29, 11, 9, ["#a32c62", "#dd7ca4", "#f9d8e4"]], [24, 9.5, 8, ["#98265a", "#d76c98", "#f6c8d9"]], [19, 8, 8, ["#8f2053", "#cf5d8c", "#f3bcd0"]], [14.5, 6.5, 7, ["#841a4a", "#c65082", "#efadc6"]], [10.5, 5, 6, ["#76143f", "#b94476", "#e99dba"]], [6.5, 3.6, 5, ["#651036", "#ab3869", "#df8bac"]]];
+        for (r = 0; r < R.length; r++) for (i = 0; i < R[r][2]; i++) bl(R[r][0] * zf(0.93, 1.07), R[r][1], (i + r * 0.5 + zf(-0.12, 0.12)) * 6.2832 / R[r][2], R[r][3]);
+        x.restore(); }
+      oval(75, 72, 5.4, 6, verlauf(0, 0, 1, ["#f3b7cc", "#c65082", "#7a1844"], -0.3, -0.4), 0.4); blatt(73, 78, 9, 2.6, -1.9, g[0], g[1]); blatt(74, 78, 9, 2.6, -0.7, g[0], g[1]);
+      bluete(48, 41, 1.08, 0.94);
     },
-    sommer: function () { // Sonne, Schirm, Strand
-      var h = "", i;
-      for (i = 0; i < 12; i++) h += '<g transform="rotate(' + i * 30 + ' 79 24)">' + strich("M79 5 v5", "#ffc93c", 2.6) + "</g>";
-      return h + kreis(79, 24, 11, "#ffc93c") + pfad("M4 98 Q16 92 28 98 T52 98 T76 98 T96 98 V116 H4 Z", "#2f9be0") + strich("M10 105 q6 -4 12 0 t12 0 M66 104 q6 -4 12 0 t12 0", "#bfe6ff", 1.6) +
-        oval(50, 118, 46, 10, "#f0cd8a") + strich("M41 34 L49 116", "#e9eef5", 3) +
-        pfad("M5 72 Q10 30 42 32 Q74 34 77 65 Q70 60 63 67 Q55 60 47 69 Q39 62 31 71 Q23 64 15 73 Q10 67 5 72 Z", "#f0483e") +
-        pfad("M42 32 Q18 40 15 73 Q23 64 31 71 Q30 45 42 32 Z M42 32 Q50 44 47 69 Q55 60 63 67 Q60 40 42 32 Z", "#fff") + kreis(41.5, 31, 2.6, "#ffc93c") +
-        kreis(76, 109, 10, "#fff") + pfad("M76 99 Q66 104 69 116 Q74 108 76 99 Z", "#3f8efc") + pfad("M76 99 Q86 103 84 115 Q78 108 76 99 Z", "#ffc93c") + pfad("M69 116 Q76 121 84 115 Q77 111 69 116 Z", "#f0483e") +
-        pfad("M20 107 h15 l-2.5 13 h-10 Z", "#2fa866") + strich("M20.5 107 Q27.5 96 34.5 107", "#e9eef5", 1.6);
+    sommer: function () { // Abendsonne am Meer mit Palme
+      var i, t, k;
+      x.translate(50, 121); x.scale(0.9, 0.98); x.translate(-51, -121);
+      schein(38, 62, 41, "255,170,90", 0.5); oval(38, 62, 12.5, 12.5, verlauf(0, 0, 1, ["#fff6dc", "#ffdd94", "#ffb45e"]));
+      x.save(); x.globalCompositeOperation = "destination-out"; x.fillRect(0, 71, 100, 59); x.restore();
+      for (i = 0; i < 230; i++) { var y = 71.5 + Math.pow(zf(0, 1), 0.9) * 40, rand = Math.sqrt(Math.max(0, 1 - Math.pow((y - 78) / 40, 2))) * 46, px = 50 + zf(-rand, rand), l = zf(3, 10) * (0.5 + (y - 71) / 40); x.globalAlpha = 0.75 * (1 - Math.abs(px - 50) / 52); bogen(px - l, y, px, y - 0.5, px + l, y, aus(["#1d5a78", "#2a7795", "#17465f", "#3d93ad"]), zf(0.5, 1.1)); }
+      for (i = 0; i < 75; i++) { var yy = 72 + zf(0, 34), b = 3 + (yy - 71) * 0.22; x.globalAlpha = zf(0.45, 0.95); linie(38 + zf(-b, b) - 2.5, yy, 38 + zf(-b, b) + 2.5, yy, aus(["#ffe2a6", "#ffc274", "#fff1cf"]), zf(0.35, 0.8)); }
+      x.globalAlpha = 1;
+      var s = x.createLinearGradient(0, 106, 0, 126); s.addColorStop(0, "#ecd2a0"); s.addColorStop(1, "#8a6a42"); x.fillStyle = s; x.beginPath(); x.moveTo(16, 121); x.bezierCurveTo(38, 116, 56, 105, 76, 107); x.bezierCurveTo(90, 108, 96, 115, 97, 120); x.bezierCurveTo(70, 128, 38, 127, 16, 121); x.fill();
+      for (i = 0; i < 90; i++) { x.globalAlpha = 0.35; oval(zf(40, 92), zf(111, 122), 0.3, 0.25, aus(["#6d5230", "#fff2d4"])); } x.globalAlpha = 1;
+      var st = [76, 112, 80, 72, 64, 32]; for (t = 0; t < 1; t += 0.012) { var p = aufBogen(st, t), w = 2.5 - t * 1.2; linie(p.x - w, p.y, p.x + w, p.y + 0.4, Math.round(t / 0.012) % 4 ? "#6e5038" : "#3f2c1e", 0.9); linie(p.x - w, p.y, p.x - w * 0.4, p.y, "#c08a58", 0.7); }
+      var W = [[22, 30, 40, 14], [26, 48, 46, 24], [98, 28, 84, 12], [100, 48, 84, 24], [48, 8, 54, 14], [82, 8, 74, 14], [40, 62, 50, 34], [88, 62, 80, 32]];
+      for (i = 0; i < W.length; i++) { var a = [64, 31, W[i][2], W[i][3], W[i][0], W[i][1]]; bogen(a[0], a[1], a[2], a[3], a[4], a[5], "#6f9a4e", 0.8);
+        for (t = 0.08; t <= 1; t += 0.026) { var q = aufBogen(a, t), l2 = 11 * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.72)); for (k = -1; k <= 1; k += 2) { var ww = q.w + k * 0.85, ex = q.x + Math.cos(ww) * l2, ey = q.y + Math.sin(ww) * l2 * 0.8 + l2 * 0.28; bogen(q.x, q.y, (q.x + ex) / 2, (q.y + ey) / 2 - 0.8, ex, ey, aus(k < 0 ? ["#4f8a45", "#6da355", "#3a7040"] : ["#25543a", "#316644", "#1d4530"]), 0.62); } } }
+      oval(62, 34, 2.2, 2.4, verlauf(0, 0, 1, ["#a5764c", "#4b2f1c"], -0.3, -0.3)); oval(66, 34.5, 2.2, 2.4, verlauf(0, 0, 1, ["#a5764c", "#4b2f1c"], -0.3, -0.3));
     },
-    herbst: function () { // Herbstbaum mit Kürbis
-      var h = boden("#7a4d22") + pfad("M44 122 Q48 100 45 78 L35 64 L39 62 L48 73 L50 52 L54 52 L54 72 L64 60 L67 63 L56 80 Q54 104 59 122 Z", "#7a5236"), i;
-      var K = [[50, 26, 19, "#e8772e"], [30, 38, 16, "#d9542b"], [70, 38, 16, "#f0a02f"], [22, 56, 13, "#f0a02f"], [78, 56, 13, "#d9542b"], [40, 50, 14, "#f3b83f"], [61, 49, 14, "#e8772e"], [50, 38, 13, "#f6c95a"]];
-      for (i = 0; i < K.length; i++) h += kreis(K[i][0], K[i][1], K[i][2], K[i][3], ' opacity=".94"');
-      var B = [[14, 119, 20, "#e8772e"], [26, 122, -30, "#f3b83f"], [36, 119, 40, "#d9542b"], [92, 121, 15, "#f0a02f"]];
-      for (i = 0; i < B.length; i++) h += oval(B[i][0], B[i][1], 5, 2.6, B[i][3], B[i][2]);
-      return h + oval(66, 112, 8, 10.5, "#e06a1c") + oval(84, 112, 8, 10.5, "#e06a1c") + oval(75, 112, 9, 11.5, "#f58529") + strich("M71 103 Q68 112 71 121 M79 103 Q82 112 79 121", "#c9570f", 1.1) + strich("M75 101 q-1 -5 4 -7", "#4c8a3a", 3);
+    herbst: function () { // Laubbaum mit vielen einzelnen Blättern
+      x.translate(50, 121); x.scale(0.8, 0.92); x.translate(-50, -121);
+      boden(44, "120,82,44", 0.6);
+      var spitzen = [], i;
+      function ast(px, py, w, l, b, n) {
+        var ex = px + Math.cos(w) * l, ey = py + Math.sin(w) * l, m = zf(-0.12, 0.12) * l;
+        bogen(px, py, (px + ex) / 2 - Math.sin(w) * m, (py + ey) / 2 + Math.cos(w) * m, ex, ey, "#33241a", b); bogen(px - b * 0.22, py, (px + ex) / 2 - Math.sin(w) * m - b * 0.22, (py + ey) / 2 + Math.cos(w) * m, ex - b * 0.15, ey, "#7a5b42", b * 0.3);
+        if (n < 5) spitzen.push([ex, ey]); if (!n) return;
+        ast(ex, ey, w - zf(0.28, 0.6), l * zf(0.72, 0.84), b * 0.66, n - 1); ast(ex, ey, w + zf(0.28, 0.6), l * zf(0.72, 0.84), b * 0.66, n - 1); if (n > 2 && zf(0, 1) < 0.7) ast(ex, ey, w + zf(-0.15, 0.15), l * 0.7, b * 0.55, n - 2);
+      }
+      saat = 3389332; // Startwert mit gleichmäßiger Krone
+      x.lineCap = "round"; bogen(44, 122, 48, 116, 49, 106, "#33241a", 3); bogen(57, 122, 52, 116, 51, 106, "#33241a", 3); ast(50, 121, -1.5708, 29, 6, 6);
+      var H = [["#8c2f16", "#6e2412", "#a5421a"], ["#c25a1c", "#b04a18", "#d17324"], ["#e39a35", "#d98526", "#eeb550"], ["#f6cd72", "#efb74d", "#f9dc96"]];
+      for (var lage = 0; lage < 4; lage++) for (i = 0; i < 620; i++) {
+        var s = aus(spitzen), r = zf(0, 7.5 - lage), u = zf(0, 6.283), lx = s[0] + Math.cos(u) * r, ly = s[1] + Math.sin(u) * r;
+        if (ly > 84) continue; var hell = (58 - lx) / 60 + (52 - ly) / 50; if (lage > 1 && hell < zf(-0.6, 0.7)) continue; // Licht von links oben
+        blatt(lx, ly, zf(2, 3.4), zf(0.8, 1.3), zf(0, 6.283), aus(H[lage]), aus(H[Math.max(0, lage - 1)]));
+      }
+      for (i = 0; i < 95; i++) { var v = zf(-1, 1); blatt(50 + v * 40, 121 + zf(-3, 3) * (1 - Math.abs(v)), zf(2, 3.4), zf(0.6, 1.1), zf(-0.5, 0.5), aus(H[aus([0, 1, 1, 2])]), aus(H[0])); }
     }
   };
+  var gemalt = {};
+  function bild(art) { // malt das Motiv beim ersten Gebrauch und legt es als CSS-Hintergrund ab
+    if (!gemalt[art]) {
+      var c = document.createElement("canvas"), st = document.createElement("style"); c.width = 440; c.height = 572;
+      x = c.getContext("2d"); x.scale(4.4, 4.4); x.lineCap = "round"; x.lineJoin = "round"; saat = 4711;
+      MOTIV[art]();
+      st.appendChild(document.createTextNode(".xm-b-" + art + "{background-image:url(" + c.toDataURL("image/png") + ")}")); document.head.appendChild(st);
+      gemalt[art] = true; x = null;
+    }
+    return "xm-b-" + art;
+  }
   // Funkelnde Punkte in zwei Gruppen, die abwechselnd leuchten
   var LICHT = {
-    weihnachten: [[44, 43], [56, 46], [45, 59], [66, 64], [38, 62], [58, 74], [40, 82], [30, 86], [70, 88], [50, 103], [33, 104], [70, 105]],
-    fasching: [[10, 48], [50, 10], [90, 48], [30, 84], [50, 84], [70, 84]], ostern: [[22, 101], [70, 101], [46, 102], [79, 112]],
-    pfingsten: [[36, 28], [60, 30], [48, 60], [20, 74], [82, 66], [84, 22]], sommer: [[79, 24], [16, 103], [86, 102], [44, 104], [70, 102]],
-    herbst: [[38, 28], [62, 26], [26, 46], [74, 46], [50, 44], [76, 106]]
+    weihnachten: [[46, 33], [55, 41], [42, 52], [61, 60], [34, 72], [56, 80], [71, 88], [38, 98], [20, 100], [66, 106], [50, 13], [50, 13]],
+    fasching: [[20, 74], [50, 80], [80, 74], [30, 106], [70, 106], [50, 6]], sommer: [[38, 78], [34, 86], [42, 92], [37, 99]], ostern: [], pfingsten: [], herbst: []
   };
   function lichter(art, rest) {
     var P = LICHT[art], h = "";
-    for (var i = rest; i < P.length; i += 2) h += kreis(P[i][0], P[i][1], 4.2, "#ffe9a8", ' opacity=".3"') + kreis(P[i][0], P[i][1], 1.7, "#fff6d8");
-    return '<svg class="xm-l xm-l' + rest + '" viewBox="0 0 100 130">' + h + "</svg>";
+    for (var i = rest; i < P.length; i += 2) h += '<circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="3.6" fill="#ffdf9e" opacity=".28"/><circle cx="' + P[i][0] + '" cy="' + P[i][1] + '" r="1.1" fill="#fff6d8"/>';
+    return h ? '<svg class="xm-l xm-l' + rest + '" viewBox="0 0 100 130">' + h + "</svg>" : "";
   }
   function block(eng) {
     var f = aktiv(); if (!f) return "";
     var l = f.letzter, a = f.art;
-    return '<div class="xm-ferien' + (eng ? " xm-eng" : "") + '"><div class="xm-baum"><svg viewBox="0 0 100 130">' + MOTIV[a]() + "</svg>" + lichter(a, 0) + lichter(a, 1) + "</div>" +
+    return '<div class="xm-ferien' + (eng ? " xm-eng" : "") + '"><div class="xm-baum"><div class="xm-bild ' + bild(a) + '"></div>' + lichter(a, 0) + lichter(a, 1) + "</div>" +
       '<div class="xm-text">' + NAMEN[a] + "<small>bis " + WT[l.getDay()] + ", " + l.getDate() + ". " + MO[l.getMonth()] + "</small></div></div>";
   }
 
