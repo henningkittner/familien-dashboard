@@ -750,12 +750,29 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (!d || !d.termine) return raus;
     for (var i = 0; i < d.termine.length; i++) {
       var t = d.termine[i];
-      if (istGeb(t) && tagBeginn(t.start) === heute) raus.push(gebName(t.titel));
+      if (istGeb(t) && tagBeginn(t.start) === heute) raus.push(t.name || gebName(t.titel));
+    }
+    return raus;
+  }
+  // Henning 23.12.: die eigenen Geburtstage (geburtstage_v1, nur auf dem iPad) mit einsortieren, wenn sie nicht schon im Kalender stehen
+  function eigene(termine) {
+    var L = [], raus = [], i, j; try { L = JSON.parse(localStorage.getItem("geburtstage_v1") || "[]"); } catch (e) {}
+    for (i = 0; i < L.length; i++) {
+      var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(L[i].d || ""), h = new Date(tagBeginn(Date.now())); if (!m || !L[i].n) continue;
+      var tag = function (jahr) { var t = new Date(jahr, m[2] - 1, +m[3]); return t.getDate() === +m[3] ? t : new Date(jahr, 1, 28); }; // 29.2. sonst am 28.2.
+      var s = tag(h.getFullYear()); if (s < h) s = tag(h.getFullYear() + 1);
+      if (s - h > 60 * 86400000) continue;
+      for (j = 0; j < termine.length; j++) if (istGeb(termine[j]) && tagBeginn(termine[j].start) === s.getTime() && termine[j].titel.toLowerCase().indexOf(L[i].n.toLowerCase()) >= 0) break;
+      if (j === termine.length) raus.push({ start: s.getTime(), ende: new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1).getTime(), ganz: true, kal: "Geburtstage", titel: L[i].n + " wird " + (s.getFullYear() - m[1]), name: L[i].n });
     }
     return raus;
   }
   function laden() {
     var d = null; try { d = JSON.parse(localStorage.getItem(SPEICHER)); } catch (e) {}
+    if (d && d.termine) {
+      d.termine = d.termine.concat(eigene(d.termine));
+      d.termine.sort(function (a, b) { return a.start - b.start || (b.ganz ? 1 : 0) - (a.ganz ? 1 : 0); });
+    }
     if (d && d.termine && window.Starship) { // Mina 23.12.: Starship-Starts mit einsortieren (starship.js)
       d.termine = d.termine.concat(window.Starship.termine());
       d.termine.sort(function (a, b) { return a.start - b.start || (b.ganz ? 1 : 0) - (a.ganz ? 1 : 0); });
@@ -831,7 +848,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   uebernehmen();
   // Safari lädt die Seite nicht neu, wenn der Kurzbefehl nur eine neue #-Adresse schickt (vor dem Vertretungsplan registriert, der die Adresse leert)
   window.addEventListener("hashchange", function () { uebernehmen(); zeichnen(); });
-  window.Kalender = { zeichnen: zeichnen, daten: laden, geburtstage: geburtstage };
+  window.Kalender = { titel: function (t) { return istGeb(t) ? "\ud83c\udf82 " + gebName(t.titel) : t.titel; }, zeichnen: zeichnen, daten: laden, geburtstage: geburtstage };
   zeichnen();
   setInterval(zeichnen, 60000);
 })();
@@ -3507,24 +3524,26 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function tagBeginn(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
   function termine(jetzt) { // Mina 30.11.: nach Tagen gruppiert wie auf Home, Uhrzeiten bündig
     var d = window.Kalender ? window.Kalender.daten() : null;
-    var heute = tagBeginn(jetzt), z = [], rot = 0, letzter = null, n = 0;
+    var heute = tagBeginn(jetzt), z = [], rot = 0, letzter = null, n = 0, tage = 0;
     if (d && d.termine) for (var i = 0; i < d.termine.length && n < 10; i++) {
       var t = d.termine[i];
       if (t.ende <= jetzt) continue;
       var tag = Math.max(tagBeginn(t.start), heute), diff = Math.round((tag - heute) / 864e5), dt = new Date(tag);
+      var name0 = window.Kalender.titel(t) || "(ohne Titel)"; // Geburtstage mit Torte (Henning 23.12.)
       if (tag !== letzter) {
+        if (++tage > 3) break; // Henning 23.12.: höchstens drei Tage
         letzter = tag;
         var name = diff === 0 ? "Heute" : diff === 1 ? "Morgen" : WTK[dt.getDay()];
         z.push({ kopf: 1, h: '<span class="sp-tt' + (diff === 0 ? " sp-tt-heute" : "") + '">' + name + "<small> · " + dt.getDate() + "." + (dt.getMonth() + 1) + ".</small></span>" });
       }
       var zeit = t.ganz ? "ganztags" : hm(Math.max(t.start, tag)), vor = z[z.length - 1];
       if (t.ganz && vor && vor.ganz === tag) { // Henning 2.12.: mehrere ganztägige am selben Tag in einer Zeile mit „&“
-        vor.titel.push(t.titel || "(ohne Titel)");
+        vor.titel.push(name0);
         vor.h = '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i class="sp-ganz">ganztags</i>' + esc(vor.titel.join(" & ")) + "</span>";
         continue;
       }
       if (diff === 0) rot++;
-      z.push({ ganz: t.ganz ? tag : 0, titel: [t.titel || "(ohne Titel)"], h: '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i' + (t.ganz ? ' class="sp-ganz"' : "") + '>' + zeit + "</i>" + esc(t.titel || "(ohne Titel)") + "</span>" });
+      z.push({ ganz: t.ganz ? tag : 0, titel: [name0], h: '<span class="sp-tz' + (diff === 0 ? " sp-rot" : "") + '"><i' + (t.ganz ? ' class="sp-ganz"' : "") + '>' + zeit + "</i>" + esc(name0) + "</span>" });
       n++;
     }
     var kopf = (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>";
@@ -3532,6 +3551,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     setze("sp-termine", kopf + html() + "</p>");
     // keine halb abgeschnittene letzte Zeile – so lange Zeilen weglassen, bis alles passt (Tagesüberschrift nie allein)
     var p = $("sp-termine").querySelector("p");
+    if (window.PanKacheln) window.PanKacheln(p); // Panorama: Kacheln so hoch wie nötig
     while (p && z.length > 2 && p.scrollHeight > p.clientHeight + 2) {
       z.pop(); while (z.length && z[z.length - 1].kopf) z.pop();
       setze("sp-termine", kopf + html() + "</p>"); p = $("sp-termine").querySelector("p");
@@ -7391,7 +7411,6 @@ Vertretung.start("vertretung");
   .pan #sp-kach { left: 36px; right: 36px; top: 370px; bottom: 162px; }
   .pan #sp-kach > #sp-schule, .pan #sp-kach > #sp-hw, .pan #sp-rechts > #sp-termine, .pan #sp-abf { background: rgba(9,15,28,.64); border: 1px solid rgba(255,255,255,.16); border-radius: 22px; box-sizing: border-box; }
   .pan #sp-kach > #sp-schule { -webkit-flex: 0 0 560px; flex: 0 0 560px; padding: 14px 20px 10px; } .pan #sp-kach > #sp-rechts { -webkit-flex: 1 1 0; flex: 1 1 0; margin-left: 16px; } .pan #sp-rechts > #sp-termine { padding: 14px 20px 10px; }
-  body.pan.pan-ferien:not(.hw-an):not(.pan-geb) #sp-kach > #sp-rechts { margin-top: -66px; } /* Henning 23.12.: Baum höher, dafür mehr Termine */
   .pan #sp-kach h3 { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.65); text-transform: none; letter-spacing: 0; margin-bottom: 5px; }
   .pan #sp-kach p { font-size: 17.5px; line-height: 1.43; color: #fff; } .pan .sp-k { font-size: 21px; font-weight: 600; color: #fff; } .pan .sp-k small, .pan #sp .sp-gr, .pan #sp-termine .sp-tz i, .pan #sp-kach h3 .sp-stand { color: rgba(255,255,255,.62); }
   .pan #sp-kach .sp-rot { color: #ff9d8a; } .pan #sp-termine .sp-tz.sp-rot { color: #fff; } .pan #sp-termine .sp-tt { font-size: 17px; color: #fff; } .pan #sp-termine .sp-tt small { color: rgba(255,255,255,.62); }
@@ -7704,6 +7723,16 @@ Vertretung.start("vertretung");
     }
     c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;z-index:1"; b.insertBefore(c, b.querySelector(".xm-bild").nextSibling);
   }
+  // Henning 23.12.: mit Baum wachsen Schule und Termine gemeinsam nach oben, bis drei Tage hineinpassen; die Maschinen rücken mit
+  window.PanKacheln = function (p) {
+    var k = $("sp-kach"), g = $("sp-geraete"), w = $("sp-whin"), b = document.body.className, d = 0;
+    if (!p || !k || !g) return;
+    if (/\bpan-ferien\b/.test(b) && !/\b(hw-an|pan-geb)\b/.test(b)) {
+      var frei = 216 - 74, wu = w && w.offsetHeight ? 32 + w.offsetTop + w.offsetHeight + 12 : 0; // unter den Wetterhinweisen bleibt Luft
+      d = Math.max(0, Math.min(66, Math.ceil(p.offsetTop + p.scrollHeight + 12 - 236), wu ? 216 - wu : frei));
+    }
+    if (k._d !== d) { k._d = d; k.style.top = d ? 370 - d + "px" : ""; g.style.top = d ? 216 - d + "px" : ""; }
+  };
   // Henning 23.12.: Temperatur genau auf Höhe der Uhrzeit, am Gerät nachgemessen statt nur gerechnet
   function hoehe() {
     var w = $("sp-wetter"), t = document.querySelector("#sp-wwerte .sp-t"), u = $("sp-uhr"); if (!w || !t || !u) return;
