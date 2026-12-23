@@ -821,10 +821,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var laeuft = !t.ganz && t.start <= jetzt && t.ende > jetzt;
       if (t.ganz) { ganzZeile = { tag: tag, texte: [text] }; ganzListe.push(ganzZeile); text = "@@G" + (ganzListe.length - 1) + "@@"; } else ganzZeile = null;
       html += '<div class="kal-termin' + (laeuft ? " laeuft" : "") + '"><span class="kal-punkt" style="background:' + farbe(t.kal) + '"></span>' +
-        '<span class="kal-zeit">' + zeit + '</span><span class="kal-text">' + text + "</span></div>";
+        (fokus && t.ganz ? "" : '<span class="kal-zeit">' + zeit + "</span>") + '<span class="kal-text">' + text + "</span></div>";
       zeilen++;
     }
-    html = html.replace(/@@G(\d+)@@/g, function (m, n) { return ganzListe[n].texte.join(" &amp; "); });
+    html = html.replace(/@@G(\d+)@@/g, function (m, n) { var L = ganzListe[n].texte; // Detailseite (Henning 23.12.): ohne „ganztägig“, jeder Titel bleibt am Stück
+      return fokus ? '<span class="kal-ganz">' + L.join(' &amp;</span> <span class="kal-ganz">') + "</span>" : L.join(" &amp; "); });
     if (html) html += "</div>";
     if (!html) html = '<div class="kal-leer">Keine Termine in den nächsten Tagen</div>';
     if (rest) html += '<div class="kal-mehr">+ ' + rest + " weitere" + (fokus ? "" : " · antippen") + "</div>";
@@ -4174,9 +4175,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-kal .kal-titel:before { display: none !important; }
   body.fokus-kal #kalender .kal-termin { background: transparent; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; padding: 5px 0; margin: 0; font-size: 14px; -webkit-align-items: flex-start; align-items: flex-start; }
   body.fokus-kal #kalender .kal-termin.laeuft { background: rgba(48,209,88,.12); border-radius: 6px; }
-  body.fokus-kal #kalender .kal-zeit { color: #8f9bb0; font-weight: 300; font-size: 14px; width: auto; min-width: 44px; margin-right: 8px; white-space: nowrap; }
+  body.fokus-kal #kalender .kal-zeit { color: #8f9bb0; font-weight: 300; font-size: 14px; width: auto; min-width: 38px; margin-right: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   body.fokus-kal #kalender .kal-punkt { margin-top: 5px; }
-  body.fokus-kal #kalender .kal-text { font-weight: 400; color: #dfe6f2; white-space: normal; overflow: visible; min-width: 0; -webkit-hyphens: auto; hyphens: auto; word-wrap: break-word; overflow-wrap: break-word; }
+  body.fokus-kal #kalender .kal-text { font-weight: 400; color: #dfe6f2; white-space: normal; overflow: visible; min-width: 0; word-wrap: break-word; overflow-wrap: break-word; } body.fokus-kal #kalender .kal-ganz { display: inline-block; max-width: 100%; }
   body.fokus-kal #kalender { -webkit-column-count: auto !important; column-count: auto !important; -webkit-column-gap: 0 !important; column-gap: 0 !important; -webkit-column-rule: none !important; column-rule: none !important; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -6px; }
   body.fokus-kal #kalender .kal-gruppe { box-sizing: border-box; width: -webkit-calc(25% - 12px); width: calc(25% - 12px); margin: 5px 6px; background: #232d3e; border-radius: 12px; padding: 8px 12px 4px; }
   body.fokus-kal #kalender .kal-tag { margin: 0 0 4px; text-transform: none; letter-spacing: 0; }
@@ -7386,8 +7387,8 @@ Vertretung.start("vertretung");
   #pan-bild { position: absolute; left: 0; top: 0; width: 1024px; height: 768px; overflow: hidden; pointer-events: none; }
   #pan-bild > * { position: absolute; left: 0; top: 0; } #pan-himmel, #pan-berge { width: 1024px; height: 768px; }
   #pan-blitz { right: 0; bottom: 0; background: #dfe8ff; opacity: 0; }
-  #pan-bild > #pan-motiv { left: 783px; top: 96px; width: 160px; height: 208px; }
-  #pan-motiv .xm-ferien { margin: 0; } #pan-motiv .xm-baum { width: 160px; height: 208px; margin: 0; } #pan-motiv .xm-text { display: none; }
+  #pan-bild > #pan-motiv { left: 772px; top: 134px; width: 182px; height: 237px; }
+  #pan-motiv .xm-ferien { margin: 0; } #pan-motiv .xm-baum { width: 182px; height: 237px; margin: 0; } #pan-motiv .xm-text { display: none; }
   .pan .xm-ferien .xm-fall { display: none; }
   .pan #sp { background: #0b1220; } .pan #sp-in { padding: 0; }
   .pan #sp-kopf, .pan #sp-kach, .pan #sp-abf, .pan #sp-wetter, .pan #sp-geraete { position: absolute; margin: 0; box-sizing: border-box; }
@@ -7431,7 +7432,7 @@ Vertretung.start("vertretung");
   /* ---------- Detailseiten im selben Stil (Henning 23.12.): Landschaft dahinter, Kacheln aus dunklem Glas ohne Farben ---------- */
   html { background-color: #10151c !important; } body.pan { background: transparent !important; } /* sonst verdeckt die body-Farbe die Landschaft, weil vollbild.js html einfärbt */
   #pan-hinten { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-  #pan-hbaum { position: fixed; left: 76.46%; top: 12.5%; width: 15.63%; height: 27.08%; z-index: -1; pointer-events: none; } body.fokus-vp ~ #pan-hbaum, body.pan-geb ~ #pan-hbaum { display: none; }
+  #pan-hbaum { position: fixed; left: 75.39%; top: 17.45%; width: 17.77%; height: 30.86%; z-index: -1; pointer-events: none; } body.fokus-vp ~ #pan-hbaum, body.pan-geb ~ #pan-hbaum { display: none; }
   .pan.fokus-vp #vertretung { padding-right: 12px; }
   .pan[class*="fokus-"] #raster, .pan[class*="fokus-"] #vertretung .vp-kind, .pan[class*="fokus-"] .kal-bereich, .pan[class*="fokus-"] .wd-jetzt, .pan[class*="fokus-"] .wd-kachel, .pan[class*="fokus-"] .wd-box, .pan[class*="fokus-"] .sd-box, .pan[class*="fokus-"] .se-live, .pan[class*="fokus-"] .se-oben { background: rgba(9,15,28,.66) !important; border: 1px solid rgba(255,255,255,.16) !important; border-radius: 18px !important; box-shadow: none !important; }
   .pan[class*="fokus-"] .kal-gruppe { background: rgba(255,255,255,.07) !important; } .pan[class*="fokus-"] .sd-tabs { background: rgba(9,15,28,.66) !important; } .pan[class*="fokus-"] .sd-tabs .an { background: rgba(255,255,255,.2) !important; }
@@ -7598,8 +7599,8 @@ Vertretung.start("vertretung");
     }
     pfad(x, WALD, css(f[13])); x.restore(); x.fillStyle = css(f[13]); x.fillRect(0, H - HOCH - 2, B, HOCH + 2);
     if (huegel) { // Schneehügel für den Weihnachtsbaum
-      x.save(); x.translate(0, -63); g = x.createLinearGradient(0, 340, 0, H); g.addColorStop(0, css(f[16])); g.addColorStop(0.22, css(f[17])); g.addColorStop(0.6, css(f[18]));
-      pfad(x, "M455 768C530 478 730 340 890 340C950 341 1000 350 1024 358V840H434Z", g); x.restore();
+      g = x.createLinearGradient(0, 340, 0, H); g.addColorStop(0, css(f[16])); g.addColorStop(0.22, css(f[17])); g.addColorStop(0.6, css(f[18]));
+      pfad(x, "M455 768C530 478 730 340 890 340C950 341 1000 350 1024 358V768Z", g);
     }
   }
   function wolkeMalen(c, L) {
