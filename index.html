@@ -5477,7 +5477,7 @@ window.MIT_ANGEBOTE = true;
   .ni { width: 66px; height: 62px; margin-left: 8px; border-radius: 14px; background: -webkit-linear-gradient(top, rgba(255,255,255,.08), rgba(255,255,255,.03)); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.10); text-align: center; padding-top: 7px; box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: pointer; }
   .ni svg { display: block; margin: 0 auto; }
   .ni span { display: block; font-size: 10.5px; color: #b9c4d6; margin-top: 3px; white-space: nowrap; }
-  #nav-sperr { display: none; float: left; margin: 8px 22px 0 0; } body[class*="fokus-"] #nav-sperr { display: block; } /* Henning 23.12.: Sperren überall ganz rechts; Mina 23.12. 18:17: doch ganz links */
+  /* Mina 23.12. 21:19: Sperren steht in der Icon-Reihe direkt links neben Bus & Bahn (icons.js) */
   .ni-spuel { border-color: #64b5f6 !important; } .ni-spuel span { color: #64b5f6; font-weight: 600; } /* Henning 2.12.: Spülmaschine läuft */
   #sp-icons { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
   .sp-ik { position: relative; width: 124px; border-radius: 16px; padding: 16px 4px 14px; text-align: center; background: -webkit-linear-gradient(top, rgba(255,255,255,.07), rgba(255,255,255,.025)); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.10); box-sizing: border-box; }
@@ -5521,7 +5521,7 @@ window.MIT_ANGEBOTE = true;
   var uhr = document.getElementById("uhr"), sperr = document.createElement("div");
   sperr.id = "nav-sperr"; sperr.className = "ni"; sperr.setAttribute("data-ziel", "sperr");
   sperr.innerHTML = svg("sperr", 30) + "<span>Sperren</span>";
-  uhr.parentNode.insertBefore(sperr, uhr); // beide float:right, das erste Element steht außen
+  reihe.insertBefore(sperr, reihe.firstChild); // Mina 23.12. 21:19: überall direkt links neben Bus & Bahn
   sperr.addEventListener("click", function (e) { e.stopPropagation(); if (window.RuheJetzt) window.RuheJetzt(); }, false);
   reihe.addEventListener("click", function (e) {
     var el = e.target;
