@@ -3376,7 +3376,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       "</div>");
     // Mina 30.11. 13:19: Hinweis als eigene Zeile unter dem Wetter, sonst rutscht die Wolke raus
     var wh = $("sp-whin"); if (!wh) { wh = document.createElement("div"); wh.id = "sp-whin"; $("sp-wetter").appendChild(wh); }
-    wh.style.display = hin ? "" : "none"; if (wh.textContent !== hin) wh.textContent = hin;
+    wh.style.display = hin ? "" : "none"; var hq = $("aod-hinweise"), hh = hq ? hq.innerHTML : ""; if (wh._h !== hh) { wh.innerHTML = hh; wh._h = hh; } // samt Zeilen und Warnfarbe
     var h = "";
     if (d && d.hourly && d.hourly.time) { // nächste vier Zeitpunkte 8, 11, 14, 17, 20 … Uhr
       var H = d.hourly, n = 0;
@@ -3981,19 +3981,21 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     for (var k = 1; k < reihe.length; k++) if (reihe[k].nass) return was + " in ca. " + min(reihe[k].t) + " Min";
     return "";
   }
+  function wann(t, ende) { // „18 Uhr“, „morgen 6 Uhr“, „Fr 24 Uhr“; Mitternacht zählt als Ende des Vortags
+    var d = new Date(t), h = d.getHours(), m = d.getMinutes(), tag = new Date(ende && !h && !m ? t - 60000 : t), n = new Date();
+    var diff = Math.round((new Date(tag.getFullYear(), tag.getMonth(), tag.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000);
+    return (diff === 0 ? "" : diff === 1 ? "morgen " : ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][tag.getDay()] + " ") + (tag.getTime() !== t ? "24" : h + (m ? ":" + zwei(m) : "")) + " Uhr";
+  }
   function warnTexte() {
     var jetzt = Date.now(), html = "", schon = {};
     for (var i = 0; i < warnungen.length; i++) {
       var w = warnungen[i], von = Date.parse(w.onset), bis = Date.parse(w.expires);
-      if (w.severity !== "severe" && w.severity !== "extreme") continue; // nur Stufe Rot und höher (Mina 26.11.)
+      if (w.severity !== "moderate" && w.severity !== "severe" && w.severity !== "extreme") continue; // ab Stufe Orange (Henning 23.12., vorher nur Rot)
       if (bis && bis < jetzt) continue;
       if (von && von > jetzt + 24 * 3600000) continue;
       var name = wort(w.event_de || ""); if (!name || schon[name]) continue; schon[name] = 1;
-      var heute = new Date().toDateString(), zeit;
-      if (von && von > jetzt) zeit = "ab " + (new Date(von).toDateString() === heute ? "" : "morgen ") + uhr(new Date(von)) + " Uhr";
-      else if (bis) zeit = "bis " + (new Date(bis).toDateString() === heute ? "" : "morgen ") + uhr(new Date(bis)) + " Uhr";
-      else zeit = "";
-      html += '<span class="aod-warn" style="color:' + (FARBE[w.severity] || FARBE.minor) + '"><span class="aod-warn-zeichen">&#9888;&#xFE0E;</span> DWD-Warnung: ' + name + (zeit ? ' <span class="aod-warn-zeit">' + zeit + "</span>" : "") + "</span>";
+      var zeit = (von && von > jetzt ? "ab " + wann(von, false) : "") + (bis ? (von && von > jetzt ? " " : "") + "bis " + wann(bis, true) : "");
+      html += '<span class="aod-warn" style="color:' + (FARBE[w.severity] || FARBE.minor) + '"><span class="aod-warn-zeichen">&#9888;&#xFE0E;</span> ' + name + (zeit ? ' <span class="aod-warn-zeit">' + zeit + "</span>" : "") + "</span>";
     }
     return html;
   }
@@ -7376,7 +7378,7 @@ Vertretung.start("vertretung");
   .pan #sp-wsym { display: none; } .pan #sp-wwerte { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .pan #sp-wwerte .sp-t { font-size: 66px; letter-spacing: -2px; margin-right: 16px; } .pan #sp-wwerte .sp-b { font-size: 16px; font-weight: 500; color: #fff; }
   .pan #sp-reihe > #sp-wetter > #sp-std { margin: 0 0 0 10px; color: #fff; font-size: 14px; } .pan #sp-std > div { margin: 0 0 0 16px; } .pan #sp-std b { color: #fff; margin: 2px 0 0; } .pan #sp-std svg { display: none; }
-  .pan #sp-reihe > #sp-wetter > #sp-whin { position: absolute; left: 0; top: 74px; width: 100%; margin: 0; text-align: left; color: #fff; font-weight: 500; }
+  .pan #sp-reihe > #sp-wetter > #sp-whin { position: absolute; left: 0; top: 72px; width: 560px; margin: 0; text-align: left; color: #fff; font-weight: 500; line-height: 1.45; } .pan #sp-whin .aod-warn { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; } .pan #sp-whin .aod-warn-zeit { font-weight: 500; color: #fff; margin-left: 4px; }
   /* Henning 23.12.: Temperatur immer genau auf Höhe der Uhrzeit; langer Text schiebt nichts in eine zweite Zeile, dafür entfällt die letzte Stunde */
   .pan #sp-reihe > #sp-wetter { width: 436px; height: 66px; -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
   .pan #sp-wwerte .sp-t { font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; font-weight: 300; }
