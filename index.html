@@ -3588,7 +3588,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return '<div id="sp-icons">' + h + "</div>";
   }
   function abfahrten(d) {
-    var m = d.getHours() * 60 + d.getMinutes(), werktag = d.getDay() >= 1 && d.getDay() <= 5;
+    var m = d.getHours() * 60 + d.getMinutes(), werktag = d.getDay() >= 1 && d.getDay() <= 5 && !(window.Ferien && window.Ferien.frei && window.Ferien.frei()); // Mina 23.12.: in den Ferien kein Bus & Bahn morgens
     if (window.NavIcons && !/[?&]icons=0/.test(location.search) && (/[?&]icons=1/.test(location.search) || !(werktag && m >= 360 && m < 540))) { setze("sp-abf", iconKacheln(d.getTime())); return; }
     var mitRingen = /[?&]ringe=1/.test(location.search) || (!/[?&]ringe=0/.test(location.search) && werktag && m >= 360 && m <= 444); // Mina 29.11.: 06:00–07:24
     setze("sp-abf", mitRingen ? ringe(d.getTime()) : uebersicht(d.getTime()));
@@ -5983,6 +5983,7 @@ window.MIT_ANGEBOTE = true;
     if (!quelle() && !d._abruf) return false; // erst, wenn OwnTracks eingerichtet ist (oder Kurzbefehl-Daten kamen)
     var j = new Date(), m = j.getHours() * 60 + j.getMinutes();
     if (j.getDay() === 0 || j.getDay() === 6 || m < HW_START || m >= HW_ENDE) return false; // Henning 11.12.: nur Mo–Fr
+    if (window.Ferien && window.Ferien.frei && window.Ferien.frei()) return false; // Mina 23.12.: in den Ferien kein Heimweg
     // Henning 14.12.: Wer heute schon zu Hause angekommen ist, gilt bis zum Abend als zu Hause (Anna ging 16:40 wieder los →
     // Karte kam zurück). Karte bleibt noch 10 Min, nachdem das letzte Kind angekommen ist (Ankunftszeit = Zeit der Meldung).
     var h = {}, tag = j.toDateString(), fertig = 0;
@@ -6303,7 +6304,7 @@ window.MIT_ANGEBOTE = true;
   function abholen() {
     var q = quelle(), j = new Date(), m = j.getHours() * 60 + j.getMinutes();
     if (!q) return;
-    if (!/[?&]heimweg=1/.test(location.search) && (j.getDay() === 0 || j.getDay() === 6 || m < HW_START - 5 || m >= HW_ENDE)) return;
+    if (!/[?&]heimweg=1/.test(location.search) && (j.getDay() === 0 || j.getDay() === 6 || m < HW_START - 5 || m >= HW_ENDE || (window.Ferien && window.Ferien.frei && window.Ferien.frei()))) return;
     var x = new XMLHttpRequest();
     x.open("GET", q.url.replace(/\/+$/, "") + "/orte?k=" + encodeURIComponent(q.k) + "&t=" + Date.now(), true);
     x.timeout = 20000;
@@ -6380,6 +6381,13 @@ window.MIT_ANGEBOTE = true;
     return null;
   }
   function an() { return !!aktiv(); }
+  // Mina 23.12.: schulfrei (kein Bus & Bahn morgens, kein Heimweg); der letzte Schultag zählt noch als Schultag
+  function frei() { // ab dem Tag nach dem letzten Schultag bis einschließlich zum letzten Ferientag
+    var m = /[?&]ferien=(\w+)/.exec(location.search), d = new Date();
+    if (m) return !!NAMEN[m[1]];
+    for (var i = 0; i < FERIEN.length; i++) if (d >= tag(FERIEN[i][1], 1) && d < tag(FERIEN[i][2], 1)) return true;
+    return false;
+  }
 
   /* ---------- Motive: einmal auf eine Leinwand gemalt (100 × 130 Einheiten), danach nur noch ein festes Bild ---------- */
   var LAMPEN = []; // Lichter am Weihnachtsbaum (dort glitzert es)
@@ -6651,7 +6659,7 @@ window.MIT_ANGEBOTE = true;
     }
   }
   setInterval(glitzern, 140); setInterval(tick, 500); setInterval(funkeln, 2000);
-  window.Ferien = { an: an, block: block };
+  window.Ferien = { an: an, frei: frei, block: block };
 })();
 
 </script>
