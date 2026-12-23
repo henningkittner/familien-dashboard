@@ -754,7 +754,14 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     return raus;
   }
-  function laden() { try { return JSON.parse(localStorage.getItem(SPEICHER)); } catch (e) { return null; } }
+  function laden() {
+    var d = null; try { d = JSON.parse(localStorage.getItem(SPEICHER)); } catch (e) {}
+    if (d && d.termine && window.Starship) { // Mina 23.12.: Starship-Starts mit einsortieren (starship.js)
+      d.termine = d.termine.concat(window.Starship.termine());
+      d.termine.sort(function (a, b) { return a.start - b.start || (b.ganz ? 1 : 0) - (a.ganz ? 1 : 0); });
+    }
+    return d;
+  }
   function speichern(d) { try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch (e) {} }
   function tagBeginn(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
   function tagTitel(t, heute) {
@@ -812,7 +819,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   uebernehmen();
   // Safari lädt die Seite nicht neu, wenn der Kurzbefehl nur eine neue #-Adresse schickt (vor dem Vertretungsplan registriert, der die Adresse leert)
   window.addEventListener("hashchange", function () { uebernehmen(); zeichnen(); });
-  window.Kalender = { zeichnen: zeichnen, geburtstage: geburtstage };
+  window.Kalender = { zeichnen: zeichnen, daten: laden, geburtstage: geburtstage };
   zeichnen();
   setInterval(zeichnen, 60000);
 })();
@@ -3485,7 +3492,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   /* ---------- Termine ---------- */
   function tagBeginn(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
   function termine(jetzt) { // Mina 30.11.: nach Tagen gruppiert wie auf Home, Uhrzeiten bündig
-    var d = null; try { d = JSON.parse(localStorage.getItem("kalender_v1")); } catch (e) {}
+    var d = window.Kalender ? window.Kalender.daten() : null;
     var heute = tagBeginn(jetzt), z = [], rot = 0, letzter = null, n = 0;
     if (d && d.termine) for (var i = 0; i < d.termine.length && n < 10; i++) {
       var t = d.termine[i];
@@ -3577,7 +3584,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var n = 0, kinder = document.querySelectorAll("#vertretung .vp-kind");
     for (i = 0; i < kinder.length; i++) { var tg = kinder[i].querySelector(".vp-tag"); if (tg) n += tg.querySelectorAll(".vp-zeile:not(.vp-leer-zeile)").length; }
     info.schule = n ? n + (n === 1 ? " Änderung" : " Änderungen") : window.Ferien && window.Ferien.an() ? "Ferien" : "keine Änderungen";
-    var kd = null; try { kd = JSON.parse(localStorage.getItem("kalender_v1")); } catch (e) {}
+    var kd = window.Kalender ? window.Kalender.daten() : null;
     var heute = tagBeginn(jetzt), k = 0;
     if (kd && kd.termine) for (i = 0; i < kd.termine.length; i++) { var te = kd.termine[i]; if (te.ende > jetzt && te.start < heute + 864e5) k++; }
     info.kal = k ? k + " heute" : "keine heute";
@@ -5590,6 +5597,80 @@ window.MIT_ANGEBOTE = true;
 })();
 
 </script>
+<script>
+/* Starship-Starttage (Mina 23.12.2026): Popup am Starttag (popups.js) + Zeile bei den Terminen (kalender.js, sperr.js).
+   Quelle: Launch Library 2 (thespacedevs.com), frei, ohne Schlüssel, max. 15 Abrufe/Std. je Anschluss. Starts verschieben sich oft,
+   darum alle 6 Std. neu, in den 3 Tagen davor stündlich, in den letzten 6 Std. alle 15 Min.
+   Nur Starts mit bestätigtem Tag (Go/TBC/Hold), keine Platzhalter wie „irgendwann im Januar“.
+   Ein „Tag“ geht von 6 bis 6 Uhr: ein Start um 0:30 Uhr wird schon am Tag davor gemeldet („heute Nacht“). ES5.
+   Test: ?starship=tag, =nacht oder =offen (Uhrzeit noch offen) */
+(function () {
+  var KEY = "starship_v1", STD = 3600000, URL = "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?search=Starship&mode=list&limit=5";
+  var TEST = (location.search.match(/[?&]starship=(\w+)/) || [])[1], laeuft = false;
+  function lies() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function schreib(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+  function mitternacht(t, plus) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (plus || 0)).getTime(); }
+  function tag6(t) { return mitternacht(t - 6 * STD); }
+  function auswerten(antwort) {
+    var raus = [], r = antwort.results, i;
+    for (i = 0; i < r.length; i++) {
+      var x = r[i], st = x.status && x.status.id, g = x.net_precision ? x.net_precision.id : 99;
+      if (!/^Starship/.test(x.name) || !(st === 1 || st === 5 || st === 8) || g > 5) continue; // g: 0–2 Uhrzeit bekannt, 3–5 nur der Tag
+      var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(x.net), flug = /Flight (\d+)/.exec(x.name);
+      raus.push({ start: g > 2 ? new Date(+m[1], m[2] - 1, +m[3]).getTime() : new Date(x.net).getTime(), ganz: g > 2, flug: flug ? flug[1] : "" });
+    }
+    return raus;
+  }
+  function starts() {
+    var n = Date.now();
+    if (TEST) return [{ start: TEST === "nacht" ? mitternacht(n - 6 * STD, 1) + 0.5 * STD : TEST === "offen" ? mitternacht(n) : n + 2 * STD, ganz: TEST === "offen", flug: "17" }];
+    var d = lies();
+    return d.zeit && n - d.zeit < 24 * STD ? d.starts || [] : []; // veraltet: lieber nichts als ein falscher Tag
+  }
+  function heute() { // Start am laufenden Tag (6 bis 6 Uhr), bis 10 Min nach der geplanten Zeit
+    var L = starts(), n = Date.now(), jetzt = tag6(n);
+    for (var i = 0; i < L.length; i++) {
+      var s = L[i], t = s.ganz ? s.start : tag6(s.start);
+      if (t === jetzt && (s.ganz || n < s.start + STD / 6)) return { tag: t, start: s.start, ganz: s.ganz, flug: s.flug, nacht: !s.ganz && new Date(s.start).getHours() < 6 };
+    }
+    return null;
+  }
+  function termine() { // im Format von kalender_v1
+    var L = starts(), raus = [];
+    for (var i = 0; i < L.length; i++) raus.push({ start: L[i].start, ende: L[i].ganz ? mitternacht(L[i].start, 1) : L[i].start + STD / 6, ganz: L[i].ganz,
+      kal: "Starship", titel: "\ud83d\ude80 Starship-Start" + (L[i].flug ? " (Flug " + L[i].flug + ")" : "") });
+    return raus;
+  }
+  function abstand(d) {
+    var n = Date.now(), min = 6 * STD, L = d.starts || [];
+    for (var i = 0; i < L.length; i++) {
+      var bis = (L[i].ganz ? mitternacht(L[i].start, 1) : L[i].start) - n;
+      if (bis > -6 * STD && bis < 6 * STD) return STD / 4;
+      if (bis > 0 && bis < 72 * STD) min = STD;
+    }
+    return min;
+  }
+  function holen() {
+    var d = lies(), n = Date.now();
+    if (TEST || laeuft || n - (d.zeit || 0) < abstand(d) || n - (d.versuch || 0) < STD / 4) return; // versuch: auch nach Fehlern höchstens alle 15 Min
+    d.versuch = n; schreib(d); laeuft = true;
+    var x = new XMLHttpRequest();
+    x.open("GET", URL); x.timeout = 20000;
+    x.onloadend = function () {
+      laeuft = false;
+      if (x.status !== 200) return;
+      try { schreib({ zeit: Date.now(), versuch: n, starts: auswerten(JSON.parse(x.responseText)) }); } catch (e) { return; }
+      if (window.Kalender) window.Kalender.zeichnen();
+    };
+    x.send();
+  }
+  window.Starship = { heute: heute, termine: termine };
+  if (window.Kalender) window.Kalender.zeichnen();
+  setTimeout(holen, 5000);
+  setInterval(holen, 60000);
+})();
+
+</script>
 <style>
   #popup { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 99999; background: rgba(5,8,14,.62); -webkit-tap-highlight-color: transparent; }
   .pp-karte { position: absolute; left: 50%; top: 50%; width: 500px; margin-left: -250px; -webkit-transform: translateY(-50%); transform: translateY(-50%); box-sizing: border-box; padding: 30px 34px 22px; text-align: center; background: #1b2433; border-radius: 18px; border-top: 3px solid #30d158; box-shadow: 0 18px 50px rgba(0,0,0,.55); color: #f2f4f7; font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; }
@@ -5613,6 +5694,7 @@ window.MIT_ANGEBOTE = true;
    3) Solarbank voll (Akku 100 %): einmal am Tag.
    2) Genug Sonne für ein Gerät (window.SolarGeraete, ok = genug Akku/Sonne): je Gerät einmal am Tag.
    4) Geburtstag heute (Kalender, window.Kalender.geburtstage): einmal am Tag, steht vorne.
+   5) Starship startet heute (starship.js): einmal je Starttag, nach einer Verschiebung am neuen Tag wieder. Test: ?starship=tag, =nacht, =offen
    Gemerkt in localStorage popups_v1. Test: ?popup=spuel, =spuelerinnerung, =sonne, =akku, =geburtstag, =angebote, =wasch, =trock, =erinnern oder =fern */
 (function () {
   var KEY = "popups_v1", TEST = (location.search.match(/[?&]popup=(\w+)/) || [])[1];
@@ -5626,6 +5708,7 @@ window.MIT_ANGEBOTE = true;
     wasch: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="24" cy="28" r="9"/><circle cx="24" cy="28" r="4"/>',
     akku: '<rect x="5" y="14" width="34" height="20" rx="4"/><path d="M42 21v6"/><rect x="9" y="18" width="26" height="12" rx="1.5" fill="currentColor" stroke="none"/>',
     torte: '<path d="M8 42h32V27a3 3 0 0 0-3-3H11a3 3 0 0 0-3 3z"/><path d="M8 33c3 0 3 2 6 2s3-2 6-2 3 2 6 2 3-2 6-2 3 2 6 2"/><path d="M17 24v-6M24 24v-6M31 24v-6"/><path d="M17 13c-1.5 1.6-1.5 2.8 0 3.4 1.5-.6 1.5-1.8 0-3.4zM24 13c-1.5 1.6-1.5 2.8 0 3.4 1.5-.6 1.5-1.8 0-3.4zM31 13c-1.5 1.6-1.5 2.8 0 3.4 1.5-.6 1.5-1.8 0-3.4z"/>',
+    rakete: '<path d="M24 4c5 5 7 11 7 18v13H17V22c0-7 2-13 7-18z"/><path d="M17 25l-6 7v7l6-4M31 25l6 7v7l-6-4"/><circle cx="24" cy="18" r="3"/><path d="M21 39v3M24 39v6M27 39v3"/>',
     ang: '<path d="M25 6h15a2 2 0 0 1 2 2v15L23 42a2 2 0 0 1-3 0L6 28a2 2 0 0 1 0-3z"/><circle cx="34" cy="14" r="3"/>',
     trock: '<rect x="9" y="5" width="30" height="38" rx="3"/><line x1="9" y1="13" x2="39" y2="13"/><circle cx="24" cy="28" r="9"/><path d="M21 24c2 2-2 4 0 6M27 24c2 2-2 4 0 6"/>'
   };
@@ -5777,6 +5860,13 @@ window.MIT_ANGEBOTE = true;
       haupt: und(heute) + (heute.length > 1 ? " haben" : " hat") + " heute Geburtstag",
       zusatz: morgen.length ? "Morgen: " + und(morgen) : "Gratulieren nicht vergessen \ud83c\udf89" };
   }
+  function starshipPopup(m) { // Mina 23.12.
+    var S = window.Starship ? window.Starship.heute() : null;
+    if (!S || m.starshipTag === S.tag) return null;
+    return { id: "starship", tag: S.tag, icon: "rakete", farbe: "#64d2ff", titel: "Starship" + (S.flug ? " · Flug " + S.flug : ""),
+      haupt: S.ganz ? "Starship startet heute" : "Starship startet " + (S.nacht ? "heute Nacht" : "heute") + " um " + hhmm(S.start) + " Uhr",
+      zusatz: S.ganz ? "Uhrzeit steht noch nicht fest" : "Geplante Zeit, kann sich noch verschieben" };
+  }
   var startet = false, meldBis = 0;
   function zu(ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
@@ -5800,6 +5890,7 @@ window.MIT_ANGEBOTE = true;
     if (offen && offen.id === "fern") { m.fernWeg = true; m.fernWegZeit = Date.now(); }
     if (offen && offen.id === "waesche") { m.waescheWeg = m.waescheWeg || {}; m.waescheWeg[offen.k] = offen.ende; }
     if (offen && offen.id === "geb") m.gebTag = tag();
+    if (offen && offen.id === "starship") m.starshipTag = offen.tag;
     if (offen && offen.id === "erinnern" && window.ShellyErinnerungWeg) window.ShellyErinnerungWeg(offen.k);
     if (offen && offen.id === "ang") m.angGesehen = offen.alle;
     if (offen && offen.id === "sonne") { if (m.sonneTag !== tag()) { m.sonneTag = tag(); m.sonneWeg = []; } m.sonneWeg = (m.sonneWeg || []).concat(offen.ks); }
@@ -5809,7 +5900,7 @@ window.MIT_ANGEBOTE = true;
     setTimeout(pruefen, 400);
   }
   function pruefen() {
-    var m = lies(), p = gebPopup(m) || spuelPopup(m) || fernPopup(m) || erinnerPopup(m) || waeschePopup(m) || (MIT_SONNE_POPUP || TEST === "sonne" ? sonnePopup(m) : null) || akkuPopup(m) || angPopup(m);
+    var m = lies(), p = gebPopup(m) || spuelPopup(m) || fernPopup(m) || erinnerPopup(m) || waeschePopup(m) || starshipPopup(m) || (MIT_SONNE_POPUP || TEST === "sonne" ? sonnePopup(m) : null) || akkuPopup(m) || angPopup(m);
     if (!el) {
       el = document.createElement("div"); el.id = "popup";
       el.addEventListener("touchend", zu, false); el.addEventListener("click", zu, false);
