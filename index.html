@@ -7396,6 +7396,7 @@ Vertretung.start("vertretung");
   .pan #sp-hw .hw-titel.hw-oben { color: #fff; text-shadow: 0 1px 8px rgba(8,16,34,.6); }
 
   /* ---------- Detailseiten im selben Stil (Henning 23.12.): Landschaft dahinter, Kacheln aus dunklem Glas ohne Farben ---------- */
+  html { background-color: #10151c !important; } body.pan { background: transparent !important; } /* sonst verdeckt die body-Farbe die Landschaft, weil vollbild.js html einfärbt */
   #pan-hinten { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
   #pan-hbaum { position: fixed; left: 75.39%; top: 17.45%; width: 17.77%; height: 30.86%; z-index: -1; pointer-events: none; } body.fokus-vp ~ #pan-hbaum, body.pan-geb ~ #pan-hbaum { display: none; }
   .pan.fokus-vp #vertretung { padding-right: 12px; }
@@ -7549,7 +7550,7 @@ Vertretung.start("vertretung");
     g = x.createRadialGradient(sx, sy, 0, sx, sy, 430); g.addColorStop(0, css(f[4], st)); g.addColorStop(0.25, css(f[4], st * 0.47)); g.addColorStop(1, css(f[4], 0)); x.fillStyle = g; x.fillRect(0, 0, B, H);
     if (L.grau < 0.6) {
       if (L.hell) { x.fillStyle = L.grau ? "rgba(255,251,233,.35)" : "#fffbe9"; x.beginPath(); x.arc(sx, sy, 23, 0, 6.2832); x.fill(); }
-      else if (L.nacht > 0.5 && !L.grau) mondMalen(x, sx, sy, mondphase(MOND_TEST ? new Date(MOND_TEST[1] + "T21:00:00Z") : new Date()));
+      else if (L.nacht > 0.5) mondMalen(x, sx, sy, mondphase(MOND_TEST ? new Date(MOND_TEST[1] + "T21:00:00Z") : new Date())); // bei bedecktem Himmel schimmert er durch die Wolken
     }
     L.sx = sx; L.sy = sy;
   }
@@ -7689,8 +7690,15 @@ Vertretung.start("vertretung");
     }
     c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;z-index:1"; b.insertBefore(c, b.querySelector(".xm-bild").nextSibling);
   }
+  // Henning 23.12.: Temperatur genau auf Höhe der Uhrzeit, am Gerät nachgemessen statt nur gerechnet
+  function hoehe() {
+    var w = $("sp-wetter"), t = document.querySelector("#sp-wwerte .sp-t"), u = $("sp-uhr"); if (!w || !t || !u) return;
+    var a = t.getBoundingClientRect(), b = u.getBoundingClientRect(), d = (b.top + b.bottom - a.top - a.bottom) / 2;
+    if (a.height && b.height && Math.abs(d) > 0.5 && Math.abs(d) < 120) w.style.top = (parseFloat(window.getComputedStyle(w).top) || 0) + d + "px";
+  }
   function pruefen() {
     if (!sichtbar()) { war = false; return; }
+    hoehe();
     var L = lage(), m = motiv(); L.start = startTag(); L.jz = m || L.start ? "" : jahreszeit(); // Weihnachtsbaum und Startturm gehen vor
     document.body.className = document.body.className.replace(/\s*\bpan-szene\b/g, "") + (SZENEN[L.jz] ? " pan-szene" : "");
     var s = L.code + "|" + L.start + m + L.jz + "|" + L.f[0].join() + "|" + L.f[3].join() + "|" + (L.hell ? Math.round(L.teil * 60) : "n");
