@@ -7366,8 +7366,8 @@ Vertretung.start("vertretung");
   #pan-bild { position: absolute; left: 0; top: 0; width: 1024px; height: 768px; overflow: hidden; pointer-events: none; }
   #pan-bild > * { position: absolute; left: 0; top: 0; } #pan-himmel, #pan-berge { width: 1024px; height: 768px; }
   #pan-blitz { right: 0; bottom: 0; background: #dfe8ff; opacity: 0; }
-  #pan-bild > #pan-motiv { left: 772px; top: 134px; width: 182px; height: 237px; }
-  #pan-motiv .xm-ferien { margin: 0; } #pan-motiv .xm-baum { width: 182px; height: 237px; margin: 0; } #pan-motiv .xm-text { display: none; }
+  #pan-bild > #pan-motiv { left: 783px; top: 96px; width: 160px; height: 208px; }
+  #pan-motiv .xm-ferien { margin: 0; } #pan-motiv .xm-baum { width: 160px; height: 208px; margin: 0; } #pan-motiv .xm-text { display: none; }
   .pan .xm-ferien .xm-fall { display: none; }
   .pan #sp { background: #0b1220; } .pan #sp-in { padding: 0; }
   .pan #sp-kopf, .pan #sp-kach, .pan #sp-abf, .pan #sp-wetter, .pan #sp-geraete { position: absolute; margin: 0; box-sizing: border-box; }
@@ -7378,7 +7378,7 @@ Vertretung.start("vertretung");
   .pan #sp-wsym { display: none; } .pan #sp-wwerte { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .pan #sp-wwerte .sp-t { font-size: 66px; letter-spacing: -2px; margin-right: 16px; } .pan #sp-wwerte .sp-b { font-size: 16px; font-weight: 500; color: #fff; }
   .pan #sp-reihe > #sp-wetter > #sp-std { margin: 0 0 0 10px; color: #fff; font-size: 14px; } .pan #sp-std > div { margin: 0 0 0 16px; } .pan #sp-std b { color: #fff; margin: 2px 0 0; } .pan #sp-std svg { display: none; }
-  .pan #sp-reihe > #sp-wetter > #sp-whin { position: absolute; left: 0; top: 72px; width: 560px; margin: 0; text-align: left; color: #fff; font-weight: 500; line-height: 1.45; } .pan #sp-whin .aod-warn { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; } .pan #sp-whin .aod-warn-zeit { font-weight: 500; color: #fff; margin-left: 4px; }
+  .pan #sp-reihe > #sp-wetter > #sp-whin { position: absolute; left: 0; top: 72px; width: 560px; margin: 0; text-align: left; color: #fff; font-weight: 500; line-height: 1.45; } .pan #sp-whin .aod-warn { display: table; background: rgba(9,15,28,.6); border-radius: 9px; padding: 1px 9px; margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; } .pan #sp-whin .aod-warn-zeit { font-weight: 500; color: #fff; margin-left: 4px; }
   /* Henning 23.12.: Temperatur immer genau auf Höhe der Uhrzeit; langer Text schiebt nichts in eine zweite Zeile, dafür entfällt die letzte Stunde */
   .pan #sp-reihe > #sp-wetter { width: 436px; height: 66px; -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
   .pan #sp-wwerte .sp-t { font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; font-weight: 300; }
@@ -7391,6 +7391,7 @@ Vertretung.start("vertretung");
   .pan #sp-kach { left: 36px; right: 36px; top: 370px; bottom: 162px; }
   .pan #sp-kach > #sp-schule, .pan #sp-kach > #sp-hw, .pan #sp-rechts > #sp-termine, .pan #sp-abf { background: rgba(9,15,28,.64); border: 1px solid rgba(255,255,255,.16); border-radius: 22px; box-sizing: border-box; }
   .pan #sp-kach > #sp-schule { -webkit-flex: 0 0 560px; flex: 0 0 560px; padding: 14px 20px 10px; } .pan #sp-kach > #sp-rechts { -webkit-flex: 1 1 0; flex: 1 1 0; margin-left: 16px; } .pan #sp-rechts > #sp-termine { padding: 14px 20px 10px; }
+  body.pan.pan-ferien:not(.hw-an):not(.pan-geb) #sp-kach > #sp-rechts { margin-top: -66px; } /* Henning 23.12.: Baum höher, dafür mehr Termine */
   .pan #sp-kach h3 { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.65); text-transform: none; letter-spacing: 0; margin-bottom: 5px; }
   .pan #sp-kach p { font-size: 17.5px; line-height: 1.43; color: #fff; } .pan .sp-k { font-size: 21px; font-weight: 600; color: #fff; } .pan .sp-k small, .pan #sp .sp-gr, .pan #sp-termine .sp-tz i, .pan #sp-kach h3 .sp-stand { color: rgba(255,255,255,.62); }
   .pan #sp-kach .sp-rot { color: #ff9d8a; } .pan #sp-termine .sp-tz.sp-rot { color: #fff; } .pan #sp-termine .sp-tt { font-size: 17px; color: #fff; } .pan #sp-termine .sp-tt small { color: rgba(255,255,255,.62); }
@@ -7411,7 +7412,7 @@ Vertretung.start("vertretung");
   /* ---------- Detailseiten im selben Stil (Henning 23.12.): Landschaft dahinter, Kacheln aus dunklem Glas ohne Farben ---------- */
   html { background-color: #10151c !important; } body.pan { background: transparent !important; } /* sonst verdeckt die body-Farbe die Landschaft, weil vollbild.js html einfärbt */
   #pan-hinten { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-  #pan-hbaum { position: fixed; left: 75.39%; top: 17.45%; width: 17.77%; height: 30.86%; z-index: -1; pointer-events: none; } body.fokus-vp ~ #pan-hbaum, body.pan-geb ~ #pan-hbaum { display: none; }
+  #pan-hbaum { position: fixed; left: 76.46%; top: 12.5%; width: 15.63%; height: 27.08%; z-index: -1; pointer-events: none; } body.fokus-vp ~ #pan-hbaum, body.pan-geb ~ #pan-hbaum { display: none; }
   .pan.fokus-vp #vertretung { padding-right: 12px; }
   .pan[class*="fokus-"] #raster, .pan[class*="fokus-"] #vertretung .vp-kind, .pan[class*="fokus-"] .kal-bereich, .pan[class*="fokus-"] .wd-jetzt, .pan[class*="fokus-"] .wd-kachel, .pan[class*="fokus-"] .wd-box, .pan[class*="fokus-"] .sd-box, .pan[class*="fokus-"] .se-live, .pan[class*="fokus-"] .se-oben { background: rgba(9,15,28,.66) !important; border: 1px solid rgba(255,255,255,.16) !important; border-radius: 18px !important; box-shadow: none !important; }
   .pan[class*="fokus-"] .kal-gruppe { background: rgba(255,255,255,.07) !important; } .pan[class*="fokus-"] .sd-tabs { background: rgba(9,15,28,.66) !important; } .pan[class*="fokus-"] .sd-tabs .an { background: rgba(255,255,255,.2) !important; }
@@ -7578,8 +7579,8 @@ Vertretung.start("vertretung");
     }
     pfad(x, WALD, css(f[13])); x.restore(); x.fillStyle = css(f[13]); x.fillRect(0, H - HOCH - 2, B, HOCH + 2);
     if (huegel) { // Schneehügel für den Weihnachtsbaum
-      g = x.createLinearGradient(0, 340, 0, H); g.addColorStop(0, css(f[16])); g.addColorStop(0.22, css(f[17])); g.addColorStop(0.6, css(f[18]));
-      pfad(x, "M455 768C530 478 730 340 890 340C950 341 1000 350 1024 358V768Z", g);
+      x.save(); x.translate(0, -63); g = x.createLinearGradient(0, 340, 0, H); g.addColorStop(0, css(f[16])); g.addColorStop(0.22, css(f[17])); g.addColorStop(0.6, css(f[18]));
+      pfad(x, "M455 768C530 478 730 340 890 340C950 341 1000 350 1024 358V840H434Z", g); x.restore();
     }
   }
   function wolkeMalen(c, L) {
