@@ -2637,9 +2637,28 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function wattBei(prof, m) { // Watt zur Minute m (letzter Wert davor)
     var w = null; for (var i = 0; i < prof.length && prof[i][0] <= m; i++) w = prof[i][1]; return w;
   }
+  // Henning 23.12. (Diagnose): Trockner „Warm mit Zeiteinstellung“ (kurz, 20–80 Min, < 0,5 kWh) verdirbt die Ansage
+  // für normale Läufe → beim Lernen weglassen. Waschmaschine: Normal ca. 3 Std., Speed Perfect ca. 1¾ Std.; in der
+  // ersten Stunde sehen beide gleich aus. Speed Perfect schleudert schon zwischen Min. 50 und 90 (Pulse 120–1000 W),
+  // Normal erst ab ca. Min. 115. Bis dahin gilt Normal.
+  function nutzbar(k, r) {
+    var d = (r.ende - r.start) / 60000;
+    if (d < 10) return false;
+    if (k === "trock" && d < 90 && (r.kwh == null || r.kwh < 0.5)) return false;
+    return true;
+  }
+  function median(a, std) { if (!a.length) return std; a = a.slice().sort(function (x, y) { return x - y; }); return a[Math.floor(a.length / 2)]; }
+  function speedPuls(prof) { var n = 0; for (var i = 0; prof && i < prof.length; i++) if (prof[i][0] >= 50 && prof[i][0] <= 90 && prof[i][1] >= 120 && prof[i][1] < 1000) n++; return n >= 2; }
   window.ShellyDauer = function (k, std) {
-    var alle = ((lies(LAEUFE) || {})[k] || []).filter(function (r) { return r.ende - r.start >= 10 * 60000; });
+    var alle = ((lies(LAEUFE) || {})[k] || []).filter(function (r) { return nutzbar(k, r); });
     var l = (lies(LAUF) || {})[k] || {}, jetzt = Date.now(), seit = l.start ? (jetzt - l.start) / 60000 : 0, best = null, i, m;
+    if (k === "wasch") {
+      var kurz = [], lang = [];
+      for (i = Math.max(0, alle.length - 20); i < alle.length; i++) { var dd = (alle[i].ende - alle[i].start) / 60000; (dd < 150 ? kurz : lang).push(dd); }
+      var speed = l.start && speedPuls(l.prof), dm = speed ? median(kurz, 105) : median(lang, 190);
+      if (l.start && dm < seit + 5) dm = seit + 5; // länger als gedacht: nie in der Vergangenheit enden
+      return { min: dm, quelle: speed ? "Speed Perfect" : "Normalprogramm" };
+    }
     if (l.start && l.prof && seit >= 15) {
       var bis = Math.min(60, Math.floor(seit));
       for (i = 0; i < alle.length; i++) {
