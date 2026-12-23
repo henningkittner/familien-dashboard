@@ -821,10 +821,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var laeuft = !t.ganz && t.start <= jetzt && t.ende > jetzt;
       if (t.ganz) { ganzZeile = { tag: tag, texte: [text] }; ganzListe.push(ganzZeile); text = "@@G" + (ganzListe.length - 1) + "@@"; } else ganzZeile = null;
       html += '<div class="kal-termin' + (laeuft ? " laeuft" : "") + '"><span class="kal-punkt" style="background:' + farbe(t.kal) + '"></span>' +
-        '<span class="kal-zeit">' + zeit + '</span><span class="kal-text">' + text + "</span></div>";
+        (fokus && t.ganz ? "" : '<span class="kal-zeit">' + zeit + "</span>") + '<span class="kal-text">' + text + "</span></div>";
       zeilen++;
     }
-    html = html.replace(/@@G(\d+)@@/g, function (m, n) { return ganzListe[n].texte.join(" &amp; "); });
+    html = html.replace(/@@G(\d+)@@/g, function (m, n) { var L = ganzListe[n].texte; // Detailseite (Henning 23.12.): ohne „ganztägig“, jeder Titel bleibt am Stück
+      return fokus ? '<span class="kal-ganz">' + L.join(' &amp;</span> <span class="kal-ganz">') + "</span>" : L.join(" &amp; "); });
     if (html) html += "</div>";
     if (!html) html = '<div class="kal-leer">Keine Termine in den nächsten Tagen</div>';
     if (rest) html += '<div class="kal-mehr">+ ' + rest + " weitere" + (fokus ? "" : " · antippen") + "</div>";
@@ -4174,9 +4175,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-kal .kal-titel:before { display: none !important; }
   body.fokus-kal #kalender .kal-termin { background: transparent; border-top: 1px solid rgba(255,255,255,.06); border-radius: 0; padding: 5px 0; margin: 0; font-size: 14px; -webkit-align-items: flex-start; align-items: flex-start; }
   body.fokus-kal #kalender .kal-termin.laeuft { background: rgba(48,209,88,.12); border-radius: 6px; }
-  body.fokus-kal #kalender .kal-zeit { color: #8f9bb0; font-weight: 300; font-size: 14px; width: auto; min-width: 44px; margin-right: 8px; white-space: nowrap; }
+  body.fokus-kal #kalender .kal-zeit { color: #8f9bb0; font-weight: 300; font-size: 14px; width: auto; min-width: 38px; margin-right: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   body.fokus-kal #kalender .kal-punkt { margin-top: 5px; }
-  body.fokus-kal #kalender .kal-text { font-weight: 400; color: #dfe6f2; white-space: normal; overflow: visible; min-width: 0; -webkit-hyphens: auto; hyphens: auto; word-wrap: break-word; overflow-wrap: break-word; }
+  body.fokus-kal #kalender .kal-text { font-weight: 400; color: #dfe6f2; white-space: normal; overflow: visible; min-width: 0; word-wrap: break-word; overflow-wrap: break-word; } body.fokus-kal #kalender .kal-ganz { display: inline-block; max-width: 100%; }
   body.fokus-kal #kalender { -webkit-column-count: auto !important; column-count: auto !important; -webkit-column-gap: 0 !important; column-gap: 0 !important; -webkit-column-rule: none !important; column-rule: none !important; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -6px; }
   body.fokus-kal #kalender .kal-gruppe { box-sizing: border-box; width: -webkit-calc(25% - 12px); width: calc(25% - 12px); margin: 5px 6px; background: #232d3e; border-radius: 12px; padding: 8px 12px 4px; }
   body.fokus-kal #kalender .kal-tag { margin: 0 0 4px; text-transform: none; letter-spacing: 0; }
