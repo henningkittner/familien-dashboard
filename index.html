@@ -7404,12 +7404,12 @@ Vertretung.start("vertretung");
   .pan #sp-reihe > #sp-wetter { width: 436px; height: 66px; -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
   .pan #sp-wwerte .sp-t { font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; font-weight: 300; }
   .pan #sp-reihe > #sp-wetter > #sp-std { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; height: 42px; overflow: hidden; -webkit-flex-wrap: wrap; flex-wrap: wrap; } .pan #sp-std > div { height: 60px; }
-  .pan #sp-reihe > #sp-geraete { left: 36px; top: 216px; height: 138px; padding: 13px 10px 0; border-radius: 22px; background: rgba(9,15,28,.5); border: 1px solid rgba(255,255,255,.16); -webkit-align-items: flex-start; align-items: flex-start; }
+  .pan #sp-reihe > #sp-geraete { left: 36px; top: 238px; height: 138px; padding: 13px 10px 0; border-radius: 22px; background: rgba(9,15,28,.5); border: 1px solid rgba(255,255,255,.16); -webkit-align-items: flex-start; align-items: flex-start; }
   .pan #sp-geraete .sp-g { width: 106px; margin: 0 1px; color: #fff; font-size: 14px; font-weight: 500; } .pan #sp-geraete .sp-g > div + div { font-size: 12.5px !important; line-height: 1.15 !important; max-width: 106px !important; }
   .pan #sp-geraete circle[stroke="#2b3547"] { stroke: rgba(255,255,255,.22); fill: rgba(6,12,24,.35); }
   .pan.sp-mitbanner #sp-reihe > #sp-geraete { padding-left: 20px; background: -webkit-linear-gradient(left, rgba(24,110,62,.78), rgba(10,40,36,.62)); background: linear-gradient(100deg, rgba(24,110,62,.78), rgba(10,40,36,.62)); border-color: rgba(110,235,150,.55); }
   .pan #sp-geraete .sp-sonne { width: 196px; padding-top: 10px; font-size: 27px; font-weight: 600; line-height: 1.15; color: #fff; text-align: left; } .pan .sp-sonne small { display: block; font-size: 16px; font-weight: 400; color: #a5f0bd; margin-top: 6px; }
-  .pan #sp-kach { left: 36px; right: 36px; top: 370px; bottom: 162px; }
+  .pan #sp-kach { left: 36px; right: 36px; top: 392px; bottom: 140px; }
   .pan #sp-kach > #sp-schule, .pan #sp-kach > #sp-hw, .pan #sp-rechts > #sp-termine, .pan #sp-abf { background: rgba(9,15,28,.64); border: 1px solid rgba(255,255,255,.16); border-radius: 22px; box-sizing: border-box; }
   .pan #sp-kach > #sp-schule { -webkit-flex: 0 0 560px; flex: 0 0 560px; padding: 14px 20px 10px; } .pan #sp-kach > #sp-rechts { -webkit-flex: 1 1 0; flex: 1 1 0; margin-left: 16px; } .pan #sp-rechts > #sp-termine { padding: 14px 20px 10px; }
   .pan #sp-kach h3 { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.65); text-transform: none; letter-spacing: 0; margin-bottom: 5px; }
@@ -7418,7 +7418,7 @@ Vertretung.start("vertretung");
   .pan #sp-schule .sp-sa { margin-top: 4px; }
   .pan #sp .sp-badge { box-shadow: 0 0 0 5px rgba(255,69,58,.25); min-width: 26px; height: 26px; line-height: 26px; font-size: 15px; padding: 0 7px; right: -8px; top: -10px; }
   .pan #sp-schule .xm-ferien { margin: 0 0 8px; text-align: left; } .pan #sp-schule .xm-ferien .xm-baum { display: none; } .pan #sp-schule .xm-ferien .xm-text { font-size: 28px; } .pan #sp-schule .xm-ferien .xm-text small { display: inline; font-size: 16px; color: rgba(255,255,255,.65); margin-left: 12px; }
-  .pan #sp-abf { left: 36px; right: 36px; bottom: 34px; height: 112px; padding: 0 8px; }
+  .pan #sp-abf { left: 36px; right: 36px; bottom: 12px; height: 112px; padding: 0 8px; }
   .pan #sp-icons { height: 110px; -webkit-align-items: center; align-items: center; } .pan #sp-icons .sp-ik { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 4px 2px; width: auto; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; }
   .pan .sp-ik svg { width: 38px; height: 38px; margin-bottom: 5px; } .pan .sp-ik-t { font-size: 15px; font-weight: 600; } .pan .sp-ik-u { font-size: 13px; color: rgba(255,255,255,.62); } .pan #sp #sp-icons .sp-badge { right: 50%; margin-right: -38px; top: -4px; }
   .pan #sp-ringe { height: 110px; -webkit-align-items: center; align-items: center; } .pan .sp-r { position: relative; -webkit-flex: 1 1 0; flex: 1 1 0; width: auto; min-width: 0; height: 88px; padding: 6px 4px 0 112px; box-sizing: border-box; text-align: left; }
@@ -7733,10 +7733,10 @@ Vertretung.start("vertretung");
     var k = $("sp-kach"), g = $("sp-geraete"), w = $("sp-whin"), b = document.body.className, d = 0;
     if (!p || !k || !g) return;
     if (/\bpan-ferien\b/.test(b) && !/\b(hw-an|pan-geb)\b/.test(b)) {
-      var frei = 216 - 74, wu = w && w.offsetHeight ? 32 + w.offsetTop + w.offsetHeight + 12 : 0; // unter den Wetterhinweisen bleibt Luft
-      d = Math.max(0, Math.min(66, Math.ceil(p.offsetTop + p.scrollHeight + 12 - 236), wu ? 216 - wu : frei));
+      var frei = 238 - 74, wu = w && w.offsetHeight ? 32 + w.offsetTop + w.offsetHeight + 12 : 0; // unter den Wetterhinweisen bleibt Luft
+      d = Math.max(0, Math.min(88, Math.ceil(p.offsetTop + p.scrollHeight + 12 - 236), wu ? 238 - wu : frei));
     }
-    if (k._d !== d) { k._d = d; k.style.top = d ? 370 - d + "px" : ""; g.style.top = d ? 216 - d + "px" : ""; }
+    if (k._d !== d) { k._d = d; k.style.top = d ? 392 - d + "px" : ""; g.style.top = d ? 238 - d + "px" : ""; }
   };
   // Henning 23.12.: Temperatur genau auf Höhe der Uhrzeit, am Gerät nachgemessen statt nur gerechnet
   function hoehe() {
