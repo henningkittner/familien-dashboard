@@ -574,6 +574,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (window.Stoerungen) window.Stoerungen.zeichnen();
     if (window.Kalender) window.Kalender.zeichnen();
     if (window.Einpassen) { window.Einpassen(); setTimeout(window.Einpassen, 400); }
+    if (window.RuhePruefen) window.RuhePruefen(); // Mina 23.12.: ohne Home → Detailseite zu = Sperrbildschirm
   }
   function aktuell() { var m = /fokus-(\w+)/.exec(body.className); return m ? m[1] : null; }
   function drin(el, test) { while (el && el !== body) { if (test(el)) return true; el = el.parentNode; } return false; }
@@ -601,7 +602,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   try {
     var gm = (localStorage.getItem("fokus_ansicht_v1") || "").split("|");
     if (gm[0] && Date.now() - (parseInt(gm[1], 10) || 0) < 120000)
-      setTimeout(function () { var r = document.getElementById("ruhe"); if (!aktuell() && !(r && r.style.display === "block")) setze(gm[0]); }, 400);
+      setTimeout(function () { var r = document.getElementById("ruhe"); if (!aktuell() && (window.OHNE_HOME || !(r && r.style.display === "block"))) setze(gm[0]); }, 400);
   } catch (e) {}
 })();
 
@@ -3648,6 +3649,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
    Testen: ?nacht=1 zeigt die Uhr-Ansicht sofort, ?ohneruhe=1 schaltet sie ganz ab. */
 (function () {
   var RUHE_SEK = 300;
+  // Mina 23.12.: Home ganz raus. Der Sperrbildschirm ist immer da, außer eine Detailseite ist offen.
+  // Detailseite zu (Antippen, Home-Icon oder nach 2 Min) → sofort wieder Sperrbildschirm.
+  var OHNE_HOME = !/[?&]home=1/.test(location.search);
+  window.OHNE_HOME = OHNE_HOME;
+  function detailOffen() { return /fokus-/.test(document.body.className); }
   var WT = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
   var MO = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
   var KURZ = ["Giesing", "Bahnhof", "Holzkirchen", "Mammendorf"];
@@ -3734,11 +3740,11 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   }
   function pruefe() {
     var d = new Date();
-    var soll = !aus && Date.now() - letzte >= RUHE_SEK * 1000;
+    var soll = !aus && (OHNE_HOME ? !detailOffen() : Date.now() - letzte >= RUHE_SEK * 1000);
     var ist = ruhe.style.display === "block";
     if (soll) zeichnen(d);
     if (soll && !ist) {
-      if (window.Fokus && /fokus-/.test(document.body.className)) window.Fokus(null);
+      if (!OHNE_HOME && window.Fokus && /fokus-/.test(document.body.className)) window.Fokus(null);
       ruhe.style.display = "block"; window.scrollTo(0, 0);
       merkUhr(true);
       wolkenLaufen(true); schneeLaufen(true);
@@ -3871,8 +3877,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (Date.now() < sperreBis && !ruhe.contains(e.target)) { e.preventDefault(); e.stopPropagation(); return; } // Nachzügler-Klicks schlucken
     if (!sichtbar()) beruehrt();
   }, true);
+  window.RuhePruefen = pruefe; // fokus.js: nach jedem Wechsel der Detailseite sofort prüfen
   window.RuheBleiben = function () { if (sichtbar()) letzte = 0; }; // Henning 16.12.: Antippen eines Rings öffnet Popup, Sperrbildschirm bleibt
-  window.RuheJetzt = function () { if (aus) return; letzte = 0; sperreBis = Date.now() + 800; pruefe(); }; // Henning 8.12.: Knopf „Sperren“ auf Home (icons.js)
+  window.RuheJetzt = function () { if (aus) return; letzte = 0; sperreBis = Date.now() + 800; if (OHNE_HOME && window.Fokus && detailOffen()) window.Fokus(null); pruefe(); }; // Henning 8.12.: Knopf „Sperren“ auf Home (icons.js)
   ruhe.style.display = "none";
   pruefe(); setInterval(pruefe, 5000);
 })();
@@ -5495,7 +5502,7 @@ window.MIT_ANGEBOTE = true;
   document.body.appendChild(defs);
   function svg(name, g) { return '<svg width="' + g + '" height="' + g + '" viewBox="0 0 48 48"><use href="#i-' + name + '" xlink:href="#i-' + name + '"/></svg>'; }
   // [Symbol, Titel, Ziel für Fokus (null = Home)]
-  var LISTE = [["home", "Home", "home"], ["bus", "Bus & Bahn", "abf"], ["schule", "Schule", "vp"], ["kal", "Termine", "kal"], ["wetter", "Wetter", "wetter"], ["solar", "Solar", "solar"]].concat(window.MIT_ANGEBOTE ? [["angebot", "Angebote", "ang"]] : []);  // Henning 3.12.: Angebote  // Mina 30.11.: Geräte raus
+  var LISTE = [].concat(!/[?&]home=1/.test(location.search) ? [] : [["home", "Home", "home"]], [["bus", "Bus & Bahn", "abf"], ["schule", "Schule", "vp"], ["kal", "Termine", "kal"], ["wetter", "Wetter", "wetter"], ["solar", "Solar", "solar"]]).concat(window.MIT_ANGEBOTE ? [["angebot", "Angebote", "ang"]] : []);  // Henning 3.12.: Angebote  // Mina 30.11.: Geräte raus  // Mina 23.12.: Home raus (Test ?home=1)
   window.NavIcons = { svg: svg, liste: LISTE };
   // Home: Reihe oben im Kopf (nur Übersicht sichtbar, per CSS)
   var nach = document.getElementById("solar") || document.getElementById("wetter");
