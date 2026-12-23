@@ -1015,7 +1015,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   function ruheSchub(jetzt) {
     if (IMMER) return true;
     var s = (jetzt - ruheSeit) / 1000;
-    return s < 15 || s % 120 < 10;
+    return s < 15 || s % 30 < 10; // Mina 23.12.: alle 30 s für 10 s (Sperrbildschirm bleibt jetzt dauerhaft stehen)
   }
   function schritt() {
     var ruhe = document.getElementById("ruhe"), ruheAn = ruhe && ruhe.style.display === "block", jetzt = new Date().getTime();
