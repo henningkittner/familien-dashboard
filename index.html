@@ -707,7 +707,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 /* Familienkalender: Termine kommen vom Kurzbefehl im Link-Hash (&kal=<base64>), eine Zeile pro Termin:
    Start | Ende | Ganztägig | Kalender | Titel   (Datum als yyyy-MM-dd HH:mm). Gespeichert nur auf dem iPad. ES5. */
 (function () {
-  var SPEICHER = "kalender_v1", MAX_ZEILEN = 16, MAX_FOKUS = 40;
+  var SPEICHER = "kalender_v1", MAX_ZEILEN = 16, MAX_FOKUS = 90, TAGE_FOKUS = 14;
   var WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   var FARBEN = ["#ff9f0a", "#30d158", "#64d2ff", "#ff375f", "#bf5af2", "#ffd60a", "#0a84ff", "#ac8e68"];
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -780,6 +780,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       var t = d.termine[i];
       if (t.ende <= jetzt) continue;
       var tag = Math.max(tagBeginn(t.start), heute);
+      if (fokus && Math.round((tag - heute) / 86400000) >= TAGE_FOKUS) continue; // Henning 23.12.: Detailseite zeigt zwei Wochen
       var text = istGeb(t) ? "\ud83c\udf82 " + esc(gebName(t.titel)) : esc(t.titel || "(ohne Titel)");
       if (t.ganz && ganzZeile && ganzZeile.tag === tag) { ganzZeile.texte.push(text); continue; } // Henning 2.12.: ganztägige am selben Tag in einer Zeile mit „&“
       var braucht = tag !== letzterTag ? 2 : 1;
@@ -4144,7 +4145,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-kal #kalender .kal-punkt { margin-top: 5px; }
   body.fokus-kal #kalender .kal-text { font-weight: 400; color: #dfe6f2; white-space: normal; overflow: visible; }
   body.fokus-kal #kalender { -webkit-column-count: auto !important; column-count: auto !important; -webkit-column-gap: 0 !important; column-gap: 0 !important; -webkit-column-rule: none !important; column-rule: none !important; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -6px; }
-  body.fokus-kal #kalender .kal-gruppe { box-sizing: border-box; width: -webkit-calc(33.3% - 14px); width: calc(33.3% - 14px); margin: 6px; background: #232d3e; border-radius: 12px; padding: 10px 12px 6px; }
+  body.fokus-kal #kalender .kal-gruppe { box-sizing: border-box; width: -webkit-calc(25% - 12px); width: calc(25% - 12px); margin: 5px 6px; background: #232d3e; border-radius: 12px; padding: 8px 12px 4px; }
   body.fokus-kal #kalender .kal-tag { margin: 0 0 4px; text-transform: none; letter-spacing: 0; }
   body.fokus-kal #kalender .kal-tname { font-size: 18px; font-weight: 600; color: #fff; }
   body.fokus-kal #kalender .kal-tag.heute .kal-tname { color: #30d158; }
@@ -6556,7 +6557,8 @@ window.MIT_ANGEBOTE = true;
   .xm-text { font-size: 28px; font-weight: 300; color: #fff; line-height: 1.2; white-space: nowrap; }
   .xm-text small { display: block; font-size: 15px; font-weight: 400; color: #b9c4d6; margin-top: 3px; }
   body:not(.fokus-vp) #vertretung .xm-ferien { display: none; } /* nicht auf Home */
-  body.fokus-vp #vertretung .xm-ferien { margin-top: -34px; }
+  body.fokus-vp #vertretung .xm-ferien { margin: -40px 0 12px; padding-left: 280px; box-sizing: border-box; } body.fokus-vp #vertretung .xm-baum { display: none; } /* Henning 23.12.: Schule-Detailseite ohne Baum */
+  body.fokus-vp #vertretung .xm-text { font-size: 24px; text-shadow: 0 1px 8px rgba(6,11,22,.7); } body.fokus-vp #vertretung .xm-text small { display: inline; font-size: 17px; color: rgba(255,255,255,.75); margin-left: 10px; }
   #sp-schule .xm-ferien { order: 0; -webkit-order: 0; margin: -18px 0 10px; }
   #sp-schule .xm-baum { width: 104px; height: 135px; margin-bottom: 4px; } #sp-schule .xm-text { font-size: 25px; }
   #sp-schule .xm-eng .xm-baum { width: 62px; height: 80px; } #sp-schule .xm-eng .xm-text { font-size: 20px; } #sp-schule .xm-eng .xm-text small { font-size: 13px; margin-top: 0; }
@@ -6824,9 +6826,7 @@ window.MIT_ANGEBOTE = true;
   function wirte(art) { // wo es gerade schneien soll
     var r = document.getElementById("ruhe"), s = document.getElementById("sp-schule");
     if (r && r.style.display === "block") return s ? nurBaum(s, art) : [];
-    var v = document.getElementById("vertretung");
-    if (!v || !v.offsetHeight) return [];
-    return /\bfokus-vp\b/.test(document.body.className) ? nurBaum(v.parentNode, art) : []; // ganzer Bereich, auch hinter dem Baum; nicht auf Home (Henning 23.12.: Home entfällt)
+    return []; // Henning 23.12.: auf der Schule-Detailseite weder Baum noch Schnee
   }
   function nurBaum(el, art) { return TEILCHEN[art].amBaum ? [].slice.call(el.querySelectorAll(".xm-fall")) : [el]; }
   function tick() {
@@ -7397,7 +7397,9 @@ Vertretung.start("vertretung");
 
   /* ---------- Detailseiten im selben Stil (Henning 23.12.): Landschaft dahinter, Kacheln aus dunklem Glas ohne Farben ---------- */
   #pan-hinten { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-  .pan[class*="fokus-"] #raster, .pan[class*="fokus-"] .vp-kind, .pan[class*="fokus-"] .kal-bereich, .pan[class*="fokus-"] .wd-jetzt, .pan[class*="fokus-"] .wd-kachel, .pan[class*="fokus-"] .wd-box, .pan[class*="fokus-"] .sd-box, .pan[class*="fokus-"] .se-live, .pan[class*="fokus-"] .se-oben { background: rgba(9,15,28,.66) !important; border: 1px solid rgba(255,255,255,.16) !important; border-radius: 18px !important; box-shadow: none !important; }
+  #pan-hbaum { position: fixed; left: 75.39%; top: 17.45%; width: 17.77%; height: 30.86%; z-index: -1; pointer-events: none; } body.fokus-vp ~ #pan-hbaum, body.pan-geb ~ #pan-hbaum { display: none; }
+  .pan.fokus-vp #vertretung { padding-right: 12px; }
+  .pan[class*="fokus-"] #raster, .pan[class*="fokus-"] #vertretung .vp-kind, .pan[class*="fokus-"] .kal-bereich, .pan[class*="fokus-"] .wd-jetzt, .pan[class*="fokus-"] .wd-kachel, .pan[class*="fokus-"] .wd-box, .pan[class*="fokus-"] .sd-box, .pan[class*="fokus-"] .se-live, .pan[class*="fokus-"] .se-oben { background: rgba(9,15,28,.66) !important; border: 1px solid rgba(255,255,255,.16) !important; border-radius: 18px !important; box-shadow: none !important; }
   .pan[class*="fokus-"] .kal-gruppe { background: rgba(255,255,255,.07) !important; } .pan[class*="fokus-"] .sd-tabs { background: rgba(9,15,28,.66) !important; } .pan[class*="fokus-"] .sd-tabs .an { background: rgba(255,255,255,.2) !important; }
   .pan[class*="fokus-"] .ni { background: rgba(9,15,28,.66) !important; border-color: rgba(255,255,255,.16) !important; } .pan[class*="fokus-"] .ni.aktiv, .pan[class*="fokus-"] .ni.an, .pan[class*="fokus-"] .ni-an { background: rgba(120,140,170,.42) !important; border-color: rgba(255,255,255,.55) !important; }
   .pan[class*="fokus-"] .vp-sp-heute { background: rgba(255,255,255,.12) !important; color: #fff !important; }
@@ -7441,6 +7443,7 @@ Vertretung.start("vertretung");
   sp.insertBefore(bild, sp.firstChild);
   // Henning 23.12.: dieselbe Landschaft steht als ruhiges, abgedunkeltes Bild hinter den Detailseiten
   var hinten = document.createElement("canvas"); hinten.id = "pan-hinten"; hinten.width = B; hinten.height = H; document.documentElement.appendChild(hinten);
+  var hbaum = document.createElement("canvas"); hbaum.id = "pan-hbaum"; hbaum.width = 364; hbaum.height = 474; document.documentElement.appendChild(hbaum); // eigener Baum, damit er auf der Schule-Seite fehlen kann
   function $(id) { return document.getElementById(id); }
 
   /* ---------- Farben: Nacht, Dämmerung, Tag; bei trübem Wetter zu Grau gemischt ---------- */
@@ -7617,10 +7620,10 @@ Vertretung.start("vertretung");
     var xb = $("pan-motiv").querySelector(".xm-bild"), url = xb && /url\("?([^")]+)"?\)/.exec(window.getComputedStyle(xb).backgroundImage);
     if (url) { // Weihnachtsbaum: Bild kommt aus ferien.js als CSS-Hintergrund
       if (!baumBild) { baumBild = new Image(); baumBild.onload = function () { baumBild.fertig = true; hintenMalen(L); }; baumBild.src = url[1]; }
-      if (baumBild.fertig) x.drawImage(baumBild, 772, 134, 182, 237);
-      var bs = $("pan-baumschnee"); if (bs) x.drawImage(bs, 772, 134, 182, 237);
     }
-    x.fillStyle = "rgba(6,11,22," + (0.42 - 0.24 * L.nacht).toFixed(2) + ")"; x.fillRect(0, 0, B, H);
+    var dunkel = "rgba(6,11,22," + (0.42 - 0.24 * L.nacht).toFixed(2) + ")", bs = $("pan-baumschnee"); x.fillStyle = dunkel; x.fillRect(0, 0, B, H);
+    x = hbaum.getContext("2d"); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, 364, 474);
+    if (url && baumBild.fertig) { x.drawImage(baumBild, 0, 0, 364, 474); if (bs) x.drawImage(bs, 0, 0, 364, 474); x.globalCompositeOperation = "source-atop"; x.fillStyle = dunkel; x.fillRect(0, 0, 364, 474); }
   }
 
   /* ---------- Bewegen: nur transform mit linearem Übergang ---------- */
@@ -7715,7 +7718,7 @@ Vertretung.start("vertretung");
 </script>
 <style>
   #pan-bild > #pan-ballons { left: 0; top: 0; width: 1024px; height: 768px; } #pan-ballons > * { position: absolute; } #pan-ballons > canvas { left: 0; top: 0; }
-  #pan-ballons .pb { -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%; -webkit-transition: -webkit-transform 4s ease-in-out; transition: transform 4s ease-in-out; will-change: transform; }
+  #pan-ballons .pb { -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%; -webkit-transition: -webkit-transform 8s ease-in-out; transition: transform 8s ease-in-out; will-change: transform; }
   #pan-ballons .pb-text { top: 338px; width: 400px; text-align: center; color: #fff; font-size: 18px; line-height: 22px; font-weight: 600; text-shadow: 0 1px 8px rgba(8,16,34,.7); }
   /* am Geburtstag keine Landschaft, kein Wetterbild */
   body.pan-geb #pan-himmel, body.pan-geb #pan-strahlen, body.pan-geb #pan-wolken, body.pan-geb #pan-berge, body.pan-geb #pan-motiv, body.pan-geb #pan-fall, body.pan-geb #pan-blitz, body.pan-geb ~ #pan-hinten { visibility: hidden !important; } body.pan-geb #pan-motiv * { visibility: hidden !important; }
@@ -7784,12 +7787,12 @@ Vertretung.start("vertretung");
     if (s !== alt) { alt = s; bauen(G); }
     else if (G.length && teile.length && !/\bpan-geb\b/.test(document.body.className)) klasse(true); // andere Module setzen className neu
   }
-  function wiegen() { // sanftes Schweben: alle 4 s ein neuer Übergang, nur transform
+  function wiegen() { // sanftes Schweben: alle 8 s ein neuer Übergang, nur transform
     var r = document.getElementById("ruhe"); if (!teile.length || document.hidden || !r || r.style.display !== "block") return;
     seite = -seite;
     for (var i = 0; i < teile.length; i++) { var s = seite * (i % 2 ? -1 : 1); teile[i].style.webkitTransform = teile[i].style.transform = "translate3d(" + (s * 2.5).toFixed(1) + "px," + (-3 - s * 3) + "px,0) rotate(" + (s * 1.6).toFixed(2) + "deg)"; }
   }
-  pruefen(); setTimeout(pruefen, 1500); setInterval(pruefen, 30000); setInterval(wiegen, 4000);
+  pruefen(); setTimeout(pruefen, 1500); setInterval(pruefen, 30000); setInterval(wiegen, 8000);
 })();
 
 </script>
