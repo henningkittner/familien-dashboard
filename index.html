@@ -7501,7 +7501,7 @@ Vertretung.start("vertretung");
 
   /* ---------- Lage: Tageszeit + Wetter ---------- */
   function lage() {
-    var d = window.WetterDaten, tg = d && d.daily, jetzt = Date.now(), wj = window.WetterJetzt, c = wj ? wj.code : 1, m, i = 0, heute = new Date(jetzt), iso;
+    var d = window.WetterDaten, tg = d && d.daily, jetzt = Math.floor(Date.now() / 3e5) * 3e5, wj = window.WetterJetzt, c = wj ? wj.code : 1, m, i = 0, heute = new Date(jetzt), iso;
     iso = heute.getFullYear() + "-" + ("0" + (heute.getMonth() + 1)).slice(-2) + "-" + ("0" + heute.getDate()).slice(-2);
     if (tg && tg.time) for (var k = 0; k < tg.time.length; k++) if (tg.time[k] === iso) i = k;
     if ((m = /[?&]himmel=(\d+)/.exec(q))) c = +m[1];
@@ -7558,7 +7558,14 @@ Vertretung.start("vertretung");
 
   /* ---------- Malen ---------- */
   var saat; function zf(a, b) { saat = (saat * 16807) % 2147483647; return a + (b - a) * saat / 2147483647; }
-  function leinwand(c, b, h, s) { c.width = Math.round(b * s); c.height = Math.round(h * s); var x = c.getContext("2d"); x.scale(s, s); return x; }
+  // Henning 24.12.: iPad blieb in der Dämmerung hängen (jede Minute neue Leinwände, iOS gibt deren Speicher zu spät frei) → Leinwände wiederverwenden
+  var VORRAT = {};
+  function holen(name) { return VORRAT[name] || (VORRAT[name] = document.createElement("canvas")); }
+  function leinwand(c, b, h, s) {
+    var w = Math.round(b * s), v = Math.round(h * s), x = c.getContext("2d");
+    if (c.width !== w || c.height !== v) { c.width = w; c.height = v; }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, w, v); x.scale(s, s); return x;
+  }
   function pfad(x, d, farbe, a) { x.globalAlpha = a == null ? 1 : a; x.fillStyle = farbe; x.fill(new Path2D(d)); x.globalAlpha = 1; }
   // Mond in der echten Phase (Henning 23.12.): beleuchteter Anteil nach Meeus, zunehmend rechts hell, abnehmend links
   function mondphase(d) {
@@ -7625,7 +7632,7 @@ Vertretung.start("vertretung");
   function wolkenBauen(L) {
     var w = $("pan-wolken"), i, n = L.wolken, dicht = n > 6; w.innerHTML = ""; wolken = []; saat = 4711;
     for (i = 0; i < n; i++) {
-      var c = document.createElement("canvas"), g = zf(0.75, 1.4) * (dicht ? 1.35 : 1); wolkeMalen(c, L);
+      var c = holen("wolke" + i), g = zf(0.75, 1.4) * (dicht ? 1.35 : 1); wolkeMalen(c, L);
       c.style.cssText = "position:absolute;left:0;top:" + Math.round(dicht ? zf(-60, 110) : zf(60, 170)) + "px;width:" + Math.round(520 * g) + "px;height:" + Math.round(230 * g) + "px;opacity:" + (dicht ? 0.85 : zf(0.6, 0.9)).toFixed(2) + ";will-change:transform";
       w.appendChild(c); wolken.push({ el: c, b: 520 * g, x: (i + zf(0, 0.7)) / n * 1900, v: zf(9, 17) * (dicht ? 1.4 : 1) });
     }
@@ -7634,7 +7641,7 @@ Vertretung.start("vertretung");
     var w = $("pan-fall"), i, j, y; w.innerHTML = ""; ebenen = []; saat = 99;
     var A = L.art === "schnee" ? [{ n: 150, r: 1.1, a: 0.6, v: 32 }, { n: 70, r: 2.1, a: 0.8, v: 58 }, { n: 22, r: 3.4, a: 0.85, v: 88 }] : L.art === "regen" || L.art === "gewitter" ? [{ n: L.code < 60 ? 55 : 95, r: 0.8, l: 15, a: 0.28, v: 640 }, { n: L.code < 60 ? 22 : 45, r: 1.4, l: 27, a: 0.42, v: 860 }] : [];
     for (i = 0; i < A.length; i++) {
-      var e = A[i], c = document.createElement("canvas"), aussen = document.createElement("div"), regen = !!e.l, takt = regen ? 1500 : 4000, hoch = Math.ceil(H + P + e.v * takt / 1000 * 1.3), s = regen ? 0.8 : 1, b = B + 80, x = leinwand(c, b, hoch, s), n = Math.round(e.n * (L.stark ? 1.5 : 1));
+      var e = A[i], c = holen("fall" + i), aussen = document.createElement("div"), regen = !!e.l, takt = regen ? 1500 : 4000, hoch = Math.ceil(H + P + e.v * takt / 1000 * 1.3), s = regen ? 0.8 : 1, b = B + 80, x = leinwand(c, b, hoch, s), n = Math.round(e.n * (L.stark ? 1.5 : 1));
       for (j = 0; j < n; j++) {
         var fx = zf(0, b), fy = zf(0, P), r = e.r * zf(0.75, 1.3), l = e.l * zf(0.8, 1.25); x.globalAlpha = e.a * zf(0.6, 1);
         for (y = fy - P; y < hoch + 40; y += P) {
@@ -7650,7 +7657,7 @@ Vertretung.start("vertretung");
   function strahlenBauen(L) {
     var w = $("pan-strahlen"); w.innerHTML = ""; strahlen = null;
     if (!L.hell || L.grau || L.teil < 0.12 || L.teil > 0.88) return;
-    var c = document.createElement("canvas"), x = leinwand(c, 640, 640, 1), i; x.translate(320, 320);
+    var c = holen("strahlen"), x = leinwand(c, 640, 640, 1), i; x.translate(320, 320);
     for (i = 0; i < 14; i++) { x.rotate(Math.PI / 7); var l = 230 + (i * 37 % 80), g = x.createLinearGradient(0, 0, l, 0); g.addColorStop(0, "rgba(255,250,225,.3)"); g.addColorStop(1, "rgba(255,250,225,0)"); x.fillStyle = g; x.beginPath(); x.moveTo(26, -3); x.lineTo(l, -l * 0.1); x.lineTo(l, l * 0.1); x.lineTo(26, 3); x.fill(); }
     c.style.cssText = "position:absolute;width:640px;height:640px;left:" + Math.round(L.sx - 320) + "px;top:" + Math.round(L.sy - 320) + "px;will-change:transform"; w.appendChild(c); strahlen = { el: c, w: 0 };
   }
@@ -7715,7 +7722,7 @@ Vertretung.start("vertretung");
   function geschenke(L) {
     var b = $("pan-motiv").querySelector(".xm-baum"), alt = $("pan-geschenke"); if (alt && (!b || !heiligabend())) { alt.parentNode.removeChild(alt); alt = null; }
     if (!b || alt || !heiligabend()) return;
-    var c = document.createElement("canvas"), x = leinwand(c, 182, 237, 4), i; c.id = "pan-geschenke"; saat = 1224;
+    var c = holen("geschenke"), x = leinwand(c, 182, 237, 3), i; c.id = "pan-geschenke"; saat = 1224;
     function ton(h, m) { return css(rgb(h).map(function (v) { return Math.max(0, Math.min(255, Math.round(v * m))); })); }
     function flaeche(ax, ay, ux, uy, vx, vy, farbe, hell, muster, band) { // eine Seite als schräges Einheitsquadrat
       x.save(); x.transform(ux, uy, vx, vy, ax, ay); x.beginPath(); x.rect(0, 0, 1, 1); x.clip();
@@ -7749,7 +7756,7 @@ Vertretung.start("vertretung");
   // Henning 24.12.: silberne Lametta-Girlande um den Weihnachtsbaum
   function girlande() {
     var b = $("pan-motiv").querySelector(".xm-baum"), i, k, n; if (!b || $("pan-girlande")) return;
-    var c = document.createElement("canvas"), x = leinwand(c, 100, 130, 5.5), G = [[27, 32], [43, 50], [61, 69], [80, 89], [99, 106]], S = ["#5f6875", "#8c96a3", "#b4bdc8", "#d6dde5", "#f4f8fc", "#ffffff"]; c.id = "pan-girlande"; saat = 2512;
+    var c = holen("girlande"), x = leinwand(c, 100, 130, 5.5), G = [[27, 32], [43, 50], [61, 69], [80, 89], [99, 106]], S = ["#5f6875", "#8c96a3", "#b4bdc8", "#d6dde5", "#f4f8fc", "#ffffff"]; c.id = "pan-girlande"; saat = 2512;
     function rand(y) { return 1.6 + (y - 13) * 0.35; }
     for (i = 0; i < G.length; i++) {
       var a = G[i], x1 = 50 - rand(a[0]), x2 = 50 + rand(a[1]), hang = 2.5 + (x2 - x1) * 0.085; n = Math.round((x2 - x1) * 20);
@@ -7769,7 +7776,7 @@ Vertretung.start("vertretung");
     var d = new Date(), an = /[?&]gruss=1/.test(location.search) || (d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26), m = $("pan-motiv"), alt = $("pan-gruss");
     if (!an || !m.querySelector(".xm-baum")) { if (alt) alt.parentNode.removeChild(alt); return; }
     if (alt) return;
-    var c = document.createElement("canvas"), x = leinwand(c, 230, 150, 2.5), Z = [[38, 62, 0.47], [21, 108, 0.455]], i; c.id = "pan-gruss";
+    var c = holen("gruss"), x = leinwand(c, 230, 150, 2.5), Z = [[38, 62, 0.47], [21, 108, 0.455]], i; c.id = "pan-gruss";
     for (i = 0; i < 2; i++) {
       x.save(); x.translate(Z[i][0], Z[i][1]); x.rotate(-0.07); x.scale(Z[i][2], Z[i][2]); var p = new Path2D(GRUSS[i]), g = x.createLinearGradient(0, -75, 0, 25);
       g.addColorStop(0, "#fffaf0"); g.addColorStop(0.5, "#ffe9b8"); g.addColorStop(1, "#f3c869"); x.lineJoin = "round";
@@ -7785,7 +7792,7 @@ Vertretung.start("vertretung");
     var liegt = L.art === "schnee" || (j - seit < 432e5 && wj && wj.temp < 1.5);
     if (!liegt) { if (alt) alt.parentNode.removeChild(alt); return; }
     if (alt) return;
-    var c = document.createElement("canvas"), x = leinwand(c, 100, 130, 4), y, i, n; c.id = "pan-baumschnee"; saat = 2412;
+    var c = holen("baumschnee"), x = leinwand(c, 100, 130, 4), y, i, n; c.id = "pan-baumschnee"; saat = 2412;
     function polster(px, py, rx, ry, w) { // Schneepolster: unten bläulicher Schatten, oben weiß
       x.save(); x.translate(px, py); x.rotate(w); x.scale(rx, ry);
       x.fillStyle = "rgba(150,176,212,.75)"; x.beginPath(); x.arc(0, 0.35, 1, 0, 6.2832); x.fill(); x.fillStyle = "#f6faff"; x.beginPath(); x.arc(0, -0.05, 0.97, 0, 6.2832); x.fill(); x.restore();
