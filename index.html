@@ -7404,10 +7404,10 @@ Vertretung.start("vertretung");
   .pan #sp-reihe > #sp-wetter { width: 436px; height: 66px; -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
   .pan #sp-wwerte .sp-t { font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; font-weight: 300; }
   .pan #sp-reihe > #sp-wetter > #sp-std { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; height: 42px; overflow: hidden; -webkit-flex-wrap: wrap; flex-wrap: wrap; } .pan #sp-std > div { height: 60px; }
-  .pan #sp-reihe > #sp-geraete { left: 36px; top: 238px; height: 138px; padding: 13px 10px 0; border-radius: 22px; background: rgba(9,15,28,.5); border: 1px solid rgba(255,255,255,.16); -webkit-align-items: flex-start; align-items: flex-start; }
+  .pan #sp-reihe > #sp-geraete { left: 36px; top: 238px; height: 138px; padding: 13px 10px 0; border-radius: 22px; background: rgba(9,15,28,.64); border: 1px solid rgba(255,255,255,.16); -webkit-align-items: flex-start; align-items: flex-start; }
   .pan #sp-geraete .sp-g { width: 106px; margin: 0 1px; color: #fff; font-size: 14px; font-weight: 500; } .pan #sp-geraete .sp-g > div + div { font-size: 12.5px !important; line-height: 1.15 !important; max-width: 106px !important; }
   .pan #sp-geraete circle[stroke="#2b3547"] { stroke: rgba(255,255,255,.22); fill: rgba(6,12,24,.35); }
-  .pan.sp-mitbanner #sp-reihe > #sp-geraete { padding-left: 20px; background: -webkit-linear-gradient(left, rgba(24,110,62,.78), rgba(10,40,36,.62)); background: linear-gradient(100deg, rgba(24,110,62,.78), rgba(10,40,36,.62)); border-color: rgba(110,235,150,.55); }
+  .pan.sp-mitbanner #sp-reihe > #sp-geraete { padding-left: 20px; border-color: rgba(110,235,150,.55); }
   .pan #sp-geraete .sp-sonne { width: 196px; padding-top: 10px; font-size: 27px; font-weight: 600; line-height: 1.15; color: #fff; text-align: left; } .pan .sp-sonne small { display: block; font-size: 16px; font-weight: 400; color: #a5f0bd; margin-top: 6px; }
   .pan #sp-kach { left: 36px; right: 36px; top: 392px; bottom: 140px; }
   .pan #sp-kach > #sp-schule, .pan #sp-kach > #sp-hw, .pan #sp-rechts > #sp-termine, .pan #sp-abf { background: rgba(9,15,28,.64); border: 1px solid rgba(255,255,255,.16); border-radius: 22px; box-sizing: border-box; }
@@ -7452,7 +7452,7 @@ Vertretung.start("vertretung");
   .pan[class*="fokus-"] #alles #uhr { font-weight: 300 !important; } .pan[class*="fokus-"] .se-oben { margin-bottom: 10px; } .pan[class*="fokus-"] .kal-tag.heute, .pan[class*="fokus-"] .kal-tag.heute .kal-tname { color: #fff !important; }
   .pan.fokus-abf .ni[data-ziel="abf"], .pan.fokus-vp .ni[data-ziel="vp"], .pan.fokus-kal .ni[data-ziel="kal"], .pan.fokus-wetter .ni[data-ziel="wetter"], .pan.fokus-solar .ni[data-ziel="solar"], .pan.fokus-ang .ni[data-ziel="ang"] { background: rgba(120,140,170,.42) !important; border-color: rgba(255,255,255,.55) !important; }
   .pan[class*="fokus-"] .ni span { color: #fff; } .pan[class*="fokus-"] .kn-gross .kn-b { height: 104px; margin: 6px 118px 0 62px; } .pan[class*="fokus-"] .kn-gross .kn-b img { max-height: 104px; }
-  .pan-szene #sp-kach > #sp-schule, .pan-szene #sp-rechts > #sp-termine, .pan-szene #sp-abf { background: rgba(9,15,28,.76); } /* helle Landschaften: Kacheln etwas dichter */
+  .pan-szene #sp-reihe > #sp-geraete, .pan-szene #sp-kach > #sp-schule, .pan-szene #sp-rechts > #sp-termine, .pan-szene #sp-abf { background: rgba(9,15,28,.76); } /* helle Landschaften: Kacheln etwas dichter */
 </style><script>
 /* Alpenpanorama hinter dem Sperrbildschirm (Henning 23.12.2026, Entwurf entwuerfe/kreativ/panorama/):
    Himmel folgt Sonnenauf-/-untergang, Wolken/Regen/Schnee/Nebel/Gewitter dem echten Wetter, in den Weihnachtsferien steht der
