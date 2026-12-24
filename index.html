@@ -6675,7 +6675,10 @@ window.MIT_ANGEBOTE = true;
       }
       var K = [[43, 40], [58, 51], [36, 63], [52, 70], [68, 78], [28, 87], [45, 92], [61, 99], [77, 104], [24, 107]], F = [["#ff9a8a", "#a81e28", "#5a0c14"], ["#fff0c2", "#c9973a", "#6b4711"]];
       for (i = 0; i < K.length; i++) oval(K[i][0], K[i][1], 2.7, 2.7, (function (f) { var g = x.createRadialGradient(-0.35, -0.4, 0, 0, 0, 1); g.addColorStop(0, f[0]); g.addColorStop(0.45, f[1]); g.addColorStop(1, f[2]); return g; })(F[i % 2]));
-      for (y = 30; y < 110; y += 5.2) { var w = (y - 13) * 0.36; for (i = 0; i < 1 + w / 11; i++) { var lx = 50 + zf(-w, w), ly = y + zf(-2, 2); schein(lx, ly, 4, "255,208,120", 0.55); oval(lx, ly, 0.75, 0.75, "#fff3d0"); LAMPEN.push([Math.round(lx * 10) / 10, Math.round(ly * 10) / 10]); } }
+      for (y = 25, k = 0; y < 111; y += 6.6, k++) { var w = 1 + (y - 13) * 0.345, n = Math.max(1, Math.round(w * 2 / 9.5)); for (i = 0; i < n + k % 2; i++) { // Henning 24.12.: gleichmäßig in versetzten Reihen
+        var u = (i + (k % 2 ? 0 : 0.5)) / n * 2 - 1, lx = 50 + u * w * 0.95 + zf(-0.6, 0.6), ly = y + (1 - u * u) * w * 0.1 + zf(-0.5, 0.5);
+        for (var q = 0; q < K.length; q++) { var kx = lx - K[q][0], ky = ly - K[q][1]; if (Math.sqrt(kx * kx + ky * ky) < 3.6) lx = K[q][0] + (kx < 0 ? -1 : 1) * 3.6; } // nicht auf den Kugeln
+        schein(lx, ly, 4, "255,208,120", 0.55); oval(lx, ly, 0.75, 0.75, "#fff3d0"); LAMPEN.push([Math.round(lx * 10) / 10, Math.round(ly * 10) / 10]); } }
       schein(50, 13, 13, "255,214,130", 0.7);
       x.fillStyle = "#ffe9b5"; x.beginPath(); for (i = 0; i < 16; i++) { var r = i % 2 ? 1.3 : i % 4 ? 4 : 8.5; x.lineTo(50 + Math.sin(i * Math.PI / 8) * r, 13 - Math.cos(i * Math.PI / 8) * r); } x.fill();
     },
