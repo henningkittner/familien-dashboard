@@ -7587,7 +7587,7 @@ Vertretung.start("vertretung");
     if (!L.hell && L.nacht <= 0.5) { sx = L.teil > 0.5 ? 870 : 470; sy = 330; } // Dämmerung: Schein am Horizont
     g = x.createRadialGradient(sx, sy, 0, sx, sy, 430); g.addColorStop(0, css(f[4], st)); g.addColorStop(0.25, css(f[4], st * 0.47)); g.addColorStop(1, css(f[4], 0)); x.fillStyle = g; x.fillRect(0, 0, B, H);
     if (L.grau < 0.6) {
-      if (L.hell) { x.fillStyle = L.grau ? "rgba(255,251,233,.35)" : "#fffbe9"; x.beginPath(); x.arc(sx, sy, 23, 0, 6.2832); x.fill(); }
+      if (L.hell) { if (!L.grau) { g = x.createRadialGradient(sx, sy, 0, sx, sy, 23); g.addColorStop(0, "#fffbe6"); g.addColorStop(0.55, "#fff0b4"); g.addColorStop(1, "#ffd766"); x.fillStyle = g; x.beginPath(); x.arc(sx, sy, 23, 0, 6.2832); x.fill(); } } // Henning 24.12.: blasse Scheibe hinter Wolken sah tagsüber wie der Mond aus
       else if (L.nacht > 0.5) mondMalen(x, sx, sy, mondphase(MOND_TEST ? new Date(MOND_TEST[1] + "T21:00:00Z") : new Date())); // bei bedecktem Himmel schimmert er durch die Wolken
     }
     L.sx = sx; L.sy = sy;
@@ -7610,6 +7610,7 @@ Vertretung.start("vertretung");
   function wolkeMalen(c, L) {
     var x = leinwand(c, 520, 230, 1), f = L.f[15], k = [], i;
     for (i = 0; i < 46; i++) { var u = zf(-1, 1); k.push([260 + u * 190, 150 - Math.pow(1 - Math.abs(u), 0.8) * zf(5, 85), zf(26, 62) * (1.15 - Math.abs(u) * 0.75)]); }
+    k = k.filter(function (a) { return Math.abs(a[0] - 260) < 140; }); // kleine Bällchen am Wolkenende sehen wie ein Mond aus
     for (i = 0; i < k.length; i++) {
       var o = k[i], h = 1.08 - (o[1] - 60) / 420, r = function (m) { return [0, 1, 2].map(function (n) { return Math.min(255, Math.round(f[n] * h * m)); }); };
       var g = x.createRadialGradient(o[0] - o[2] * 0.2, o[1] - o[2] * 0.3, 0, o[0], o[1], o[2]); g.addColorStop(0, css(r(1.05), 0.5)); g.addColorStop(0.55, css(r(1), 0.24)); g.addColorStop(1, css(r(0.95), 0));
