@@ -3373,6 +3373,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   // Henning 16.12.: mit dem zuletzt gesetzten Text vergleichen, nicht mit innerHTML – der Browser schreibt SVG beim Auslesen
   // anders zurück, darum wurden Stunden-Wetter und Geräte-Ringe alle 2 s komplett neu aufgebaut.
   function setze(id, html) { var el = $(id); if (el && (el._h !== html || el.innerHTML === "")) { el.innerHTML = html; el._h = html; return true; } return false; }
+  // Henning 24.12.: passte nicht alles, wurde die Kachel alle 2 s zweimal neu aufgebaut → nur noch, wenn sich Inhalt, Höhe oder Anordnung ändern
+  function gleich(id, roh) {
+    var el = $(id), w = $("sp-whin"), s = roh + "|" + document.body.className + "|" + (w ? w.offsetHeight : 0);
+    if (el._roh === s && el._hoch && el._hoch === el.clientHeight && el.firstChild) return true;
+    el._roh = s; return false;
+  }
   function sichtbar() { return ruhe.style.display === "block"; }
 
   /* ---------- Wetter ---------- */
@@ -3489,6 +3495,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     var grenze = 0;
     for (i = 0; i < kd.length; i++) grenze = Math.max(grenze, kd[i].aen.length);
+    if (gleich("sp-schule", bauen(grenze))) return;
     setze("sp-schule", bauen(grenze));
     var zw = $("sp-schule").querySelector(".sp-zw");
     function angleichen() { // Mina 30.11.: Schulaufgaben von Anna und Felix auf einer Linie
@@ -3499,6 +3506,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     angleichen();
     while (zw && grenze > 1 && zw.scrollHeight > zw.clientHeight + 2) { grenze--; setze("sp-schule", bauen(grenze)); zw = $("sp-schule").querySelector(".sp-zw"); angleichen(); }
+    $("sp-schule")._hoch = $("sp-schule").clientHeight;
   }
 
   /* ---------- Angebote der Woche (Henning 6.12., Entwurf D) ---------- */
@@ -3549,6 +3557,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     var kopf = (rot ? '<span class="sp-badge">' + rot + "</span>" : "") + "<h3>Termine</h3><p>";
     function html() { var h = ""; for (var k = 0; k < z.length; k++) h += z[k].h; return h || '<span class="sp-gr">' + (d ? "Keine Termine in den nächsten Tagen" : "Noch keine Termine geladen") + "</span>"; }
+    if (gleich("sp-termine", kopf + html())) return;
     setze("sp-termine", kopf + html() + "</p>");
     // keine halb abgeschnittene letzte Zeile – so lange Zeilen weglassen, bis alles passt (Tagesüberschrift nie allein)
     var p = $("sp-termine").querySelector("p");
@@ -3557,6 +3566,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
       z.pop(); while (z.length && z[z.length - 1].kopf) z.pop();
       setze("sp-termine", kopf + html() + "</p>"); p = $("sp-termine").querySelector("p");
     }
+    $("sp-termine")._hoch = $("sp-termine").clientHeight;
   }
 
   /* ---------- Abfahrten ---------- */
@@ -6862,6 +6872,7 @@ window.MIT_ANGEBOTE = true;
   }
   function wirte(art) { // wo es gerade schneien soll
     var r = document.getElementById("ruhe"), s = document.getElementById("sp-schule");
+    if (window.Panorama) return []; // Henning 24.12.: im Panorama unsichtbar, kostete aber bei jedem Neuaufbau der Schul-Kachel 14 MB Leinwand
     if (r && r.style.display === "block") return s ? nurBaum(s, art) : [];
     return []; // Henning 23.12.: auf der Schule-Detailseite weder Baum noch Schnee
   }
@@ -7842,6 +7853,20 @@ Vertretung.start("vertretung");
     if (!war) { war = true; bewegen(true); }
     if (neuGemalt) hintenMalen(L);
   }
+  // Henning 24.12.: Jeder Kurzbefehl-Lauf öffnet einen neuen Safari-Tab. Alte Tabs geben ihren Bildspeicher her, sonst hängt das iPad nach einigen Läufen
+  function freigeben() {
+    var l = [hinten, hbaum, $("pan-himmel"), $("pan-berge")], n, i, e; for (n in VORRAT) l.push(VORRAT[n]);
+    for (i = 0; i < l.length; i++) { e = l[i]; e.width = e.height = 0; if (i > 3 && e.parentNode) e.parentNode.removeChild(e); }
+    $("pan-wolken").innerHTML = $("pan-fall").innerHTML = ""; wolken = []; ebenen = []; strahlen = null; L0 = null; schluessel = ""; war = false;
+  }
+  var ICH = Date.now() + "-" + Math.random(), abgeloest = false;
+  function weg() { if (abgeloest && document.hidden) location.replace("leer.html"); }
+  try { localStorage.setItem("dash_tab_v1", ICH); } catch (e) {}
+  window.addEventListener("storage", function (e) { if (e.key === "dash_tab_v1" && e.newValue && e.newValue !== ICH) { abgeloest = true; weg(); } }, false);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { freigeben(); weg(); return; }
+    hinten.width = B; hinten.height = H; hbaum.width = 364; hbaum.height = 474; pruefen();
+  }, false);
   setInterval(pruefen, 60000); setInterval(blitz, 4000);
   setInterval(function () { // Einblenden sofort bemerken, danach nur weiterschieben
     if (!sichtbar()) { war = false; return; }

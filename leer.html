@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Dashboard</title><style>html{background:#000}</style></head>
+<body><script>
+// Platzhalter für abgelöste Tabs: belegt keinen Speicher, holt das Dashboard zurück, sobald der Tab wieder zu sehen ist
+function zurueck() { if (!document.hidden) location.replace("index.html"); }
+document.addEventListener("visibilitychange", zurueck, false); window.addEventListener("pageshow", zurueck, false);
+</script></body></html>
