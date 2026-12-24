@@ -7663,7 +7663,7 @@ Vertretung.start("vertretung");
     }
     var dunkel = "rgba(6,11,22," + (0.42 - 0.24 * L.nacht).toFixed(2) + ")", bs = $("pan-baumschnee"); x.fillStyle = dunkel; x.fillRect(0, 0, B, H);
     x = hbaum.getContext("2d"); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, 364, 474);
-    if (url && baumBild.fertig) { x.drawImage(baumBild, 0, 0, 364, 474); if (bs) x.drawImage(bs, 0, 0, 364, 474); x.globalCompositeOperation = "source-atop"; x.fillStyle = dunkel; x.fillRect(0, 0, 364, 474); }
+    if (url && baumBild.fertig) { x.drawImage(baumBild, 0, 0, 364, 474); if ($("pan-girlande")) x.drawImage($("pan-girlande"), 0, 0, 364, 474); if (bs) x.drawImage(bs, 0, 0, 364, 474); if ($("pan-geschenke")) x.drawImage($("pan-geschenke"), 0, 0, 364, 474); x.globalCompositeOperation = "source-atop"; x.fillStyle = dunkel; x.fillRect(0, 0, 364, 474); }
   }
 
   /* ---------- Bewegen: nur transform mit linearem Übergang ---------- */
@@ -7707,6 +7707,59 @@ Vertretung.start("vertretung");
     if (h !== motivAlt) { motivAlt = h; $("pan-motiv").innerHTML = h; document.body.className = document.body.className.replace(/\s*\bpan-ferien\b/g, "") + (h ? " pan-ferien" : ""); }
     var m = /xm-b-(\w+)/.exec(h); return m ? m[1] : "";
   }
+  // Henning 24.12.: nur an Heiligabend liegen Geschenke unter dem Baum (Test ?geschenke=1)
+  function heiligabend() { var d = new Date(); return /[?&]geschenke=1/.test(location.search) || (d.getMonth() === 11 && d.getDate() === 24); }
+  function geschenke(L) {
+    var b = $("pan-motiv").querySelector(".xm-baum"), alt = $("pan-geschenke"); if (alt && (!b || !heiligabend())) { alt.parentNode.removeChild(alt); alt = null; }
+    if (!b || alt || !heiligabend()) return;
+    var c = document.createElement("canvas"), x = leinwand(c, 182, 237, 4), i; c.id = "pan-geschenke"; saat = 1224;
+    function ton(h, m) { return css(rgb(h).map(function (v) { return Math.max(0, Math.min(255, Math.round(v * m))); })); }
+    function flaeche(ax, ay, ux, uy, vx, vy, farbe, hell, muster, band) { // eine Seite als schräges Einheitsquadrat
+      x.save(); x.transform(ux, uy, vx, vy, ax, ay); x.beginPath(); x.rect(0, 0, 1, 1); x.clip();
+      var g = x.createLinearGradient(0, 0, 0.35, 1), k, j; g.addColorStop(0, ton(farbe, hell * 1.12)); g.addColorStop(1, ton(farbe, hell * 0.74)); x.fillStyle = g; x.fillRect(0, 0, 1, 1);
+      x.fillStyle = muster ? ton(muster, hell) : ""; x.globalAlpha = 0.55;
+      if (muster) for (k = 0; k < 5; k++) for (j = 0; j < 5; j++) { x.beginPath(); x.arc((k + (j % 2 ? 0.75 : 0.25)) / 5, (j + 0.5) / 5, 0.035, 0, 6.2832); x.fill(); }
+      x.globalAlpha = 1; g = x.createLinearGradient(0.42, 0, 0.58, 0); g.addColorStop(0, ton(band, hell * 0.72)); g.addColorStop(0.4, ton(band, hell * 1.15)); g.addColorStop(1, ton(band, hell * 0.78)); x.fillStyle = g; x.fillRect(0.42, 0, 0.16, 1); x.restore();
+    }
+    function paket(m, u, br, h, t, farbe, band, muster) { // m Mitte, u Unterkante, t Lage der vorderen Kante
+      var l = m - br / 2, k = l + br * t, s1 = br * t * 0.2, s2 = br * (1 - t) * 0.2, o = u - h, g;
+      x.save(); x.translate(m + 1, u - 1.4); x.scale(br * 0.66, 3.6); g = x.createRadialGradient(0, 0, 0.2, 0, 0, 1); g.addColorStop(0, "rgba(12,22,44,.6)"); g.addColorStop(1, "rgba(12,22,44,0)"); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 6.2832); x.fill(); x.restore();
+      flaeche(l, o - s1, k - l, s1, 0, h, farbe, 0.98, muster, band); flaeche(k, o, l + br - k, -s2, 0, h, farbe, 0.6, muster, band);
+      var hx = l + (l + br - k), hy = o - s1 - s2; // hintere Ecke des Deckels
+      flaeche(l, o - s1, k - l, s1, hx - l, hy - o + s1, farbe, 1.22, muster, band);
+      x.save(); x.transform(k - l, s1, hx - l, hy - o + s1, l, o - s1); x.fillStyle = ton(band, 1.1); x.fillRect(0, 0.41, 1, 0.18); x.restore();
+      x.strokeStyle = "rgba(255,255,255,.28)"; x.lineWidth = 0.4; x.beginPath(); x.moveTo(l, o - s1); x.lineTo(k, o); x.lineTo(l + br, o - s2); x.stroke();
+      schleife(m, (o + hy) / 2 + 0.2, Math.min(br * 0.2, 6.5), band);
+    }
+    function schleife(px, py, r, farbe) {
+      function blatt(w, lg, hell) { x.save(); x.translate(px, py); x.rotate(w); var g = x.createLinearGradient(0, -r * 0.5, 0, r * 0.5); g.addColorStop(0, ton(farbe, hell * 1.3)); g.addColorStop(0.55, ton(farbe, hell)); g.addColorStop(1, ton(farbe, hell * 0.55)); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(lg * 0.35, -r * 0.75, lg * 1.05, -r * 0.62, lg, 0); x.bezierCurveTo(lg * 0.95, r * 0.4, lg * 0.4, r * 0.3, 0, 0); x.fill(); x.fillStyle = ton(farbe, hell * 0.42); x.beginPath(); x.ellipse(lg * 0.68, -r * 0.06, lg * 0.17, r * 0.13, 0, 0, 6.2832); x.fill(); x.restore(); }
+      blatt(0.35, r * 0.95, 0.7); blatt(Math.PI - 0.35, r * 0.95, 0.7); blatt(-0.95, r * 1.05, 0.85); blatt(Math.PI + 0.95, r * 1.05, 0.85); blatt(-0.3, r * 1.3, 1); blatt(Math.PI + 0.3, r * 1.3, 1);
+      x.fillStyle = ton(farbe, 1.05); x.beginPath(); x.ellipse(px, py - r * 0.05, r * 0.27, r * 0.24, 0, 0, 6.2832); x.fill();
+    }
+    x.translate(0, -4);
+    paket(50, 222, 27, 21, 0.62, "#1f5a3c", "#d9b45a"); paket(128, 221, 25, 25, 0.36, "#23406f", "#d5dbe6", "#8fa6cc");
+    paket(27, 227, 25, 12, 0.55, "#c9a24a", "#8e1f28"); paket(151, 226, 28, 14, 0.42, "#ede6d8", "#a3222c", "#c98a86");
+    paket(73, 229, 30, 17, 0.6, "#a11f2b", "#efe3c4"); paket(107, 230, 23, 14, 0.4, "#d8dde6", "#2f6a48");
+    if (L.nacht > 0) { x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(10,18,40," + (0.34 * L.nacht).toFixed(2) + ")"; x.fillRect(0, 0, 182, 241); } // nachts nur vom Baum beleuchtet
+    c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;z-index:2"; b.appendChild(c);
+  }
+  // Henning 24.12.: silberne Lametta-Girlande um den Weihnachtsbaum
+  function girlande() {
+    var b = $("pan-motiv").querySelector(".xm-baum"), i, k, n; if (!b || $("pan-girlande")) return;
+    var c = document.createElement("canvas"), x = leinwand(c, 100, 130, 5.5), G = [[27, 32], [43, 50], [61, 69], [80, 89], [99, 106]], S = ["#5f6875", "#8c96a3", "#b4bdc8", "#d6dde5", "#f4f8fc", "#ffffff"]; c.id = "pan-girlande"; saat = 2512;
+    function rand(y) { return 1.6 + (y - 13) * 0.35; }
+    for (i = 0; i < G.length; i++) {
+      var a = G[i], x1 = 50 - rand(a[0]), x2 = 50 + rand(a[1]), hang = 2.5 + (x2 - x1) * 0.085; n = Math.round((x2 - x1) * 20);
+      for (var lage = 0; lage < 3; lage++) for (k = 0; k < n; k++) { // erst Schatten, dann dunkle, dann helle Fäden
+        var t = zf(0, 1), px = x1 + (x2 - x1) * t, py = a[0] + (a[1] - a[0]) * t + Math.sin(Math.PI * t) * hang, dick = 0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, Math.max(0, t * 0.9 + 0.05))), w = zf(0, 6.2832), l = zf(0.7, 1.9) * dick * (0.8 + i * 0.07);
+        if (lage && k % 2) continue;
+        x.lineWidth = lage ? zf(0.1, 0.24) : 0.35; x.globalAlpha = lage ? 0.9 : 0.22; x.strokeStyle = lage ? S[Math.floor(lage === 1 ? zf(0, 3) : zf(2, 5.99))] : "#04130c";
+        x.beginPath(); x.moveTo(px, py + (lage ? 0 : 1)); x.lineTo(px + Math.cos(w) * l, py + (lage ? 0 : 1) + Math.sin(w) * l * 0.85); x.stroke();
+      }
+      for (k = 0; k < n / 22; k++) { t = zf(0.05, 0.95); px = x1 + (x2 - x1) * t; py = a[0] + (a[1] - a[0]) * t + Math.sin(Math.PI * t) * hang + zf(-0.8, 0.6); x.globalAlpha = 0.9; x.fillStyle = "#fff"; x.beginPath(); x.arc(px, py, zf(0.14, 0.3), 0, 6.2832); x.fill(); }
+    }
+    c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;z-index:1"; b.insertBefore(c, b.querySelector(".xm-bild").nextSibling);
+  }
   // Henning 23.12.: schneit es, liegt Schnee auf dem Weihnachtsbaum; er bleibt bis 12 Std. liegen, solange es kalt ist
   function baumSchnee(L) {
     var b = $("pan-motiv").querySelector(".xm-baum"), alt = $("pan-baumschnee"), j = Date.now(), seit = 0, wj = window.WetterJetzt; if (!b) return;
@@ -7735,7 +7788,7 @@ Vertretung.start("vertretung");
     if (!p || !k || !g) return;
     if (/\bpan-ferien\b/.test(b) && !/\b(hw-an|pan-geb)\b/.test(b)) {
       var frei = 238 - 74, wu = w && w.offsetHeight ? 32 + w.offsetTop + w.offsetHeight + 12 : 0; // unter den Wetterhinweisen bleibt Luft
-      d = Math.max(0, Math.min(88, Math.ceil(p.offsetTop + p.scrollHeight + 12 - 236), wu ? 238 - wu : frei));
+      d = Math.max(0, Math.min(heiligabend() ? 31 : 88, Math.ceil(p.offsetTop + p.scrollHeight + 12 - 236), wu ? 238 - wu : frei));
     }
     if (k._d !== d) { k._d = d; k.style.top = d ? 392 - d + "px" : ""; g.style.top = d ? 238 - d + "px" : ""; }
   };
@@ -7750,16 +7803,17 @@ Vertretung.start("vertretung");
     hoehe();
     var L = lage(), m = motiv(); L.start = startTag(); L.jz = m || L.start ? "" : jahreszeit(); // Weihnachtsbaum und Startturm gehen vor
     document.body.className = document.body.className.replace(/\s*\bpan-szene\b/g, "") + (SZENEN[L.jz] ? " pan-szene" : "");
-    var s = L.code + "|" + L.start + m + L.jz + "|" + L.f[0].join() + "|" + L.f[3].join() + "|" + (L.hell ? Math.round(L.teil * 60) : "n");
+    var s = L.code + "|" + L.start + m + L.jz + (m && heiligabend() ? "|g" : "") + "|" + L.f[0].join() + "|" + L.f[3].join() + "|" + (L.hell ? Math.round(L.teil * 60) : "n");
     var neuGemalt = s !== schluessel;
     if (neuGemalt) { // höchstens alle paar Minuten neu malen, wenn sich Licht oder Wetter ändern
       var wetterNeu = !L0 || L0.code !== L.code, farbeNeu = !L0 || L0.f[15].join() !== L.f[15].join();
+      var ga = $("pan-geschenke"); if (ga) ga.parentNode.removeChild(ga); // Geschenke im neuen Licht malen
       schluessel = s; himmelMalen(L); bergeMalen(L, m); strahlenBauen(L);
       if (wetterNeu || (farbeNeu && Date.now() - (L0 ? L0.gemalt : 0) > 6e5)) { wolkenBauen(L); if (wetterNeu) ebenenBauen(L); L.gemalt = Date.now(); war = false; } else L.gemalt = L0.gemalt;
       if (strahlen) war = false;
       L0 = L;
     }
-    baumSchnee(L);
+    girlande(); baumSchnee(L); geschenke(L);
     if (!war) { war = true; bewegen(true); }
     if (neuGemalt) hintenMalen(L);
   }
