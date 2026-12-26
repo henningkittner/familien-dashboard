@@ -707,7 +707,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
 /* Familienkalender: Termine kommen vom Kurzbefehl im Link-Hash (&kal=<base64>), eine Zeile pro Termin:
    Start | Ende | Ganztägig | Kalender | Titel   (Datum als yyyy-MM-dd HH:mm). Gespeichert nur auf dem iPad. ES5. */
 (function () {
-  var SPEICHER = "kalender_v1", MAX_ZEILEN = 16, MAX_FOKUS = 150;
+  var SPEICHER = "kalender_v1", MAX_ZEILEN = 16, MAX_FOKUS = 150, TAGE_FOKUS = 28;
   var WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   var FARBEN = ["#ff9f0a", "#30d158", "#64d2ff", "#ff375f", "#bf5af2", "#ffd60a", "#0a84ff", "#ac8e68"];
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -767,7 +767,16 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     return raus;
   }
+  // Test ?kaltest=1: erfundene Termine mit Lücken und einem mehrtägigen Termin, wird nicht gespeichert
+  function beispiel() {
+    function am(n, h, m) { var x = new Date(); return new Date(x.getFullYear(), x.getMonth(), x.getDate() + n, h || 0, m || 0).getTime(); }
+    function ganz(von, bis, titel) { return { start: am(von), ende: am(bis + 1), ganz: true, kal: "Test A", titel: titel }; }
+    function um(n, h, titel) { return { start: am(n, h), ende: am(n, h + 1), ganz: false, kal: "Test B", titel: titel }; }
+    return { zeit: Date.now(), termine: [ganz(1, 1, "Geburtstag Test"), um(1, 17, "Eisstockschießen"), um(4, 19, "Treffen"), ganz(5, 5, "Silvester"), ganz(6, 6, "Neujahr"), um(7, 17, "Spieleabend"),
+      um(9, 19, "Training"), ganz(10, 12, "Skiausflug"), um(11, 19, "Training mit langem Namen"), um(14, 7, "Friseur"), um(16, 13, "Schule"), um(17, 17, "Fechten"), um(20, 18, "Kino")] };
+  }
   function laden() {
+    if (/[?&]kaltest=1/.test(location.search)) return beispiel();
     var d = null; try { d = JSON.parse(localStorage.getItem(SPEICHER)); } catch (e) {}
     if (d && d.termine) {
       d.termine = d.termine.concat(eigene(d.termine));
@@ -786,16 +795,41 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var name = diff === 0 ? "Heute" : diff === 1 ? "Morgen" : WT[d.getDay()];
     return name + " · " + d.getDate() + "." + (d.getMonth() + 1) + ".";
   }
+  function tagPlus(t, n) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); } // sicher bei Zeitumstellung
+  // Mina 26.12.: Detailseite zeigt jeden Tag bis zum letzten Termin. Tage ohne Termin bekommen einen Eintrag { frei: true },
+  // mehrtägige Termine stehen an jedem ihrer Tage (sonst stünde dort fälschlich „keine Termine“).
+  function jederTag(termine, jetzt, heute) {
+    var raus = [], tage = {}, grenze = tagPlus(heute, TAGE_FOKUS), letzter = null, i, tag;
+    for (i = 0; i < termine.length; i++) {
+      var t = termine[i];
+      if (t.ende <= jetzt) continue;
+      var erster = Math.max(tagBeginn(t.start), heute);
+      // Termine mit Uhrzeit, die nur in die Nacht hineinreichen (bis 6 Uhr), zählen nicht für den nächsten Tag
+      for (tag = erster; tag === erster || (tag < grenze && t.ende > tag + (t.ganz ? 0 : 6 * 3600000)); tag = tagPlus(tag, 1)) {
+        raus.push({ t: t, tag: tag, folge: tag !== erster, nr: raus.length });
+        tage[tag] = true;
+        if (tag < grenze && (letzter === null || tag > letzter)) letzter = tag;
+      }
+    }
+    if (letzter !== null) for (tag = heute; tag < letzter; tag = tagPlus(tag, 1)) if (!tage[tag]) raus.push({ frei: true, tag: tag, nr: raus.length });
+    raus.sort(function (a, b) { return a.tag - b.tag || (a.frei ? 0 : (b.t.ganz ? 1 : 0) - (a.t.ganz ? 1 : 0)) || a.nr - b.nr; });
+    return raus;
+  }
   // Henning 23.12.: Detailseite zeigt so viele Tage, wie auf den Bildschirm passen; der Rest steht als „+ x weitere“ darunter
   function einpassen(el, rest) {
     var kachel = el.parentNode, g = el.querySelectorAll(".kal-gruppe"), i = g.length - 1, mehr = el.querySelector(".kal-mehr");
     if (!kachel.offsetHeight) return;
     function zuHoch() { return kachel.getBoundingClientRect().bottom > window.innerHeight - 8; }
     for (; i > 0 && zuHoch(); i--) {
-      rest += g[i].querySelectorAll(".kal-termin").length; el.removeChild(g[i]);
+      rest += g[i].querySelectorAll(".kal-termin:not(.kal-folge)").length; el.removeChild(g[i]);
+      if (!rest) continue;
       if (!mehr) { mehr = document.createElement("div"); mehr.className = "kal-mehr"; el.appendChild(mehr); }
       mehr.textContent = "+ " + rest + " weitere";
     }
+  }
+  function gruppe(tag, heute) { // Tag als eigene Gruppe (Mina 29.11.: Datum nicht von seinen Terminen trennen)
+    var tt = tagTitel(tag, heute).split(" · ");
+    return '<div class="kal-gruppe"><div class="kal-tag' + (tag === heute ? " heute" : "") + '"><span class="kal-tname">' + tt[0] + "</span>" + (tt[1] ? '<span class="kal-tdat"> · ' + tt[1] + "</span>" : "") + "</div>";
   }
   function zeichnen() {
     var el = document.getElementById("kalender");
@@ -804,24 +838,31 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (!d) { var diag = ""; try { diag = localStorage.getItem("kalender_diag") || ""; } catch (e) {}
       el.innerHTML = '<div class="kal-leer">Noch keine Termine. Bitte den Kurzbefehl einmal starten.</div>' + (diag ? '<div class="kal-leer" style="font-size:12px">' + esc(diag) + "</div>" : ""); return; }
     var max = fokus ? MAX_FOKUS : MAX_ZEILEN, zeilen = 0, html = "", letzterTag = null, rest = 0; var ganzZeile = null, ganzListe = [];
-    for (var i = 0; i < d.termine.length; i++) {
-      var t = d.termine[i];
-      if (t.ende <= jetzt) continue;
-      var tag = Math.max(tagBeginn(t.start), heute);
+    var liste = fokus ? jederTag(d.termine, jetzt, heute) : d.termine, grenze = tagPlus(heute, TAGE_FOKUS);
+    for (var i = 0; i < liste.length; i++) {
+      var e = fokus ? liste[i] : null, t = e ? e.t : liste[i];
+      if (!e && t.ende <= jetzt) continue;
+      var tag = e ? e.tag : Math.max(tagBeginn(t.start), heute);
+      if (e && tag >= grenze) { rest++; continue; }
+      if (e && e.frei) {
+        html += (letzterTag !== null ? "</div>" : "") + gruppe(tag, heute) + '<div class="kal-frei">' + (tag === heute ? "keine weiteren Termine" : "keine Termine") + "</div>";
+        letzterTag = tag; ganzZeile = null;
+        continue;
+      }
       var text = istGeb(t) ? "\ud83c\udf82 " + esc(gebName(t.titel)) : esc(t.titel || "(ohne Titel)");
       if (t.ganz && ganzZeile && ganzZeile.tag === tag) { ganzZeile.texte.push(text); continue; } // Henning 2.12.: ganztägige am selben Tag in einer Zeile mit „&“
       var braucht = tag !== letzterTag ? 2 : 1;
       if (zeilen + braucht > max) { rest++; continue; }
       if (tag !== letzterTag) {
-        var tt = tagTitel(tag, heute).split(" · "); // Tag als eigene Gruppe (Mina 29.11.: Datum nicht von seinen Terminen trennen)
-        html += (letzterTag !== null ? "</div>" : "") + '<div class="kal-gruppe"><div class="kal-tag' + (tag === heute ? " heute" : "") + '"><span class="kal-tname">' + tt[0] + "</span>" + (tt[1] ? '<span class="kal-tdat"> · ' + tt[1] + "</span>" : "") + "</div>";
+        html += (letzterTag !== null ? "</div>" : "") + gruppe(tag, heute);
         letzterTag = tag; zeilen++;
       }
       var zeit = t.ganz ? "ganztägig" : (function (s) { var x = new Date(s); return zwei(x.getHours()) + ":" + zwei(x.getMinutes()); })(Math.max(t.start, tag));
+      if (e && e.folge && !t.ganz) { var bis = new Date(t.ende); zeit = t.ende < tagPlus(tag, 1) ? "bis " + zwei(bis.getHours()) + ":" + zwei(bis.getMinutes()) : ""; }
       var laeuft = !t.ganz && t.start <= jetzt && t.ende > jetzt;
       if (t.ganz) { ganzZeile = { tag: tag, texte: [text] }; ganzListe.push(ganzZeile); text = "@@G" + (ganzListe.length - 1) + "@@"; } else ganzZeile = null;
-      html += '<div class="kal-termin' + (laeuft ? " laeuft" : "") + '"><span class="kal-punkt" style="background:' + farbe(t.kal) + '"></span>' +
-        (fokus && t.ganz ? "" : '<span class="kal-zeit">' + zeit + "</span>") + '<span class="kal-text">' + text + "</span></div>";
+      html += '<div class="kal-termin' + (laeuft ? " laeuft" : "") + (e && e.folge ? " kal-folge" : "") + '"><span class="kal-punkt" style="background:' + farbe(t.kal) + '"></span>' +
+        (fokus && (t.ganz || !zeit) ? "" : '<span class="kal-zeit">' + zeit + "</span>") + '<span class="kal-text">' + text + "</span></div>";
       zeilen++;
     }
     html = html.replace(/@@G(\d+)@@/g, function (m, n) { var L = ganzListe[n].texte; // Detailseite (Henning 23.12.): ohne „ganztägig“, jeder Titel bleibt am Stück
@@ -4195,6 +4236,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   body.fokus-kal #kalender .kal-tag.heute .kal-tname { color: #30d158; }
   body.fokus-kal #kalender .kal-tdat { font-size: 14px; font-weight: 300; color: #8f9bb0; }
   body.fokus-kal #kalender .kal-gruppe .kal-termin { border-top: 1px solid rgba(255,255,255,.06); }
+  body.fokus-kal #kalender .kal-frei { border-top: 1px solid rgba(255,255,255,.06); padding: 5px 0; font-size: 14px; font-weight: 300; color: #8f9bb0; }
   body.fokus-kal #kalender .kal-mehr { width: 100%; padding: 6px; }
   body.fokus-wetter .wd-jetzt { background: #1b2433 !important; border-top: 3px solid #6cc0ff; border-radius: 14px; }
   body.fokus-wetter .wd-temp { font-weight: 200; }
