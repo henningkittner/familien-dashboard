@@ -6944,11 +6944,12 @@ window.MIT_ANGEBOTE = true;
   // Henning 23.12.: Lichter am Weihnachtsbaum glitzern – kleine Sterne blitzen an zufälligen Lichtern kurz auf
   function glitzern() {
     if (document.hidden || !LAMPEN.length) return;
-    var g = document.querySelectorAll(".xm-g"), jetzt = Date.now(), r = document.getElementById("ruhe"), sperr = r && r.style.display === "block";
+    var g = document.querySelectorAll(".xm-g"), jetzt = Date.now(), r = document.getElementById("ruhe"), sperr = r && r.style.display === "block", motiv = document.getElementById("pan-motiv");
     for (var i = 0; i < g.length; i++) {
       var e = g[i], s = e.style;
       if (sperr !== !!(r && r.contains(e))) continue; // nur die sichtbare Ansicht
-      if (e._an) { if (jetzt - e._an > 260) { s.webkitTransition = s.transition = "opacity .5s ease-in, -webkit-transform .5s ease-in, transform .5s ease-in"; s.opacity = 0; s.webkitTransform = s.transform = "rotate(35deg) scale(.3)"; e._an = 0; e._ab = jetzt + 550 + Math.random() * 1300; } continue; }
+      if (window.Panorama && sperr && !(motiv && motiv.contains(e))) continue; // Henning 28.12.: der Baum in der Schul-Kachel ist im Panorama ausgeblendet
+      if (e._an) { if (jetzt - e._an > 260) { s.webkitTransition = s.transition = "opacity .5s ease-in, -webkit-transform .5s ease-in, transform .5s ease-in"; s.opacity = 0; s.webkitTransform = s.transform = "rotate(35deg) scale(.3)"; e._an = 0; e._ab = jetzt + 1200 + Math.random() * 2600; } continue; }
       if (jetzt < (e._ab || 0)) continue;
       var p = LAMPEN[Math.floor(Math.random() * LAMPEN.length)];
       s.webkitTransition = s.transition = "none"; s.left = p[0] + "%"; s.top = p[1] / 1.3 + "%"; s.webkitTransform = s.transform = "rotate(-10deg) scale(.2)";
@@ -7905,8 +7906,20 @@ Vertretung.start("vertretung");
   function weg() { if (abgeloest && document.hidden) location.replace("leer.html"); }
   try { localStorage.setItem("dash_tab_v1", ICH); } catch (e) {}
   window.addEventListener("storage", function (e) { if (e.key === "dash_tab_v1" && e.newValue && e.newValue !== ICH) { abgeloest = true; weg(); } }, false);
+  // Henning 28.12.: hing wieder zur vollen Stunde. Verdeckte Tabs hält iOS an, die Meldung vom neuen Tab kommt dort evtl. nie an.
+  // Darum räumt der Tab sofort selbst auf: Vollbild beenden (sonst könnte sein stehendes Bild über dem neuen Tab liegen) und auf leer.html wechseln
+  var wegTimer = null;
+  function vollbildAus() {
+    var raus = document.webkitExitFullscreen || document.exitFullscreen;
+    if (raus && (document.webkitFullscreenElement || document.fullscreenElement)) try { var p = raus.call(document); if (p && p["catch"]) p["catch"](function () {}); } catch (e) {}
+  }
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { freigeben(); weg(); return; }
+    clearTimeout(wegTimer);
+    if (document.hidden) {
+      vollbildAus(); freigeben(); weg();
+      wegTimer = setTimeout(function () { if (document.hidden) location.replace("leer.html"); }, 300); // kurz warten: beim normalen Seitenwechsel nicht dazwischenfunken
+      return;
+    }
     hinten.width = B; hinten.height = H; hbaum.width = 364; hbaum.height = 474; pruefen();
   }, false);
   setInterval(pruefen, 60000); setInterval(blitz, 4000);
