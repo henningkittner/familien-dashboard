@@ -69,6 +69,9 @@ def wort_passt(w, text):
     # Mina 29.12.: unter „Schokolade“ kein Schokoladen-Pudding
     if w == "schokolade" and "pudding" in text:
         return False
+    # Mina 29.12.: unter „Glutenfrei“ keine Chips (Pom-Bär ist glutenfrei, steht aber nicht als Glutenfrei-Produkt im Angebot)
+    if w == "glutenfrei" and re.search(r"chips|pom-bär|pom-baer", text):
+        return False
     if w == "reis":  # Henning/Mina 21.12.: „Milchreis“ und „Milch-Reis“ sind kein Reis
         eigene = [m.start() for m in re.finditer(r"(?<![a-z])reis", text) if not re.search(r"milch[-\s]?$", text[:m.start()])]
         if not eigene:
