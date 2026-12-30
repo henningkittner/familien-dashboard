@@ -1894,6 +1894,40 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
   // übliche Programmdauer, Text „Solarstrom …“; danach 3 Std „Fertig um HH:MM“. Stecker aus → Hinweis.
   var DAUER_MIN = { wasch: 150, trock: 210 };
   function dauerMin(k) { var d = window.ShellyDauer ? window.ShellyDauer(k, DAUER_MIN[k]) : null; return d && d.min > 0 ? d.min : DAUER_MIN[k]; } // gelernt (shelly.js), Henning 9.12.
+  /* Mina 30.12.: „mit wie viel % Solarstrom läuft sie?“ Die Stromkurve des Steckers (jede Minute) gegen das, was die
+     Anlage nach Abzug der Grundlast ins Haus geben kann: Akku über der Reserve → bis 800 W, sonst nur die Sonne.
+     Der Akkustand kommt aus dem Verlauf (alle 15 Min). Läuft die andere Maschine mit, teilen sich beide den Strom.
+     Liefert { bisher, jetzt } in % (bisher nach kWh gewichtet) oder null, wenn zu wenig Daten da sind. */
+  var ANTEIL_ALT = {}; // 30 s merken: die Ringe werden oft gezeichnet, das iPad ist langsam
+  function solarAnteil(k) {
+    var m = ANTEIL_ALT[k]; if (!m || Date.now() - m.t > 30000) m = ANTEIL_ALT[k] = { t: Date.now(), a: solarAnteilRechnen(k) };
+    return m.a;
+  }
+  function solarAnteilRechnen(k) {
+    if (!window.ShellyKurven) return null;
+    var K = window.ShellyKurven(k), l = K.length ? K[K.length - 1] : null, v = verlauf(), i, j;
+    if (!l || !l.laeuft || !l.w.length) return null;
+    var andere = window.ShellyKurven(k === "wasch" ? "trock" : "wasch");
+    function wattAndere(t) {
+      for (var a = 0; a < andere.length; a++) if (t >= andere[a].start && t <= andere[a].ende) { var w = 0; for (var b = 0; b < andere[a].w.length && andere[a].w[b][0] <= t; b++) w = andere[a].w[b][1]; return w; }
+      return 0;
+    }
+    function frei(t) { // W aus Akku + Sonne für Maschinen, null = kein Anlagenwert in der Nähe
+      var best = null;
+      for (j = 0; j < v.length; j++) if (v[j].soc != null && (!best || Math.abs(v[j].t - t) < Math.abs(best.t - t))) best = v[j];
+      if (!best || Math.abs(best.t - t) > 45 * 60000) return null;
+      return Math.max(0, (best.soc > RESERVE ? EINSPEISUNG_MAX : Math.min(EINSPEISUNG_MAX, best.pv || 0)) - GRUNDLAST * 1000);
+    }
+    var ganz = 0, bekannt = 0, sonne = 0, jetzt = null;
+    for (i = 0; i < l.w.length; i++) {
+      var t0 = l.w[i][0], w0 = l.w[i][1], dt = (i + 1 < l.w.length ? l.w[i + 1][0] : Math.max(t0 + 60000, Date.now())) - t0;
+      var f = frei(t0), wa = wattAndere(t0), aus = f == null ? 0 : Math.min(w0, f * w0 / Math.max(1, w0 + wa));
+      ganz += w0 * dt; if (f != null) { bekannt += w0 * dt; sonne += aus * dt; }
+      jetzt = f != null && w0 > 0 ? Math.round(aus / w0 * 100) : null;
+    }
+    if (!(bekannt > 0) || bekannt < ganz * 0.7) return null;
+    return { bisher: Math.round(sonne / bekannt * 100), jetzt: jetzt };
+  }
   function mitShelly(out) {
     for (var i = 0; i < out.length; i++) {
       var o = out[i], k = o.g.k; if (k !== "wasch" && k !== "trock") continue;
@@ -1907,7 +1941,9 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
         o.gruen = sonne == null ? null : Math.min(1, o.fuell + sonne * (1 - o.fuell));
         o.txt = "Läuft"; // Henning 8.12.: „Läuft seit HH:MM“ überall raus
         if (o.gruen != null) { var ende = S.start + dauerMin(k) * 60000, anteil = sonne;
-          o.txt = anteil >= 0.99 ? "Solarstrom" : anteil <= 0.01 ? "Strom aus Netz" : "Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now())); }
+          o.txt = anteil >= 0.99 ? "Solarstrom" : anteil <= 0.01 ? "Strom aus Netz" : "Solarstrom bis ca. " + hhmm(Date.now() + anteil * Math.max(0, ende - Date.now()));
+          var A = null; try { A = solarAnteil(k); } catch (e) {}
+          if (A) { o.solar = A; o.txt = anteil <= 0.01 ? "Strom aus Netz · bisher " + A.bisher + " % Solar" : A.bisher + " % " + (anteil >= 0.99 ? "Solarstrom" : o.txt.replace("Solarstrom bis", "Solarstrom, bis")); } }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig um " + hhmm(S.ende) + " ✓"; }
       else if (S.wartet) { o.wartet = S.wartet; var abM = /ab ca\. \d+ Uhr/i.exec(o.txt || ""); o.wartetAb = o.ok ? "jetzt" : abM ? abM[0].replace(/^ab/, "ab") : null; o.txt = (S.wartet.erinnern ? "Erinnert bei Sonne" : "Startet bei Sonne") + " · spätestens " + (new Date(S.wartet.spaet).getDate() !== new Date().getDate() ? "morgen " : "") + hhmm(S.wartet.spaet); }
       else if (S.an === false) o.txt = "Stecker ist aus";
@@ -1968,7 +2004,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     // Mina 23.12.: Hinweis, wie man die Spülmaschine bei genug Sonne startet (Fernstart → gelbes Popup, popups.js fernPopup)
     if (G.k === "spuel" && !s.laeuft) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz">Programm an der Spülmaschine wählen, Tür schließen und die Taste <b>Fernstart</b> drücken. Dann kommt hier ein Popup mit „Bei Sonne starten“ – die Maschine startet von selbst, sobald genug Sonne da ist.</div></div>';
-    if (s.shelly && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Shelly-Stecker)</div><div class="sg-pz"><b>' + esc(s.txt) + "</b>" + (s.laeuft && s.hc.watt != null ? " · jetzt " + watt(s.hc.watt) : "") + (s.hc.kwh != null ? " · bisher " + kwhT(s.hc.kwh) : "") + "</div></div>";
+    if (s.shelly && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Shelly-Stecker)</div><div class="sg-pz"><b>' + esc(s.txt) + "</b>" + (s.laeuft && s.hc.watt != null ? " · jetzt " + watt(s.hc.watt) + (s.solar && s.solar.jetzt != null ? " (" + s.solar.jetzt + " % Solar)" : "") : "") + (s.hc.kwh != null ? " · bisher " + kwhT(s.hc.kwh) : "") + "</div></div>";
     else if (s.hc && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Home Connect)</div><div class="sg-pz"><b>' + esc(s.hc.programm || "Programm") + "</b> · " + esc(s.txt) + (s.hc.prozent != null && s.laeuft ? " · " + s.hc.prozent + " %" : "") + (s.hc.tuer ? " · Tür offen" : "") + "</div></div>";
     h += '<div class="sg-zeilen"><div><span>Im Akku nutzbar</span><b>ca. ' + kwhT(s.akku) + "</b></div>" +
       (s.jetztUeber > 0 ? "<div><span>Sonnenüberschuss jetzt (2 Std.)</span><b>ca. " + kwhT(s.jetztUeber) + "</b></div>" : "") +
@@ -2770,6 +2806,12 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     if (alle.length >= 2) { var ds = alle.slice(-10).map(function (r) { return (r.ende - r.start) / 60000; }).sort(function (a, b) { return a - b; });
       return { min: ds[Math.floor(ds.length / 2)], quelle: "Mittel der letzten Läufe" }; }
     return { min: std, quelle: "Schätzwert" };
+  };
+  // Stromkurven für den Solaranteil (solar.js, Mina 30.12.): laufender und letzte zwei Läufe, [[Zeit ms, Watt], …]
+  window.ShellyKurven = function (k) {
+    var l = (lies(LAUF) || {})[k], a = ((lies(LAEUFE) || {})[k] || []).slice(-2);
+    if (l && l.start) a.push({ start: l.start, prof: l.prof, laeuft: true });
+    return a.map(function (r) { return { laeuft: !!r.laeuft, start: r.start, ende: r.ende || Date.now(), w: (r.prof || []).map(function (p) { return [r.start + p[0] * 60000, p[1]]; }) }; });
   };
   window.ShellyFertig = function () { return lies(ENDE) || {}; };
   window.ShellyNeu = abfragen;
