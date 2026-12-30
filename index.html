@@ -1883,7 +1883,10 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
           S.ende ? (S.ende - Date.now() < 60000 ? "Gleich fertig" : "Fertig um " + hhmm(S.ende)) : "Läuft";
         if (o.gruen != null && S.ende && S.ende - Date.now() >= 60000 && o.fuell < 1) {
           var anteil = (o.gruen - o.fuell) / (1 - o.fuell);
-          o.txt += anteil >= 0.99 ? " · Solarstrom" : anteil <= 0.01 ? " · Strom aus Netz" : " · Solarstrom bis " + hhmm(Date.now() + anteil * (S.ende - Date.now()));
+          var wie = anteil >= 0.99 ? "Solarstrom" : anteil <= 0.01 ? "Strom aus Netz" : "Solarstrom bis " + hhmm(Date.now() + anteil * (S.ende - Date.now())), A = null;
+          try { A = solarAnteil("spuel"); } catch (e) {}
+          if (A) { o.solar = A; o.lang = o.txt + " · bisher ca. " + A.bisher + " % Solarstrom" + (anteil > 0.01 && anteil < 0.99 ? " · Akku/Sonne reichen bis " + hhmm(Date.now() + anteil * (S.ende - Date.now())) : ""); }
+          o.txt += " · " + (A ? A.bisher + " % Solarstrom" : wie);
         }
       } else if (S.fertig) { o.fertig = true; o.ok = false; o.fuell = 1; o.txt = "Fertig ✓"; }
       else if (S.fehler) { o.hcFehler = true; o.txt = "Home Connect: " + String(S.fehler).slice(0, 40); } // Henning 2.12.: Fehler sichtbar machen
@@ -1898,6 +1901,33 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
      Anlage nach Abzug der Grundlast ins Haus geben kann: Akku über der Reserve → bis 800 W, sonst nur die Sonne.
      Der Akkustand kommt aus dem Verlauf (alle 15 Min). Läuft die andere Maschine mit, teilen sich beide den Strom.
      Liefert { bisher, jetzt } in % (bisher nach kWh gewichtet) oder null, wenn zu wenig Daten da sind. */
+  /* Mina 30.12.: auch für die Spülmaschine. Home Connect meldet keine Watt, darum eine typische Stromkurve: kWh des
+     Programms (SPUEL_KWH), 85 % davon zum Aufheizen mit 2.200 W, davon 70 % ab 10 % der Laufzeit (Reinigen) und
+     30 % ab 65 % (Klarspülen). Im laufenden Programm erst nach dem ersten Aufheizen (vorher stünde da 100 %). */
+  function spuelKurven() {
+    var a = window.SpuelLaeufe ? window.SpuelLaeufe().slice(-2) : [], S = window.Spuel ? window.Spuel() : null, out = [];
+    for (var i = 0; i < a.length; i++) {
+      var L = a[i], kwh = null, txt = (L.key || "") + " " + (L.prog || ""), j;
+      for (j = 0; j < SPUEL_KWH.length; j++) if (SPUEL_KWH[j][0].test(txt)) { kwh = SPUEL_KWH[j][1]; break; }
+      var ende = L.laeuft ? S && S.laeuft && S.ende : L.ende; if (!kwh || !ende) continue;
+      var dauer = (ende - L.start) / 60000; if (!(dauer >= 20)) continue;
+      var heiz = kwh * 0.85 / 2.2 * 60, A1 = dauer * 0.1, E1 = A1 + heiz * 0.7, A2 = dauer * 0.65, E2 = A2 + heiz * 0.3; // Minuten
+      var rest = kwh * 0.15 / (dauer / 60) * 1000, bis = Math.min(dauer, (Date.now() - L.start) / 60000), w = [];
+      if (L.laeuft && bis < E1) continue;
+      for (var mi = 0; mi < bis; mi++) {
+        var h = Math.max(0, Math.min(mi + 1, E1) - Math.max(mi, A1)) + Math.max(0, Math.min(mi + 1, E2) - Math.max(mi, A2)); // Heizanteil dieser Minute
+        if (h > 0 && h < 1) { w.push([L.start + mi * 60000, 2200 + rest], [L.start + (mi + h) * 60000, rest]); }
+        else w.push([L.start + mi * 60000, rest + (h ? 2200 : 0)]);
+      }
+      out.push({ laeuft: !!L.laeuft, start: L.start, ende: L.ende, w: w });
+    }
+    return out;
+  }
+  // Popup „Spülmaschine fertig“ (popups.js): letzter Spülgang, der um „seit“ herum zu Ende war
+  window.SolarAnteilSpuel = function (seit) {
+    var a = window.SpuelLaeufe ? window.SpuelLaeufe() : [], L = a[a.length - 1];
+    return L && !L.laeuft && Math.abs(L.ende - seit) < 45 * 60000 ? window.SolarAnteilFertig("spuel", L.ende) : null;
+  };
   var ANTEIL_ALT = {}; // 30 s merken: die Ringe werden oft gezeichnet, das iPad ist langsam
   function solarAnteil(k) {
     var m = ANTEIL_ALT[k]; if (!m || Date.now() - m.t > 30000) m = ANTEIL_ALT[k] = { t: Date.now(), a: solarAnteilRechnen(k) };
@@ -1910,14 +1940,15 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     return m.a ? m.a.bisher : null;
   };
   function solarAnteilRechnen(k, ende) {
-    if (!window.ShellyKurven) return null;
-    var K = window.ShellyKurven(k), l = null, v = verlauf(), i, j;
+    function kurven(x) { return x === "spuel" ? spuelKurven() : window.ShellyKurven ? window.ShellyKurven(x) : []; }
+    var K = kurven(k), l = null, v = verlauf(), i, j;
     for (i = 0; i < K.length; i++) if (ende ? !K[i].laeuft && K[i].ende === ende : K[i].laeuft) l = K[i];
     if (!l || !l.w.length) return null;
-    var andere = window.ShellyKurven(k === "wasch" ? "trock" : "wasch");
+    var andere = k === "spuel" ? kurven("wasch").concat(kurven("trock")) : kurven(k === "wasch" ? "trock" : "wasch"); // nur gemessene
     function wattAndere(t) {
-      for (var a = 0; a < andere.length; a++) if (t >= andere[a].start && t <= andere[a].ende) { var w = 0; for (var b = 0; b < andere[a].w.length && andere[a].w[b][0] <= t; b++) w = andere[a].w[b][1]; return w; }
-      return 0;
+      var sum = 0;
+      for (var a = 0; a < andere.length; a++) if (t >= andere[a].start && t <= andere[a].ende) { var w = 0; for (var b = 0; b < andere[a].w.length && andere[a].w[b][0] <= t; b++) w = andere[a].w[b][1]; sum += w; }
+      return sum;
     }
     function frei(t) { // W aus Akku + Sonne für Maschinen, null = kein Anlagenwert in der Nähe
       var best = null;
@@ -2012,7 +2043,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     // Mina 23.12.: Hinweis, wie man die Spülmaschine bei genug Sonne startet (Fernstart → gelbes Popup, popups.js fernPopup)
     if (G.k === "spuel" && !s.laeuft) h += '<div class="sg-prog"><div class="sg-pn">Bei Sonne starten</div><div class="sg-pz">Programm an der Spülmaschine wählen, Tür schließen und die Taste <b>Fernstart</b> drücken. Dann kommt hier ein Popup mit „Bei Sonne starten“ – die Maschine startet von selbst, sobald genug Sonne da ist.</div></div>';
     if (s.shelly && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Shelly-Stecker)</div><div class="sg-pz"><b>' + esc(s.txt) + "</b>" + (s.laeuft && s.hc.watt != null ? " · jetzt " + watt(s.hc.watt) + (s.solar && s.solar.jetzt != null ? " (" + s.solar.jetzt + " % Solar)" : "") : "") + (s.hc.kwh != null ? " · bisher " + kwhT(s.hc.kwh) : "") + "</div></div>";
-    else if (s.hc && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Home Connect)</div><div class="sg-pz"><b>' + esc(s.hc.programm || "Programm") + "</b> · " + esc(s.txt) + (s.hc.prozent != null && s.laeuft ? " · " + s.hc.prozent + " %" : "") + (s.hc.tuer ? " · Tür offen" : "") + "</div></div>";
+    else if (s.hc && (s.laeuft || s.fertig)) h += '<div class="sg-prog"><div class="sg-pn">Gerade (Home Connect)</div><div class="sg-pz"><b>' + esc(s.hc.programm || "Programm") + "</b> · " + esc(s.lang || s.txt) + (s.hc.prozent != null && s.laeuft ? " · zu " + s.hc.prozent + " % durch" : "") + (s.hc.tuer ? " · Tür offen" : "") + "</div></div>";
     h += '<div class="sg-zeilen"><div><span>Im Akku nutzbar</span><b>ca. ' + kwhT(s.akku) + "</b></div>" +
       (s.jetztUeber > 0 ? "<div><span>Sonnenüberschuss jetzt (2 Std.)</span><b>ca. " + kwhT(s.jetztUeber) + "</b></div>" : "") +
       "<div><span>Sonne bis 19 Uhr erwartet</span><b>ca. " + kwhT(s.sonneRest) + "</b></div>" +
@@ -5950,8 +5981,10 @@ window.MIT_ANGEBOTE = true;
     if (m.spuelWeg && TEST !== "spuel" && Date.now() - (m.spuelWegZeit || 0) < ERINNERN) return null;
     if (!m.spuelSeit) { m.spuelSeit = Date.now(); schreib(m); }
     var erinnerung = m.spuelWeg || Date.now() - m.spuelSeit >= ERINNERN || TEST === "spuelerinnerung"; // Henning 2.12.: offenes Fertig-Popup wird nach 60 Min zur Erinnerung
+    var solar = TEST === "spuel" || TEST === "spuelerinnerung" ? 36 : null; // Mina 30.12.: geschätzter Solaranteil des Spülgangs
+    try { if (solar == null && window.SolarAnteilSpuel) solar = window.SolarAnteilSpuel(m.spuelSeit); } catch (e) {}
     return { id: "spuel", icon: "spuel", farbe: "#30d158", titel: erinnerung ? "Erinnerung" : "Spülmaschine", haupt: erinnerung ? "Spülmaschine ist noch nicht ausgeräumt" : "Fertig – kann ausgeräumt werden",
-      zusatz: (S.programm || m.spuelProg ? (S.programm || m.spuelProg) + " · " : "") + "fertig seit " + hhmm(m.spuelSeit) };
+      zusatz: (S.programm || m.spuelProg ? (S.programm || m.spuelProg) + " · " : "") + "fertig seit " + hhmm(m.spuelSeit) + (solar != null ? " · ca. " + solar + " % Solarstrom" : "") };
   }
   // Henning 7.12.: Waschmaschine / Trockner fertig (Shelly-Stecker, shelly.js). Ohne Türsignal: einmal je Lauf zeigen,
   // weggeklickt bleibt weg; neuer Lauf oder 3 Std nach dem Ende → verschwindet von selbst.
