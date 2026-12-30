@@ -1903,10 +1903,17 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     var m = ANTEIL_ALT[k]; if (!m || Date.now() - m.t > 30000) m = ANTEIL_ALT[k] = { t: Date.now(), a: solarAnteilRechnen(k) };
     return m.a;
   }
-  function solarAnteilRechnen(k) {
+  // Fertiger Lauf für das Popup „Wäsche kann raus“ (popups.js, Mina 30.12.): Anteil über den ganzen Waschgang
+  var FERTIG_ALT = {};
+  window.SolarAnteilFertig = function (k, ende) {
+    var m = FERTIG_ALT[k]; if (!m || m.ende !== ende || Date.now() - m.t > 30000) m = FERTIG_ALT[k] = { ende: ende, t: Date.now(), a: solarAnteilRechnen(k, ende) };
+    return m.a ? m.a.bisher : null;
+  };
+  function solarAnteilRechnen(k, ende) {
     if (!window.ShellyKurven) return null;
-    var K = window.ShellyKurven(k), l = K.length ? K[K.length - 1] : null, v = verlauf(), i, j;
-    if (!l || !l.laeuft || !l.w.length) return null;
+    var K = window.ShellyKurven(k), l = null, v = verlauf(), i, j;
+    for (i = 0; i < K.length; i++) if (ende ? !K[i].laeuft && K[i].ende === ende : K[i].laeuft) l = K[i];
+    if (!l || !l.w.length) return null;
     var andere = window.ShellyKurven(k === "wasch" ? "trock" : "wasch");
     function wattAndere(t) {
       for (var a = 0; a < andere.length; a++) if (t >= andere[a].start && t <= andere[a].ende) { var w = 0; for (var b = 0; b < andere[a].w.length && andere[a].w[b][0] <= t; b++) w = andere[a].w[b][1]; return w; }
@@ -1920,7 +1927,7 @@ function uhr() { $("uhr").innerHTML = hhmm(new Date()); }
     }
     var ganz = 0, bekannt = 0, sonne = 0, jetzt = null;
     for (i = 0; i < l.w.length; i++) {
-      var t0 = l.w[i][0], w0 = l.w[i][1], dt = (i + 1 < l.w.length ? l.w[i + 1][0] : Math.max(t0 + 60000, Date.now())) - t0;
+      var t0 = l.w[i][0], w0 = l.w[i][1], dt = (i + 1 < l.w.length ? l.w[i + 1][0] : ende ? t0 + 60000 : Math.max(t0 + 60000, Date.now())) - t0;
       var f = frei(t0), wa = wattAndere(t0), aus = f == null ? 0 : Math.min(w0, f * w0 / Math.max(1, w0 + wa));
       ganz += w0 * dt; if (f != null) { bekannt += w0 * dt; sonne += aus * dt; }
       jetzt = f != null && w0 > 0 ? Math.round(aus / w0 * 100) : null;
@@ -5956,8 +5963,10 @@ window.MIT_ANGEBOTE = true;
       if (TEST === k) S = { fertig: true, ende: Date.now() - 6 * 60000, kwh: k === "wasch" ? 0.9 : 1.4 };
       if (!S || !S.fertig) continue;
       if ((m.waescheWeg || {})[k] === S.ende && TEST !== k) continue;
+      var solar = TEST === k ? 36 : null; // Mina 30.12.: wie viel vom ganzen Lauf Solarstrom war
+      try { if (TEST !== k && window.SolarAnteilFertig) solar = window.SolarAnteilFertig(k, S.ende); } catch (e) {}
       return { id: "waesche", k: k, ende: S.ende, icon: k, farbe: "#30d158", titel: T[k][0], haupt: T[k][1],
-        zusatz: "fertig seit " + hhmm(S.ende) + (S.kwh != null ? " · " + String(Math.round(S.kwh * 10) / 10).replace(".", ",") + " kWh" : "") };
+        zusatz: "fertig seit " + hhmm(S.ende) + (S.kwh != null ? " · " + String(Math.round(S.kwh * 10) / 10).replace(".", ",") + " kWh" : "") + (solar != null ? " · " + solar + " % Solarstrom" : "") };
     }
     return null;
   }
@@ -7506,7 +7515,7 @@ Vertretung.start("vertretung");
   .pan #sp-reihe > #sp-geraete { left: 36px; top: 238px; height: 138px; padding: 13px 10px 0; border-radius: 22px; background: rgba(9,15,28,.64); border: 1px solid rgba(255,255,255,.16); -webkit-align-items: flex-start; align-items: flex-start; }
   .pan #sp-geraete .sp-g { width: 106px; margin: 0 1px; color: #fff; font-size: 14px; font-weight: 500; } .pan #sp-geraete .sp-g > div + div { font-size: 12.5px !important; line-height: 1.15 !important; max-width: 106px !important; }
   .pan #sp-geraete circle[stroke="#2b3547"] { stroke: rgba(255,255,255,.22); fill: rgba(6,12,24,.35); }
-  .pan.sp-mitbanner #sp-reihe > #sp-geraete { padding-left: 20px; border-color: rgba(110,235,150,.55); }
+  .pan.sp-mitbanner #sp-reihe > #sp-geraete { padding-left: 20px; background: -webkit-linear-gradient(left, rgba(24,110,62,.78), rgba(10,40,36,.62)); background: linear-gradient(100deg, rgba(24,110,62,.78), rgba(10,40,36,.62)); border-color: rgba(110,235,150,.55); } /* Henning 30.12.: wieder grün (war seit PR 380 dunkel) */
   .pan #sp-geraete .sp-sonne { width: 196px; padding-top: 10px; font-size: 27px; font-weight: 600; line-height: 1.15; color: #fff; text-align: left; } .pan .sp-sonne small { display: block; font-size: 16px; font-weight: 400; color: #a5f0bd; margin-top: 6px; }
   .pan #sp-kach { left: 36px; right: 36px; top: 392px; bottom: 140px; }
   .pan #sp-kach > #sp-schule, .pan #sp-kach > #sp-hw, .pan #sp-rechts > #sp-termine, .pan #sp-abf { background: rgba(9,15,28,.64); border: 1px solid rgba(255,255,255,.16); border-radius: 22px; box-sizing: border-box; }
